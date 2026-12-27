@@ -1458,5 +1458,111 @@
    }
   },
   "видно": {}
+ },
+ {
+  "что": "Версия 11: плавка на каменном угле в толстом тигле, песок и известь",
+  "данные": {
+   "game": {
+    "v": 1,
+    "st": "smelt",
+    "ore": [],
+    "ing": [],
+    "things": [],
+    "made": 0,
+    "seen": {},
+    "step": 13,
+    "fl": {},
+    "talk": null,
+    "read": [],
+    "money": 0,
+    "debt": 0,
+    "coal": 2,
+    "cruc": 1,
+    "up": {
+     "ham": 1,
+     "oil": 1,
+     "snow": 1,
+     "slate": 1,
+     "thin": 1,
+     "sledge": 1,
+     "ice": 1,
+     "scree": 1,
+     "sand": 1,
+     "coal": 1,
+     "pots": 1,
+     "lime": 1
+    },
+    "orders": [],
+    "lastOrder": -1,
+    "done": 0,
+    "sold": null,
+    "hm": 0,
+    "names": {},
+    "unl": 999,
+    "band": [],
+    "fight": null,
+    "fix": null,
+    "uid": 0,
+    "hunts": 0,
+    "bag": {
+     "spruce": 0,
+     "stone": 1,
+     "thick": 1,
+     "thin": 0,
+     "sand": 2,
+     "lime": 3
+    },
+    "use": {
+     "coal": "stone",
+     "pot": "thick"
+    },
+    "finds": [],
+    "wedge": null,
+    "offer": [],
+    "open": 0,
+    "asked8": 1
+   },
+   "work": {
+    "smelt": {
+     "coal": "stone",
+     "pot": "thick",
+     "sand": 1,
+     "lime": 1,
+     "soak": 0.05,
+     "ph": "melt",
+     "on": true,
+     "m": "iron",
+     "q": 1,
+     "T": 0.72,
+     "melt": 0.7,
+     "pumps": 9,
+     "dirt": 0.6,
+     "slag": [
+      {
+       "x": -10,
+       "r": 12,
+       "p": 1,
+       "a": 1
+      }
+     ],
+     "wear": 0.2,
+     "clay": 1.1448729886730038,
+     "broke": 0,
+     "tilt": 0,
+     "rem": 1,
+     "fill": 0,
+     "spill": 0,
+     "cool": 0,
+     "wind": 4.474849447954489,
+     "sz": [
+      0.8977921164358411,
+      0.980832925131541,
+      0.9418275143236247,
+      0.8791864565339381
+     ]
+    }
+   }
+  },
+  "видно": {}
  }
 ]

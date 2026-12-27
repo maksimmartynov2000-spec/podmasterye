@@ -63,16 +63,16 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     await spot('b'); await talk('end'); log(await G('G.step === 8 && G.read.length === 8'), 'глава до конца, все восемь разговоров в дневнике');
     // новинки приносят по одной; следующая — после новой вещи
     await spot('o'); log(await page.isHidden('#talk'), 'масло — только после молота'); await close();
-    for (const [w, k] of [['b', 'ham'], ['z', 'slate'], ['o', 'oil'], ['o', 'thin'], ['z', 'snow'], ['u', 'scree']]) { await G('(G.made++, 1)'); await spot(w); await talk(k); log(await G(`G.up.${k} === 1`) && await page.isHidden('#talk'), 'новинка: ' + k); }
+    for (const [w, k] of [['b', 'ham'], ['z', 'slate'], ['o', 'oil'], ['o', 'thin'], ['u', 'sand'], ['z', 'snow'], ['o', 'coal'], ['u', 'scree']]) { await G('(G.made++, 1)'); await spot(w); await talk(k); log(await G(`G.up.${k} === 1`) && await page.isHidden('#talk'), 'новинка: ' + k); }
     // особенную вещь не отдать случайно, треснувшую не предлагают
     await make('knife', .97, { n: 'Стриж', h: .8, f: .4, w: .3 }); await make('knife', .3, { crack: 7 }); await spot('o'); await shot('sell');
     log(await page.evaluate(() => document.querySelectorAll('.pick .thing').length === 2), 'треснувшую Осип берёт'); await page.click('.pick .named'); log(await G('G.things.length === 2'), 'особенную с первого касания не продать'); await close(); await G('(G.things.length = 0, 1)');
     // лавка: купить, не уйти в минус, продать
-    await spot('o'); await shot('shop'); await page.click('text=/^Мешок угля/'); log(await G(`G.money === ${m2 - 4} && G.coal === 4`), 'уголь куплен');
+    await spot('o'); await shot('shop'); await page.click('text=/^Берёзовый/'); log(await G(`G.money === ${m2 - 4} && G.coal === 4`), 'уголь куплен');
     log(await page.isDisabled('text=/^Крепкий тигель/'), 'на что не хватает — не купить'); await close();
     await make('knife', .8); await spot('o'); await page.click('.pick .thing'); log(await G(`G.money === ${m2 - 4 + Math.round(16 * .6)} && !G.things.length`), 'нож продан Осипу'); await close();
     // пустой кошелёк: долг и возврат
-    await page.evaluate(() => { const { G } = __game; G.money = G.coal = G.cruc = 0; }); await spot('b'); await page.click('text=Мешок угля в долг'); await spot('b'); await page.click('text=Тигель в долг'); log(await G('G.debt === 14 && G.coal === 1 && G.cruc === 1'), 'без денег — уголь и тигель в долг');
+    await page.evaluate(() => { const { G } = __game; G.money = G.coal = G.cruc = 0; for (const k in G.bag) G.bag[k] = 0; }); await spot('b'); await page.click('text=Мешок угля в долг'); await spot('b'); await page.click('text=Тигель в долг'); log(await G('G.debt === 14 && G.coal === 1 && G.cruc === 1'), 'без денег — уголь и тигель в долг');
     // заказ
     await spot('board'); await shot('board'); await close(); const o = await G('G.orders[0]'); await make(o.k, .95, { h: .8, f: .8, w: { light: .2, heavy: .8 }[o.t] || .5 }); await spot('board'); await page.click('.order .thing');
     log(await G(`G.done === 1 && G.debt === ${Math.max(0, 14 - o.pay)} && G.money === ${Math.max(0, o.pay - 14)} && G.orders.length === 2`), `заказ сдан, ${o.pay} медяков, долг вычтен`); await close();
