@@ -5,7 +5,7 @@
 //   несколько минут отдают то новые файлы, то прежние. Не сошлось — работает прежняя копия, попробуем в следующий раз.
 // - Копию на устройстве стёрли (целиком или частично) — при открытии с интернетом она докачивается сама (repair).
 // - Когда новая версия включена, страница узнаёт об этом по событию controllerchange (блок «обновление в фоне» в index.html).
-const BUILD = '2026-12-27·f8ccd338';
+const BUILD = '2026-12-27·bf0451ca';
 // Все файлы сайта, кроме самого sw.js. './' — это index.html. Добавили картинку — впишите: 'img/cat.png'.
 const FILES = ['./', 'icon.png'];
 
@@ -14,6 +14,7 @@ const BASE = new URL(self.registration.scope).pathname; // например, /dr
 const MINE = 'app:' + BASE + ':';
 const CACHE = MINE + BUILD;
 const HOME = new URL('./', self.registration.scope).href;
+const VOICES = MINE + 'golos'; // голоса — в своей копии: одна на все версии, при обновлении скачивается только новое
 const URLS = new Set(FILES.map((f) => new URL(f, HOME).href));
 
 async function load(cache, url) {
@@ -47,15 +48,28 @@ async function repair() {
   await load(cache, HOME);
   await Promise.all(lost.filter((u) => u !== HOME).map((u) => load(cache, u)));
 }
+// Голоса из golos/ — по желанию страницы и отдельно от версии: не скачались — игра молчит, но работает и обновляется.
+// Список берём из своей страницы; в имени файла есть хэш, поэтому скачанное не устаревает.
+let loading = null;
+async function voices() {
+  const page = await caches.match(HOME, { cacheName: CACHE });
+  const want = new Set([...(page ? await page.text() : '').matchAll(/"(golos\/[\w-]+\.m4a)"/g)].map((m) => new URL(m[1], HOME).href));
+  if (await caches.has(VOICES)) { const c = await caches.open(VOICES); for (const k of await c.keys()) if (!want.has(k.url)) await c.delete(k); }
+  for (const u of want) {
+    if (await caches.match(u, { cacheName: VOICES })) continue;
+    const r = await fetch(u); if (r.status !== 200) return; // попробуем при следующем открытии
+    await (await caches.open(VOICES)).put(u, r);
+  }
+}
 self.addEventListener('install', (e) => e.waitUntil(install()));
 self.addEventListener('activate', (e) => {
   // удаляем только свои прежние копии; чужие не трогаем
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k.startsWith(MINE) && k !== CACHE).map((k) => caches.delete(k))))
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith(MINE) && k !== CACHE && k !== VOICES).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 // страница спрашивает, какая версия лежит на устройстве
-self.addEventListener('message', (e) => { if (e.data === 'build' && e.ports[0]) e.ports[0].postMessage(BUILD); });
+self.addEventListener('message', (e) => { if (e.data === 'voices') e.waitUntil(loading = loading || voices().catch(() => {}).then(() => { loading = null; })); if (e.data === 'build' && e.ports[0]) e.ports[0].postMessage(BUILD); });
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -65,6 +79,7 @@ self.addEventListener('fetch', (e) => {
   if (u.searchParams.has('upd')) return; // так проверяли обновление прежние версии шаблона — им нужен ответ сайта
   let url = u.origin + u.pathname;
   if (url === HOME + 'index.html') url = HOME;
+  if (url.startsWith(HOME + 'golos/')) { e.respondWith(caches.match(url, { cacheName: VOICES }).catch(() => null).then((r) => r || fetch(req))); return; }
   if (!URLS.has(url)) return; // не наш файл — из сети
   const answer = caches.open(CACHE).then((c) => c.match(url)).catch(() => null).then((r) => r || fetch(req));
   e.respondWith(answer);

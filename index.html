@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-27·f8ccd338">
-<meta name="app-version" content="13">
+<meta name="app-build" content="2026-12-27·bf0451ca">
+<meta name="app-version" content="14">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#a9bccb" media="(prefers-color-scheme: light)">
@@ -92,6 +92,8 @@
   .ln b { display: block; font-size: 15px; color: var(--accent); }
   .ln.i { align-self: flex-end; background: color-mix(in srgb, var(--text) 9%, transparent); }
   .ln.i b { color: var(--muted); }
+  .ln.voiced { cursor: pointer; }
+  .ln.now { box-shadow: inset 0 0 0 2px var(--accent); }
   .ln.n { align-self: center; background: none; color: var(--muted); font-style: italic; text-align: center; padding: 2px 6px; max-width: 100%; }
   #tOpts { display: grid; gap: 8px; margin-top: 10px; }
   #tOpts .btn { box-shadow: none; border: 1px solid var(--line); text-align: left; line-height: 1.25; padding: 11px 16px; }
@@ -179,6 +181,7 @@
 <dialog id="dSet" autofocus>
   <h2>Настройки</h2>
   <div class="line"><span>Звук</span><div class="seg"><button type="button" data-snd="1">Есть</button><button type="button" data-snd="0">Нет</button></div></div>
+  <div class="line"><span>Голоса</span><div class="seg"><button type="button" data-vo="1">Есть</button><button type="button" data-vo="0">Нет</button></div></div>
   <div class="line"><span>Свет</span><div class="seg"><button type="button" data-theme-set="auto">Сам</button><button type="button" data-theme-set="light">День</button><button type="button" data-theme-set="dark">Ночь</button></div></div>
   <div class="line"><span>Версия <span id="ver"></span></span><button type="button" class="btn" id="checkupd" style="font-size:17px;padding:8px 14px;min-height:44px">Проверить</button></div>
   <button type="button" class="btn wide" id="bAnew">Начать главу с начала</button>
@@ -186,6 +189,7 @@
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script type="application/json" id="voices">{"hunt1":{"f":"golos/hunt1-7d64d07d.m4a","t":{"myv8bf":[0.2,4.97],"cufzn7":[5.37,2.55],"1slecd9":[8.12,4.01],"n2bxin":[12.33,0.85],"svxwj8":[13.38,1.04],"12prfvf":[14.62,7.69],"o3yh9n":[22.51,3.94],"8a3kdo":[26.65,1.1],"104q12n":[27.95,1.83],"15xhf0d":[29.99,3.35],"1jji1y":[33.53,0.76],"14k8q6e":[34.5,1.49],"1ejhi7m":[36.18,2.8],"1xoll2a":[39.18,1.79],"jr7k0p":[41.17,1.09],"1gpauad":[42.46,1.68],"enwxc8":[44.34,3.18],"11es9b1":[47.72,1.2],"1fzrinp":[49.12,2.94]}},"hunt2":{"f":"golos/hunt2-55fd56ac.m4a","t":{"1yx58ai":[0.2,3.22],"f6rxub":[3.62,0.55],"ofztlb":[4.37,0.85],"1byxexz":[5.42,2.44],"1thiark":[8.06,3.54],"wdswj5":[11.79,2.99],"jg4j8o":[14.98,3.24],"1b484cp":[18.43,2.15],"12hrjgb":[20.78,1.6],"vbgvbo":[22.57,1.2],"41t7m1":[23.97,1.24],"1u4rgkb":[25.42,1.38],"1ks98vs":[26.99,2.64],"1we2t19":[29.84,0.77],"1r77ken":[30.8,3.71],"wvh2u8":[34.71,4.54],"1dyemp2":[39.45,2.12]}},"hunt3":{"f":"golos/hunt3-cd492ba5.m4a","t":{"iv7ir8":[0.2,4.81],"x8lld8":[5.21,1.6],"15dv5l2":[7.0,2.29],"1mxacjz":[9.49,0.71],"isbfpm":[10.4,1.68],"vmk105":[12.28,3.19],"1b5828t":[15.67,2.15],"1w67948":[18.02,4.09],"udb5kx":[22.31,1.83],"1jpge92":[24.34,1.19],"18guvn5":[25.73,2.96],"1hwsiid":[28.89,1.61],"1ptbsyn":[30.69,1.01],"19bpu5n":[31.9,0.71],"i7egdj":[32.81,1.23],"704zi9":[34.23,2.5],"2t9oms":[36.93,2.39],"18x2ysj":[39.52,3.71],"zbrgg3":[43.43,1.08],"1ruzfy4":[44.71,2.88],"10y4na3":[47.78,2.16],"u2mo7s":[50.14,1.73],"uxqbdk":[52.07,2.08],"17qu83c":[54.35,0.61],"lv2tka":[55.16,0.66],"1ffhhn4":[56.02,2.97],"53hide":[59.19,3.73],"19u5ros":[63.12,2.17]}},"ask5":{"f":"golos/ask5-6dd74cd2.m4a","t":{"v2yvai":[0.2,0.72],"1duf1uk":[1.12,0.61],"10xqcnx":[1.93,0.59],"v38yhv":[2.72,2.23],"f9urh1":[5.14,4.97],"16aoi48":[10.32,1.43],"1nfpu8e":[11.95,2.71],"1y9xlfg":[14.86,1.5],"vo165a":[16.56,1.17],"1rjq2fg":[17.93,3.49],"iqsw3q":[21.62,0.57],"ninrd":[22.39,6.42],"1d6sfw9":[29.01,6.64]}},"son":{"f":"golos/son-eec0bdab.m4a","t":{"rzajwi":[0.2,4.51],"cmehrf":[4.91,2.78],"7vvm5":[7.9,7.24],"1bfktxy":[15.34,1.69],"5r3z6z":[17.23,1.09],"12b2sra":[18.52,1.76],"bakzfo":[20.48,0.8],"1awibq":[21.47,1.33],"vfoqsr":[23.01,2.76],"1ls0s2c":[25.97,4.12],"14i8ogk":[30.28,5.29],"1tx9hrb":[35.77,10.69],"p5pclq":[46.66,9.54],"1mg0fqq":[56.41,3.33],"1w3atcf":[59.93,1.41],"5wuzft":[61.54,5.48],"pogxg3":[67.22,1.82],"1urdnci":[69.24,3.54],"1tgufuh":[72.99,2.55],"11x0b4w":[75.74,2.23],"hf91wf":[78.17,2.43],"1l3gabw":[80.8,3.36],"gje3lv":[84.36,3.4],"a761ep":[87.96,7.92],"127gsdt":[96.08,4.63]}},"ham":{"f":"golos/ham-19c28b3a.m4a","t":{"1rs82ef":[0.2,3.19],"fxjgrx":[3.59,4.17],"15vv746":[7.96,1.96],"1ffq43b":[10.13,3.09],"lnmsqj":[13.41,0.76],"10ibt22":[14.37,3.09],"8pu0ij":[17.66,7.8],"151ik4h":[25.67,6.53],"phu913":[32.4,3.76],"ta4ijt":[36.35,3.1],"111ediq":[39.65,10.44]}},"slate":{"f":"golos/slate-b78408cd.m4a","t":{"15aykuk":[0.2,3.4],"wj48he":[3.8,5.12],"1tsjm08":[9.12,0.89],"6fmj1u":[10.21,4.72],"3wahy9":[15.13,1.05],"neekdy":[16.38,2.66],"11xrnt3":[19.23,2.16],"gr0poo":[21.59,1.23],"1rtpa4s":[23.03,1.23],"6xf8g1":[24.46,2.11],"1yt8ge9":[26.77,3.79],"a3m01t":[30.76,4.66],"blz29t":[35.62,4.67]}},"thin":{"f":"golos/thin-75591c32.m4a","t":{"3iboyt":[0.2,3.83],"12neh2a":[4.23,4.02],"1714u1o":[8.45,1.04],"w4nxzl":[9.69,4.59],"vqv2ud":[14.48,1.3],"gy1589":[15.97,3.99],"1ee3xds":[20.16,4.04]}},"sand":{"f":"golos/sand-31badb97.m4a","t":{"mkfz3":[0.2,2.28],"14kdtl5":[2.68,2.74],"13fn0l":[5.62,7.17],"1t414e":[12.99,1.31],"1o113e8":[14.5,5.51],"8xee5n":[20.21,1.8],"k9uxnc":[22.21,9.17],"1wcgioz":[31.58,5.93]}},"coal":{"f":"golos/coal-234054fe.m4a","t":{"thwkg7":[0.2,2.78],"17od3l8":[3.18,3.12],"1tsumdb":[6.49,5.64],"10zzg8v":[12.33,1.4],"9pnpnk":[13.94,4.94],"1diitri":[19.07,1.21],"1eal59i":[20.48,2.41],"6v3k7k":[23.09,3.54]}},"stone":{"f":"golos/stone-0cc25eae.m4a","t":{"ve3och":[0.2,3.65],"1o5kqrb":[4.05,7.41],"sf797j":[11.66,1.8],"l72wub":[13.66,3.5],"fm8qgx":[17.36,1.6],"1r0zfk2":[19.17,2.88],"6pb8v8":[22.25,3.41]}},"pots":{"f":"golos/pots-672fe40b.m4a","t":{"123sbf0":[0.2,2.7],"14lyi8v":[3.1,3.38],"8unb17":[6.67,1.3],"kckyv4":[8.17,4.58],"hnnmu4":[12.95,1.44],"1tbnjaj":[14.59,3.46],"9e1qs4":[18.25,2.48]}},"cup":{"f":"golos/cup-5fa2c00b.m4a","t":{"hw2gb5":[0.2,4.49],"1ehe0on":[4.89,4.02],"rjr87l":[9.11,1.37],"80pyyk":[10.68,3.7],"au3pmz":[14.58,1.06],"tldd2":[15.84,1.89],"pkixet":[17.93,2.05]}},"lime":{"f":"golos/lime-fd70da3f.m4a","t":{"99gjbn":[0.2,4.88],"1rinyhy":[5.28,2.82],"b460ya":[8.3,1.29],"g075xg":[9.79,3.74],"rywaj1":[13.72,1.28],"5f5cyl":[15.2,3.95],"mpdk2n":[19.35,5.54],"18n7biz":[25.09,2.16],"1g7zh3e":[27.44,4.21]}},"scree":{"f":"golos/scree-c773f480.m4a","t":{"h1vpw0":[0.2,3.93],"z5w5mw":[4.33,11.03],"tfu6k6":[15.55,5.83],"iz7d68":[21.59,0.93],"1p46gcs":[22.72,8.57],"1e91gas":[31.49,1.81],"1o0oodh":[33.5,7.93],"1qogxd3":[41.64,5.81]}},"ice":{"f":"golos/ice-f02cff02.m4a","t":{"prc1v3":[0.2,4.67],"1vmo8y":[5.07,0.72],"1hagtlj":[5.99,4.8],"eclvhz":[10.99,1.53],"1iixdnq":[12.71,1.09],"13hk9l":[14.0,1.99],"4qfybm":[16.19,1.12],"7le8s3":[17.51,0.74],"v3mcsa":[18.45,2.22],"18fofl4":[20.87,0.57],"631dd7":[21.64,3.62],"pdodca":[25.46,0.89],"ri1qia":[26.55,3.48],"3ldv9b":[30.23,3.47]}},"bell1":{"f":"golos/bell1-280a3565.m4a","t":{"4udsfh":[0.2,4.39],"1oy09dr":[4.79,3.87],"1jw8j5":[8.86,0.71],"1pbw5jr":[9.78,8.39],"1u6u97a":[18.37,8.12],"18w8fvs":[26.69,10.87],"1cut49c":[37.77,2.7],"1d6mcnw":[40.66,1.31],"17e4lkz":[42.18,6.03],"1ja5hz4":[48.41,1.38],"1e71tbt":[49.99,4.65],"1hkiyhl":[54.84,0.64],"qx6z5r":[55.68,0.8],"1nk576z":[56.68,3.91],"192cw8b":[60.8,0.65],"18nwnth":[61.65,1.17],"1g7lp18":[63.02,0.92],"1bjt8yc":[64.14,0.69],"18bw0yl":[65.02,0.71],"1iesj97":[65.93,1.37],"1qgakr8":[67.5,1.83],"bakzfo":[69.53,0.83],"m0z0k3":[70.56,2.09]}},"bell2":{"f":"golos/bell2-07e48eeb.m4a","t":{"1o2ubyl":[0.2,4.49],"1r7ys22":[4.89,2.13],"1edxuel":[7.22,0.89],"161tzos":[8.31,1.1],"1qpcjbs":[9.61,2.19],"1aizlds":[12.0,3.35],"sxkbeb":[15.54,1.69],"14fk0xx":[17.43,1.03],"1l3w8r7":[18.66,0.7],"13tlrt":[19.56,5.64],"1ryady6":[25.4,3.24],"og6qfs":[28.84,2.28],"anfj0l":[31.32,2.86],"7uspt3":[34.38,1.02],"1pcepsw":[35.61,1.02],"yo8d5f":[36.83,5.39],"24jwc2":[42.41,3.08],"g5c8nc":[45.69,3.03],"pgv204":[48.92,2.85],"1q9nw5b":[51.96,1.48],"y9j6pl":[53.65,5.16],"lpep5t":[59.01,1.16],"116flyi":[60.37,2.06],"14jo04y":[62.63,1.39],"1xsgerx":[64.22,1.08],"1cgzw0f":[65.49,1.65],"a7qzff":[67.35,2.25],"1uccscf":[69.8,5.72],"1pfe7z1":[75.72,4.43]}},"hang":{"f":"golos/hang-5198ff96.m4a","t":{"187j08v":[0.2,5.18],"1j6mozu":[5.58,4.4],"12ynj1q":[10.18,2.63],"b3l1mn":[13.01,1.45],"1uw08fc":[14.66,3.45],"1buzuaj":[18.3,3.16],"1vp53by":[21.67,2.31],"1jqd560":[24.18,0.47],"i0tqnh":[24.85,4.41],"ecjrso":[29.45,5.23],"1q3mg5i":[34.89,4.57],"b4rld2":[39.66,4.85]}},"guest":{"f":"golos/guest-b49ba38a.m4a","t":{"7kj7mm":[0.2,5.16],"1mhjeaj":[5.56,3.31],"gb77hf":[9.07,2.78],"1gi8xof":[12.05,0.97],"16qkfd1":[13.22,0.76],"1xjo7sh":[14.18,3.66],"19n6fgj":[18.05,5.72],"1n5m8ue":[23.97,4.78],"29thx8":[28.95,5.85],"sfwmwj":[34.99,4.96],"4yv41x":[40.15,5.83],"1t8h31r":[46.18,1.38],"gb9tgb":[47.76,9.26],"1oz7goe":[57.22,1.07],"12lp2r2":[58.49,4.71],"bd71pn":[63.41,6.15],"1ufvbpw":[69.75,1.17],"7oyntc":[71.12,0.73],"1sn37y0":[72.05,1.33],"6tf8ld":[73.58,3.79],"1djf05m":[77.57,2.45],"10u6py5":[80.22,2.12],"12lrrxm":[82.54,6.45],"1bt3ghp":[89.19,9.86],"1j1at14":[99.25,1.66],"1tmulmi":[101.12,6.23],"1ver4f4":[107.55,2.14],"18ko9x1":[109.88,3.85],"wu494l":[113.93,0.66],"181dz2u":[114.79,0.51],"1q51376":[115.5,6.31]}},"f_shell":{"f":"golos/f_shell-29f5494d.m4a","t":{"1l424x6":[0.2,3.41],"19hqdi7":[3.81,0.94],"1ypqoul":[4.95,2.79],"glakfm":[7.95,0.77],"d837c5":[8.91,3.45],"2kz5bb":[12.56,5.42],"2fj3q6":[18.18,4.42]}},"f_fern":{"f":"golos/f_fern-8a42c7d0.m4a","t":{"pamrke":[0.2,3.38],"1jz25n2":[3.78,3.07],"1u4bh2g":[7.05,1.67],"17g7gru":[8.91,2.49],"sjg4my":[11.6,4.42]}},"f_beetle":{"f":"golos/f_beetle-054908fd.m4a","t":{"10enu7r":[0.2,3.04],"1y79amz":[3.44,0.46],"p5y31s":[4.1,1.73],"1o8khag":[6.03,1.17],"br813c":[7.39,3.57],"15d0loy":[11.16,2.49]}},"f_gem":{"f":"golos/f_gem-807fe61d.m4a","t":{"1weiebd":[0.2,4.46],"175wqy9":[4.86,4.46],"sdfprw":[9.52,3.1],"1dniefg":[12.82,0.83],"zwr9q":[13.85,4.66]}},"f_smoke":{"f":"golos/f_smoke-51536ae7.m4a","t":{"8zf5m1":[0.2,3.15],"1buq7fp":[3.55,2.13],"1svoma5":[5.87,0.78],"ggw7po":[6.85,3.98],"civb1q":[11.03,0.81],"v6nmse":[12.05,4.38]}},"f_grain":{"f":"golos/f_grain-9a632811.m4a","t":{"ksmp0o":[0.2,3.82],"vz2b9y":[4.22,1.42],"1nwq47d":[5.84,5.21],"1m9bkah":[11.26,7.47]}},"f_pearl":{"f":"golos/f_pearl-98b50b98.m4a","t":{"lf1u1r":[0.2,0.89],"ru5wyc":[1.29,4.5],"yaxgjm":[5.98,8.09],"1xl3uh4":[14.27,1.39],"1bgx2ha":[15.86,2.74]}},"f_boat":{"f":"golos/f_boat-a6a903fb.m4a","t":{"1r0m7oo":[0.2,2.19],"s42dpm":[2.59,8.3],"1ov66yt":[11.09,9.38],"1ueisfe":[20.67,1.98],"kssnz1":[22.85,1.29],"hqnoxw":[24.34,2.8],"s8bihu":[27.34,4.01]}},"f_buckle":{"f":"golos/f_buckle-23f4e5c7.m4a","t":{"1rjgzfo":[0.2,4.93],"1nk24b6":[5.33,1.18],"1gol6ds":[6.71,2.49],"1oxl782":[9.41,3.49],"u9bsbc":[13.1,3.39]}},"sledge":{"f":"golos/sledge-d066a876.m4a","t":{"4td9cp":[0.2,4.53],"3gvmli":[4.93,5.03],"eralkb":[10.16,2.26],"17swhg3":[12.62,0.68],"1vdo3il":[13.5,5.17],"1ne2bk7":[18.87,1.25],"1b6pdta":[20.32,5.67],"ta4ic8":[26.19,2.05],"1p859wq":[28.44,1.46],"1upacsl":[30.1,3.39],"1w4l8lb":[33.69,1.84],"13uj5gn":[35.73,3.42]}},"oil":{"f":"golos/oil-1586a9fc.m4a","t":{"1w24wja":[0.2,2.98],"4n50bl":[3.38,3.58],"bvcsld":[7.16,0.57],"itp6b5":[7.93,2.86],"11thzx6":[10.99,1.16],"5usdst":[12.35,4.24],"64hqnc":[16.79,6.59]}},"snow":{"f":"golos/snow-68f5639f.m4a","t":{"vgxy6u":[0.2,2.65],"1vdarcm":[3.05,0.68],"1alq570":[3.92,3.67],"16viz2p":[7.79,4.76],"1t5nzg8":[12.75,1.18],"npehfo":[14.13,4.02],"1ep4mxs":[18.36,0.81],"6gzx9q":[19.37,1.87]}},"meet":{"f":"golos/meet-6626464c.m4a","t":{"1neonok":[0.2,2.46],"z0229v":[2.86,2.24],"mnxgpw":[5.3,3.34],"5nel0t":[8.84,2.34],"1bsn54f":[11.38,2.32],"goep85":[13.9,2.2],"6448oj":[16.3,5.74],"ublvwm":[22.24,0.53],"1er6afv":[22.97,2.69],"11xluns":[25.86,2.3],"1xcfv98":[28.36,1.62],"11v0bs6":[30.18,0.91],"oj2512":[31.29,1.7],"vv90a9":[33.19,1.71],"1d0ayyo":[35.09,2.86],"1evyeoj":[38.15,1.92],"128lt67":[40.27,1.51],"qyw6un":[41.98,1.33],"mbiust":[43.51,5.53],"1lnks6p":[49.23,1.61],"ltiadw":[51.05,12.93],"1bq86pz":[64.18,1.74],"1ubo3je":[66.11,8.98],"anj1ho":[75.3,1.56],"jnqbhs":[77.06,9.98],"1ev0djs":[87.24,0.96],"tl4gur":[88.4,3.9]}},"knife":{"f":"golos/knife-add34df3.m4a","t":{"b5hhwq":[0.2,2.55],"k2ygmi":[2.95,4.14],"1epeuow":[7.29,2.81],"ylgdkn":[10.3,3.96],"sykjlp":[14.46,5.75],"1tnyvdl":[20.41,1.92],"1hyj25r":[22.52,1.66],"xbpwp6":[24.38,1.56],"k4cak":[26.15,3.19],"c0i14n":[29.54,0.67],"ifx9fb":[30.41,2.46],"3brslg":[33.07,0.78],"n4bte":[34.05,1.94],"1cck7nn":[36.19,3.42],"okvw6a":[39.8,11.19],"elgk0i":[51.2,8.86],"ihnynk":[60.25,0.92],"fm7f4o":[61.37,4.23]}},"axe1":{"f":"golos/axe1-f09a9c54.m4a","t":{"uciocq":[0.2,3.56],"17u1rbb":[3.96,2.03],"1sf3588":[6.18,2.65],"e5urdm":[9.03,4.2],"15i25or":[13.43,2.71],"qo6qwd":[16.35,1.17],"1bhdk33":[17.72,4.13],"jb0fer":[22.04,1.11],"uyoi1w":[23.35,1.45],"13tt70n":[25.0,2.62],"153vuzk":[27.82,2.39],"njt7gf":[30.41,2.51]}},"axe2":{"f":"golos/axe2-d4ac1c3b.m4a","t":{"1ryhkum":[0.2,3.3],"1hx4rk6":[3.7,4.51],"12w62dh":[8.41,2.3],"v5tk05":[10.91,2.62],"xoqb6n":[13.73,1.46],"gw7212":[15.39,1.31],"1eo7krq":[16.9,2.63],"kfon3v":[19.73,2.85],"1qf0ez4":[22.78,0.74],"mzfmrw":[23.72,0.65],"dw09ac":[24.57,4.56],"1atxx2v":[29.33,1.63],"3i2iuw":[31.15,6.97],"1ws65zl":[38.32,3.14],"2gmn1w":[41.66,2.91],"v7tm3k":[44.77,6.85],"9t9qxl":[51.82,1.31],"1aw0e0z":[53.33,2.72]}},"after":{"f":"golos/after-f4dd8199.m4a","t":{"jxknjc":[0.2,0.99],"1brfw04":[1.39,0.87],"11jxer7":[2.46,1.78],"1n5ydbb":[4.44,1.27],"123b2ag":[5.92,3.39],"1gyqote":[9.51,1.59],"1gs44nb":[11.3,0.81],"1h3ipof":[12.31,1.8],"lyq7ea":[14.31,5.03],"14f4kp7":[19.54,1.04],"1pwujxm":[20.78,5.18],"1hl0ldi":[26.16,10.08],"1obvp2l":[36.44,5.09],"1vp65iw":[41.73,6.39],"dg08og":[48.32,9.58]}},"clea1":{"f":"golos/clea1-dc9950b9.m4a","t":{"1f6j85f":[0.2,4.1],"ccfr2p":[4.5,10.34],"r149ij":[15.03,6.12],"v8f835":[21.35,5.44],"1nvkehd":[26.99,10.37],"da28rs":[37.56,1.56],"jif7sg":[39.32,6.4],"zkjecg":[45.92,7.04],"11igf9a":[53.16,1.48],"16oely5":[54.84,10.08],"s5c36j":[65.12,4.72],"4dozgu":[70.04,1.43],"1ieushv":[71.67,5.88],"64qv6d":[77.74,1.44],"qsrdup":[79.38,3.82]}},"clea2":{"f":"golos/clea2-5be6d248.m4a","t":{"pnzlnj":[0.2,3.53],"m1ge0r":[3.93,4.72],"16l7olh":[8.85,4.08],"bk4zq":[13.13,3.93],"1q4hmvd":[17.27,2.02],"19smu07":[19.49,2.9],"f4bilf":[22.59,3.01],"10k3n7w":[25.81,4.48],"1wawmr6":[30.49,3.16],"1nb7ky0":[33.85,2.38],"gmmh56":[36.43,9.91],"u82i2o":[46.54,12.56],"gf1phb":[59.3,1.21],"orwd6w":[60.71,6.7],"y4vz7v":[67.61,1.97],"1e8xoh":[69.78,2.62]}},"end":{"f":"golos/end-1e03a37e.m4a","t":{"3kkiv5":[0.2,1.86],"1bbd2io":[2.26,3.15],"1qxm2co":[5.61,6.21],"l49r9f":[12.01,2.94],"tpusrz":[15.15,1.14],"1dewxk3":[16.49,2.28],"1thdzac":[18.98,2.24],"76jyzp":[21.41,2.96],"1av1p97":[24.58,3.9],"a988x3":[28.68,3.01],"a0yz8t":[31.89,0.81],"1kckkj5":[32.9,3.39],"ljo9q0":[36.49,3.47],"1kr1zwv":[40.16,1.07],"b190s":[41.42,6.51],"txfvha":[48.13,5.69],"7l2scv":[54.02,1.84]}}}</script>
 <script>
 (() => {
   'use strict';
@@ -397,6 +401,11 @@
     const SCALE = [523, 587, 698, 784, 880, 1047, 1175];
     return {
       start, get on() { return on; },
+      decode: (ab) => ac ? ac.decodeAudioData(ab) : Promise.reject(new Error('звук ещё не включён')),
+      voice(b, at, dur, end) { // кусок записи; возвращает, как его оборвать
+        const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime + .01; s.buffer = b; s.connect(g); g.connect(out); g.gain.setValueAtTime(1.25, t); s.onended = end; s.start(t, Math.max(0, at - .04), dur + .1);
+        return () => { s.onended = null; g.gain.setTargetAtTime(0, ac.currentTime, .015); s.stop(ac.currentTime + .08); };
+      },
       set(v) { on = v; store.set('sound', v); if (v) start(); else if (ac) ac.suspend().catch(() => {}); },
       sleep() { if (ac) ac.suspend().catch(() => {}); },
       wake() { if (ac && on) ac.resume().catch(() => {}); },
@@ -1965,8 +1974,25 @@
   $('#bShelf').addEventListener('click', openShelf);
   $('#bSet').addEventListener('click', () => $('#dSet').showModal());
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+  // ---------- голоса: записи разговоров из golos/, список собирает tools/golos.py. Нет файла — остаётся текст ----------
+  const Voice = (() => {
+    let map = {}, on = store.get('voice', true) !== false, id_ = '', buf = null, cut = null, turn = 0, now = ''; try { map = JSON.parse($('#voices').textContent) || {}; } catch (e) { /* без голосов */ }
+    const key = (w, t) => { let h = 0x811c9dc5; for (const c of w + t) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; return h.toString(36); };
+    const has = (id, w, t) => !!(map[id] && map[id].t[key(w, t)]);
+    function load(id) { if (id_ !== id || !buf) { id_ = id; buf = fetch(map[id].f).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(Snd.decode); buf.catch(() => { if (id_ === id) buf = null; }); } return buf; } // в памяти — один разговор
+    function stop() { turn++; now = ''; if (cut) cut(); cut = null; }
+    function play(id, w, t, end) {
+      stop(); if (!on || !Snd.on || !has(id, w, t)) return false; const my = turn, [at, dur] = map[id].t[key(w, t)];
+      load(id).then((b) => { if (my !== turn || document.visibilityState === 'hidden') return; now = id + ':' + key(w, t); cut = Snd.voice(b, at, dur, () => { if (my !== turn) return; cut = null; now = ''; if (end) end(); }); }).catch(() => { if (my === turn && end) end(true); }); return true;
+    }
+    return { has, play, stop, get map() { return map; }, get now() { return now; }, get on() { return on; }, set(v) { on = v; store.set('voice', v); if (!v) stop(); else fetchAll(); } };
+  })();
+  function fetchAll() { if (Voice.on && navigator.serviceWorker) navigator.serviceWorker.ready.then((s) => s.active && s.active.postMessage('voices')).catch(() => {}); } // скачать голоса в фоне, чтобы были и без интернета
+  setTimeout(fetchAll, 1500);
+  const voBtns = () => document.querySelectorAll('[data-vo]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.vo === '1') === Voice.on)));
+  document.querySelectorAll('[data-vo]').forEach((b) => b.addEventListener('click', () => { Voice.set(b.dataset.vo === '1'); voBtns(); })); voBtns();
   const sndBtns = () => document.querySelectorAll('[data-snd]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.snd === '1') === Snd.on)));
-  document.querySelectorAll('[data-snd]').forEach((b) => b.addEventListener('click', () => { Snd.set(b.dataset.snd === '1'); sndBtns(); }));
+  document.querySelectorAll('[data-snd]').forEach((b) => b.addEventListener('click', () => { Snd.set(b.dataset.snd === '1'); if (!Snd.on) Voice.stop(); sndBtns(); }));
   sndBtns();
   function applyTheme(t) {
     if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
@@ -2483,7 +2509,7 @@
     const d = document.createElement('div'); d.className = 'ln ' + w; if (WHO[w]) { const b = document.createElement('b'); b.textContent = WHO[w]; d.append(b); }
     const s = document.createElement('span'); s.textContent = text; d.append(s); el.append(d); return d;
   }
-  function put(w, text) { const T = G.talk; T.log.push([w, text]); const el = $('#tLog'); if (w !== 'i' && FACE[w]) face($('#tFace'), w); line(el, [w, text]); el.scrollTop = el.scrollHeight; Snd.say(w); }
+  function put(w, text) { const T = G.talk; T.log.push([w, text]); const el = $('#tLog'); if (w !== 'i' && FACE[w]) face($('#tFace'), w); line(el, [w, text]); el.scrollTop = el.scrollHeight; if (!Voice.play(T.id, w, text)) Snd.say(w); }
   function showTalk() {
     const T = G.talk; $('#talk').hidden = false; face($('#tFace'), (T.log.filter((l) => l[0] !== 'i' && FACE[l[0]]).pop() || [T.who])[0]); $('#tName').textContent = T.title; $('#tLog').textContent = ''; T.log.forEach((l) => line($('#tLog'), l)); options(); $('#tLog').scrollTop = 1e6;
   }
@@ -2514,7 +2540,7 @@
     if (!T.ask && T.q.length && T.q[0].ask) T.ask = T.q.shift().ask;
     options(); $('#tLog').scrollTop = 1e6; save();
   }
-  function endTalk() { const T = G.talk; if (!T) return; G.read.push({ id: T.id, title: T.title, log: T.log }); G.talk = null; $('#talk').hidden = true; counts(); hudReset(); hud(); saveNow(); if (T.id === 'hang') go('pass'); if (T.id === 'guest') theEnd(); }
+  function endTalk() { const T = G.talk; if (!T) return; G.read.push({ id: T.id, title: T.title, log: T.log }); G.talk = null; Voice.stop(); $('#talk').hidden = true; counts(); hudReset(); hud(); saveNow(); if (T.id === 'hang') go('pass'); if (T.id === 'guest') theEnd(); }
   $('#talk').addEventListener('click', () => { Snd.start(); if (G.talk && !G.talk.ask && G.talk.q.length) next(); });
 
   // ---------- окна деревни: встреча, выбор вещи, лавка, заказы, дневник ----------
@@ -2601,8 +2627,14 @@
     });
     leave(el);
   }
+  $('#dPlace').addEventListener('close', () => Voice.stop());
   function diary(i) {
-    if (i !== undefined) { const r = G.read[i], el = place(r.title, '', ''); const l = mk('div', 'tlog'); r.log.forEach((x) => line(l, x)); el.append(l, btn('К дневнику', () => diary(), true)); return; }
+    Voice.stop();
+    if (i !== undefined) { const r = G.read[i], el = place(r.title, '', ''); const l = mk('div', 'tlog'), said = [];
+      const tell = (k, all) => { said.forEach((s) => s.d.classList.remove('now')); const s = said[k]; if (!s) return; if (Voice.play(r.id, s.w, s.t, () => { s.d.classList.remove('now'); if (all) tell(k + 1, all); })) { s.d.classList.add('now'); if (all) s.d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };
+      r.log.forEach((x) => { const d = line(l, x); if (!Voice.on || !Snd.on || !Voice.has(r.id, x[0], x[1])) return; const k = said.push({ d, w: x[0], t: x[1] }) - 1; d.classList.add('voiced'); d.onclick = () => { Snd.start(); tell(k); }; });
+      if (said.length) el.append(btn('Послушать весь', () => tell(0, true)), mk('p', 'muted', 'Или коснитесь реплики.'));
+      el.append(l, btn('К дневнику', () => diary(), true)); return; }
     const el = place('Дневник Ивора', 'i', step_().task + '.');
     el.append(mk('p', 'muted', (G.step < 2 && !G.money && !G.coal ? 'В карманах пусто. Есть отцовский молот.' : `${coins(G.money)}. Уголь: ${sum_(FUEL)}. Тигли: ${sum_(POTS)}.`) + (G.debt ? ` Долг Бране: ${G.debt}.` : '') + (G.done ? ` Заказов сдано: ${G.done}.` : '')));
     if (G.up.slate && !G.wedge) el.append(mk('p', '', 'Сковать клин: Ждан показал обрыв со сланцем.'));
@@ -3243,14 +3275,14 @@
   if (G.talk) showTalk(); // закрыли игру посреди разговора — продолжаем с той же реплики
   else if (!old.v) say('meet'); // новая игра начинается с разговора; у кого игра уже шла, тех ждёт «!» в деревне
   requestAnimationFrame((ts) => { last = ts; requestAnimationFrame(frame); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Snd.wake(); else { finger = null; press = null; fingers.clear(); saveNow(); Snd.sleep(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Snd.wake(); else { finger = null; press = null; fingers.clear(); saveNow(); Voice.stop(); Snd.sleep(); } });
   window.addEventListener('pagehide', saveNow);
 
   // ---------- что приложение сообщает обновлению ----------
   // палец на экране или открыто окно — не обновляться; незаконченное дело сохраняется целиком и продолжится в новой версии
   window.appBusy = window.appBusy || (() => fingers.size > 0 || !!document.querySelector('dialog[open]'));
   window.appScreen = window.appScreen || { save: () => { saveNow(); return { st: G.st }; }, restore: (s) => { if (s && ST[s.st]) go(s.st); } };
-  window.__game = { extra, step_, gives, left_, metalGo, bellWord, theEnd, FUEL, POTS, stock, showFind, FINDS, offer, Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
+  window.__game = { Voice, extra, step_, gives, left_, metalGo, bellWord, theEnd, FUEL, POTS, stock, showFind, FINDS, offer, Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
 
   // ---------- обновление в фоне ----------
   // Новую версию скачивает sw.js, пока приложением пользуются: ничего не показываем и не перезагружаем под пальцами.
