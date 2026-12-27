@@ -140,7 +140,9 @@ const ok = (cond, what) => { console.log((cond ? '  ✓ ' : '  ✗ ') + what); i
   const same = (page) => page.evaluate(() => window.__same === true);
   const caches_ = (page) => page.evaluate(async () => (await caches.keys()).filter((k) => !k.endsWith(':golos')).sort());
   const check = (page) => page.evaluate(() => window.__upd.check());
-  const till = (page, key, v) => page.waitForFunction(([k, v]) => window.__upd && window.__upd[k] === v, [key, v], { timeout: 6000 }).then(() => true, () => false);
+  // установка новой версии закончилась, удачно или нет: пока она идёт, браузер пропускает следующую попытку
+  const settled = async (page) => { await page.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return !r || !r.installing; }, null, { timeout: 15000 }).catch(() => {}); await page.waitForTimeout(300); };
+  const till = (page, key, v) => page.waitForFunction(([k, v]) => window.__upd && window.__upd[k] === v, [key, v], { timeout: 15000 }).then(() => true, () => false);
   const vis = async (page, state) => {
     await page.evaluate((s) => {
       Object.defineProperty(document, 'visibilityState', { get: () => s, configurable: true });
@@ -230,10 +232,10 @@ const ok = (cond, what) => { console.log((cond ? '  ✓ ' : '  ✗ ') + what); i
 
   console.log('Только целиком и одной версии:');
   putSw('/one/', 5); // sw.js уже новый, а страницу сервер отдаёт прежнюю
-  await check(page); await page.waitForTimeout(1000);
+  await check(page); await settled(page);
   ok(eq([await found(page), await caches_(page)], ['', ['app:/one/:' + V(4)]]), 'метки не совпали — работает прежняя версия');
   put('/one/', 5, ['img/проба 1.txt']); // файл из списка не скачивается
-  await check(page); await page.waitForTimeout(1000);
+  await check(page); await settled(page);
   ok(eq([await found(page), await caches_(page)], ['', ['app:/one/:' + V(4)]]), 'один файл не скачался — работает прежняя версия');
   site.set('/one/img/проба 1.txt', 'картинка');
   await check(page);
@@ -287,7 +289,7 @@ const ok = (cond, what) => { console.log((cond ? '  ✓ ' : '  ✗ ') + what); i
 
   await fix.evaluate(async (n) => (await caches.open(n)).delete('img/a.txt'), FIX);
   putPage('/fix/', 2); site.set('/fix/img/a.txt', 'картинка новой версии'); // страница на сайте уже другая, sw.js — ещё прежний
-  fix = await reopen(fix); await fix.waitForTimeout(1000);
+  fix = await reopen(fix); await fix.waitForTimeout(1000); await check(fix); await settled(fix);
   ok(await build(fix) === V(1) && eq(await inCopy(fix), BASE_COPY), 'на сайте другая версия — её файлы в копию не попадают');
   put('/fix/', 2, ['img/a.txt']);
   await check(fix); await till(fix, 'found', V(2)); await vis(fix, 'hidden');
