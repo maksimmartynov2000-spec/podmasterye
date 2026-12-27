@@ -3413,5 +3413,139 @@
   "видно": {
    "#hint": "Тяните склянку вниз: чем ниже, тем сильнее сыплет"
   }
+ },
+ {
+  "что": "Версия 24: варка на середине, просьбы и составы в запасе",
+  "данные": {
+   "game": {
+    "v": 1,
+    "st": "brew",
+    "ore": [],
+    "ing": [],
+    "things": [],
+    "made": 0,
+    "seen": {},
+    "step": 29,
+    "fl": {},
+    "talk": null,
+    "read": [],
+    "money": 0,
+    "debt": 0,
+    "coal": 0,
+    "cruc": 0,
+    "up": {},
+    "orders": [],
+    "lastOrder": -1,
+    "done": 0,
+    "sold": null,
+    "hm": 0,
+    "names": {},
+    "unl": 999,
+    "band": [],
+    "fight": null,
+    "fix": null,
+    "uid": 0,
+    "hunts": 0,
+    "cu": 0,
+    "tin": 0,
+    "bell": null,
+    "deeds": 0,
+    "unlD": 0,
+    "bag": {
+     "spruce": 0,
+     "stone": 0,
+     "thick": 0,
+     "thin": 0,
+     "sand": 0,
+     "lime": 0
+    },
+    "use": {
+     "coal": "birch",
+     "pot": "clay"
+    },
+    "hand": 0,
+    "vein": {},
+    "alch": {
+     "got": 0,
+     "nose": 0,
+     "herb": {},
+     "care": 0,
+     "prep": {
+      "leaf": {
+       "n": 2,
+       "q": 0.9
+      },
+      "root": {
+       "n": 1,
+       "q": 0.9
+      },
+      "bloom": {
+       "n": 3,
+       "q": 0.9
+      },
+      "salt": {
+       "n": 3,
+       "q": 0.9
+      },
+      "resin": {
+       "n": 3,
+       "q": 0.9
+      }
+     },
+     "know": {
+      "leaf+root": 0.9,
+      "leaf+bloom": 0.9,
+      "leaf+salt": 0.9,
+      "leaf+resin": 0.9,
+      "root+bloom": 0.9,
+      "root+salt": 0.9,
+      "root+resin": 0.9,
+      "bloom+salt": 0.9,
+      "bloom+resin": 0.9,
+      "salt+resin": 0.9
+     },
+     "wit": 0,
+     "brew": {
+      "fire": {
+       "n": 2,
+       "q": 0.8
+      }
+     },
+     "hob": 0,
+     "asks": [
+      {
+       "i": 1,
+       "pay": 15
+      }
+     ],
+     "last": -1,
+     "helped": 0
+    },
+    "finds": [],
+    "wedge": null,
+    "offer": [],
+    "open": 0,
+    "asked8": 1
+   },
+   "work": {
+    "brew": {
+     "k": "warm",
+     "q": 0.9,
+     "i": 1,
+     "pr": 0.4,
+     "T": 0.6,
+     "wood": 0.42,
+     "stick": 0,
+     "burn": 0,
+     "foam": 0,
+     "spill": 0,
+     "sum": 0,
+     "end": 0
+    }
+   }
+  },
+  "видно": {
+   "#hint": "Мешайте по кругу, не гоните"
+  }
  }
 ]

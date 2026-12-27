@@ -66,7 +66,7 @@ module.exports.herbs = () => {
   const { ST } = __game, B = window.B, d = () => ST.glade.dbg, line = (pts, w) => { B.down(...pts[0]); for (const p of pts.slice(1)) { B.move(...p); B.wait(w); } B.up(); };
   B.glade = (mode = 'careful') => {
     const t0 = B.t, ok = mode === 'careful'; let n = 0;
-    while (!d().done() && n++ < 700) {
+    while (!d().done() && n++ < 1800) {
       const W = d().W, p = W.p.find((k) => !k.end);
       if (!p) { let h = 0, k = 0; while (W.resin.left > 0 && k++ < 3000) { const q = d().drops[0], x = ok && q ? q.x : d().PINE() + 30; if (!h) { B.down(x, -40); h = 1; } else B.move(x, -40); B.wait(.03); } B.up(); B.wait(.3); continue; }
       if (p.k === 'leaf') { const s = p.s.find((k) => !k.c), [x, y] = d().tipOf(p, s, ok ? s.r + .08 : Math.random()); line([-3, -2, -1, 0, 1, 2, 3].map((i) => [x + i * 11, y + i]), ok ? .017 : .05); B.wait(.3); }
@@ -100,5 +100,21 @@ module.exports.exp = () => {
     while (w.ph === 'pour' && n++ < 1500) { const r = d().R(), want = ok ? (r > .93 ? 0 : w.kick > .5 ? 0 : r > .7 ? 26 : 50) : mode === 'early' ? (r > .76 ? 0 : 40) : 92; y += Math.max(-9, Math.min(9, Y + want - y)); B.move(X, y); B.wait(.03); if (r > (ok ? .93 : mode === 'early' ? .76 : 9)) { B.up(); B.wait(.3); B.tap(...d().FL); break; } }
     B.up(); B.wait(.2); if (w.ph === 'test') { const order = ok ? [MIX[w.k].t] : ['candle', 'mug', 'nail']; for (const k of order) { if (w.ph !== 'test') break; const t = d().TX.find((x) => x[0] === k); B.down(60, 20); B.move((60 + t[1]) / 2, 100); B.wait(.05); B.move(t[1], t[2] - 10); B.wait(.05); B.up(); B.wait(.4); } }
     const r = { sec: +(B.t - t0).toFixed(1), ph: w.ph, q: w.q, right: !!(d().act && d().act.ok), left: w.left }; B.wait(2.4); return r;
+  };
+};
+// котёл: careful — мешать ровно, держать жар в полосе, класть следующее по ободку; rough — валить всё сразу, жарить и гнать; lazy — не мешать
+module.exports.brew = () => {
+  const { ST } = __game, B = window.B, d = () => ST.brew.dbg;
+  B.cook = (k, mode = 'careful') => {
+    const t0 = B.t; ST.brew.start(k); const w = d().W, BR = __game.BREW[k], [cx, cy] = d().C, ok = mode === 'careful'; let a = 0, down = false, n = 0;
+    const put = () => { if (down) { B.up(); down = false; } B.down(d().JX[w.i], d().JY); B.move(d().JX[w.i] / 2, -60); B.wait(.05); B.move(0, cy); B.wait(.05); B.up(); B.wait(.1); };
+    while (!w.end && n++ < 2600) {
+      if ((ok ? w.T < BR.lo + .03 && w.wood < .55 : mode === 'rough' && w.wood < .75) || (!ok && mode !== 'rough' && w.T < BR.lo)) { if (down) { B.up(); down = false; } B.tap(...d().WOOD); B.wait(.2); }
+      if (w.i < 3 && (!w.i || (ok ? d().ripe() : mode === 'rough' ? w.pr > .3 : w.pr > .95))) { put(); continue; }
+      if (w.i > 2 && (ok ? d().ripe() : w.pr > (mode === 'rough' ? .5 : .95))) { B.up(); ST.brew.acts()[0].fn(); break; }
+      if (mode === 'lazy') { B.wait(.05); continue; }
+      a += ok ? .11 : .5; const x = cx + Math.cos(a) * 72, y = cy + Math.sin(a) * 27; if (!down) { B.down(x, y); down = true; } else B.move(x, y); B.wait(ok ? .032 : .03);
+    }
+    if (down) B.up(); const r = { sec: +(B.t - t0).toFixed(1), q: w.qq, out: w.out, burn: +w.burn.toFixed(2), spill: +w.spill.toFixed(2), sum: w.sum }; B.wait(1); return r;
   };
 };
