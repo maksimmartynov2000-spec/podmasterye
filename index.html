@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-27·1e1ad783">
-<meta name="app-version" content="5">
+<meta name="app-build" content="2026-12-27·ae3b3514">
+<meta name="app-version" content="6">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#a9bccb" media="(prefers-color-scheme: light)">
@@ -101,7 +101,11 @@
   .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
   .pick .thing { padding: 0; }
   .order { border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin-bottom: 14px; }
+  .order .words { font-weight: 600; }
   .order p { margin: 4px 0 8px; }
+  #res canvas { width: 88%; margin: 0 auto; } #res .bars { margin: 8px 0; gap: 6px 14px; } #res h2 { margin: 10px 0 2px; } #res p { margin: 0 0 4px; font-size: 17px; } #res .words { font-weight: 700; font-size: 19px; }
+  #res.gold h2, .named > div:first-of-type { color: #b07708; }
+  #res.gold canvas, .thing.named canvas { box-shadow: 0 0 0 3px #e2a93b, 0 0 18px rgba(226, 169, 59, .55); }
   .link { min-height: 44px; color: var(--muted); font-size: 16px; text-decoration: underline; width: 100%; }
 
   #acts { position: absolute; left: 16px; right: 16px; bottom: calc(100% + 14px); display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; pointer-events: none; }
@@ -216,6 +220,28 @@
   const purity = (q) => PURITY.find((p) => num(q, .7) >= p.q);
   const grade = (q) => GRADES.find((g) => q >= g[0])[1];
 
+  // свойства вещи (0…1, средние .5): h — твёрдость, f — гибкость, w — вес. Ещё у вещи бывают: crack — трещина, b — повело, n — имя (особенная)
+  const PROPS = [['h', 'Твёрдость'], ['f', 'Гибкость'], ['w', 'Вес']];
+  const TRAIT = {
+    hard: { word: 'твёрдый', ok: (t) => num(t.h, .5) >= .66, how: 'закалить в воде' }, soft: { word: 'мягкий', ok: (t) => num(t.h, .5) < .38 },
+    flex: { word: 'гибкий', ok: (t) => num(t.f, .5) >= .66, how: 'закалить в масле', need: 'oil' }, frail: { word: 'хрупкий', ok: (t) => num(t.f, .5) < .3 },
+    heavy: { word: 'тяжёлый', ok: (t) => num(t.w, .5) >= .64, how: 'тяжёлым молотом', need: 'ham' }, light: { word: 'лёгкий', ok: (t) => num(t.w, .5) <= .36, how: 'лёгким молотом' }
+  };
+  const traits = (t) => [...Object.values(TRAIT).filter((x) => x.ok(t)).map((x) => x.word), ...(t.b ? ['повело'] : []), ...(t.crack ? ['с трещиной'] : [])].join(', ');
+  const title = (t) => t.n ? `«${t.n}»` : THINGS[t.k].name;
+  // имена особенных вещей: по характеру, который дали руки; повторилось — берётся второе, дальше с числом
+  const NAMES = {
+    knife: { h: ['Ледорез', 'Кремень'], f: ['Ивняк', 'Уж'], W: ['Упрямец', 'Бобёр'], w: ['Стриж', 'Пёрышко'], m: ['Тихий', 'Ровня'] },
+    spear: { h: ['Клык', 'Звезда'], f: ['Осока', 'Щучий хвост'], W: ['Ворон', 'Зубр'], w: ['Игла', 'Ласточка'], m: ['Первый луч', 'Верный'] },
+    axe: { h: ['Гром', 'Кряж'], f: ['Ветла', 'Речной'], W: ['Медведь', 'Валун'], w: ['Дятел', 'Белка'], m: ['Сосед', 'Лесной'] },
+    cleaver: { h: ['Мороз', 'Искра'], f: ['Щука', 'Парус'], W: ['Кабан', 'Порог'], w: ['Сорока', 'Метелица'], m: ['Хозяин', 'Добряк'] }
+  };
+  function naming(t) {
+    const d = [['h', t.h - .5], ['f', t.f - .5], ['W', t.w - .5], ['w', .5 - t.w]].sort((a, b) => b[1] - a[1])[0], l = NAMES[t.k][d[1] > .16 ? d[0] : 'm'];
+    const id = t.k + (d[1] > .16 ? d[0] : 'm'), n = num(G.names[id], 0); G.names[id] = n + 1;
+    return l[n % l.length] + (n >= l.length ? ' ' + ((n / l.length | 0) + 1) : '');
+  }
+
   // ---------- состояние ----------
   // game — что накоплено; work — на чём остановился каждый процесс (чтобы можно было свернуть игру посреди дела)
   const list = (a) => Array.isArray(a) ? a.filter((x) => x && typeof x === 'object') : [];
@@ -228,7 +254,9 @@
     seen: old.seen && typeof old.seen === 'object' ? old.seen : {},
     // глава (с версии 5): step — шаг, fl — что Ивор говорил, talk — незаконченный разговор, read — прочитанные
     step: clamp(num(old.step, 0) | 0, 0, 99), fl: old.fl && typeof old.fl === 'object' ? old.fl : {}, talk: old.talk && Array.isArray(old.talk.q) && Array.isArray(old.talk.log) ? old.talk : null, read: list(old.read).filter((x) => Array.isArray(x.log)),
-    money: num(old.money, 0), debt: num(old.debt, 0), coal: num(old.coal, 0), cruc: num(old.cruc, 0), up: old.up && typeof old.up === 'object' ? old.up : {}, orders: list(old.orders).filter((o) => THINGS[o.k]), lastOrder: num(old.lastOrder, -1), done: num(old.done, 0), sold: old.sold || null
+    money: num(old.money, 0), debt: num(old.debt, 0), coal: num(old.coal, 0), cruc: num(old.cruc, 0), up: old.up && typeof old.up === 'object' ? old.up : {}, orders: list(old.orders).filter((o) => THINGS[o.k]), lastOrder: num(old.lastOrder, -1), done: num(old.done, 0), sold: old.sold || null,
+    // ковка (с версии 6): hm — молот в руке (0 лёгкий, 1 тяжёлый), names — выданные имена, unl — сколько было выковано, когда принесли последнюю новинку
+    hm: old.hm === 1 ? 1 : 0, names: old.names && typeof old.names === 'object' ? old.names : {}, unl: num(old.unl, -1)
   };
   if (old.v && old.step === undefined) { // игра до версии 5: выкованное остаётся на полке навсегда, на первое время — уголь и тигель
     G.things.forEach((t) => { t.keep = 1; }); G.coal = 2; G.cruc = 1;
@@ -311,12 +339,15 @@
       say(w) { if (w === 'n') return; tone({ b: 165, i: 260, z: 120, u: 330, o: 200 }[w] || 200, .07, .07, 0, 0, 'triangle'); },
       coin() { [0, .06, .13].forEach((d, i) => { tone(1900 + i * 340, .16, .07, d); tone(3100 + i * 210, .08, .04, d); }); },
       wood() { hit('lowpass', 500, 2, .06, .45); tone(130, .07, .22, 0, 90); },
-      anvil(T) { // горячий металл глушит удар, холодный звенит
-        const cold = 1 - smooth(.35, .65, T), f = rnd(610, 650) * (1 + cold * .25);
-        tone(120, .1, .7, 0, 55); hit('lowpass', 1300, .7, .05, .7);
+      anvil(T, big) { // горячий металл глушит удар, холодный звенит
+        const cold = 1 - smooth(.35, .65, T), f = rnd(610, 650) * (1 + cold * .25) * (big ? .68 : 1);
+        tone(big ? 84 : 120, big ? .16 : .1, .7, 0, big ? 40 : 55); hit('lowpass', 1300, .7, .05, .7);
         [1, 1.51, 2.43, 3.36, 4.82].forEach((k, i) => tone(f * k, (.5 + cold * .7) / (1 + i * .5), (.14 + cold * .06) / (1 + i * .45)));
       },
       steam() { hit('highpass', 1800, .5, 1.1, .7); },
+      snow() { hit('highpass', 3200, .4, .9, .35); hit('lowpass', 600, .6, .25, .4); },
+      oil() { hit('lowpass', 900, .5, .9, .7); tone(90, .5, .25, 0, 50); },
+      special() { [0, 2, 4, 6, 5, 6].forEach((n, i) => { tone(SCALE[n], 1.1, .15, i * .13); tone(SCALE[n] * 2, .8, .05, i * .13 + .04); }); },
       good() { [0, 2, 4, 5].forEach((n, i) => { tone(SCALE[n], .7, .16, i * .09); tone(SCALE[n] / 2, .8, .08, i * .09); }); },
       dull() { hit('lowpass', 300, 1, .12, .5); }
     };
@@ -1148,20 +1179,51 @@
     for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const a = (x - .5) / 2, b = (y - .5) / 2, i = Math.floor(a), j = Math.floor(b), p = a - i, q = b - j, z = lerp(lerp(v(i, j), v(i + 1, j), p), lerp(v(i, j + 1), v(i + 1, j + 1), p), q); t[y * GW + x] = z > .8 ? .8 + (z - .8) * .4 : z; }
     return t;
   };
+  function crackOn(q, seed, w, al) { // трещина поверх металла: q — полотно painter(), где кроме металла ничего нет
+    const r_ = seeded(seed * 977 | 0), x0 = PX / 2 + 18 + r_() * 46; let x = x0, y = PY / 2 - 92; const pts = [[x, y]];
+    while (y < PY / 2 + 14) { y += 7 + r_() * 7; x += (r_() - .5) * 17; pts.push([x, y]); }
+    const m = pts[pts.length - 4] || pts[0], br = [m, [m[0] + 13, m[1] + 9], [m[0] + 19, m[1] + 20]];
+    q.save(); q.globalCompositeOperation = 'source-atop'; q.lineJoin = 'round'; q.globalAlpha = al;
+    for (const [c, k, o] of [['rgba(255,255,255,.5)', 1, 1.6], ['#120b0a', 1, 0]]) { q.strokeStyle = c; for (const [l, z] of [[pts, 1], [br, .6]]) { q.lineWidth = w * k * z; q.beginPath(); l.forEach((p) => q.lineTo(p[0] + o, p[1])); q.stroke(); } }
+    q.restore();
+  }
+  const star = (q, x, y, r_) => { q.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r_ * .45 : r_; q.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } q.closePath(); };
   let thumbPaint = null;
   function drawThing(canvas, th) {
     canvas.width = 680; canvas.height = 400;
     const q = canvas.getContext('2d'); q.setTransform(1.9, 0, 0, 1.9, 340, 200);
     if (!THINGS[th.k]) return;
     thumbPaint = thumbPaint || painter(); thumbPaint.relief(unpack(String(th.s || ''))); thumbPaint.paint(0, true, purity(th.p).look);
-    handle(q, th.k, false); q.drawImage(thumbPaint.c, -PX / 2, -PY / 2); handle(q, th.k, true);
+    if (th.crack) crackOn(thumbPaint.c.getContext('2d'), th.crack, 4.5, 1);
+    const b = num(th.b, 0) * 34, lift = (x) => x < -60 ? 0 : b * ((x + 60) / 230) ** 2; // повело: остриё уходит вниз
+    if (th.n) { const l = q.createRadialGradient(0, 0, 20, 0, 0, 180); l.addColorStop(0, 'rgba(255,214,120,.42)'); l.addColorStop(1, 'rgba(255,190,80,0)'); q.fillStyle = l; q.fillRect(-180, -106, 360, 212); }
+    handle(q, th.k, false);
+    if (b) for (let x = 0; x < PX; x += 4) q.drawImage(thumbPaint.c, x, 0, 4, PY, x - PX / 2, lift(x - PX / 2) - PY / 2, 4.3, PY); else q.drawImage(thumbPaint.c, -PX / 2, -PY / 2);
+    handle(q, th.k, true);
+    if (th.n) { q.fillStyle = 'rgba(40,20,5,.6)'; star(q, 153, -79, 17); q.fill(); q.fillStyle = '#ffd36b'; star(q, 152, -81, 16); q.fill(); }
   }
 
   ST.forge = (() => {
-    const R = 27, FIRE = -128, TUB = 126;
+    const FIRE = -128, TUB = 126;
+    // молоты: R — ширина бойка, k — сила, out — сколько металла уходит за контур, thin — как легко промять тонкое
+    const HAM = [{ R: 27, k: 1, out: 1.3, thin: .035 }, { R: 35, k: 1.3, out: 2.3, thin: .09 }];
+    // во что опускать: жар (сдвиг от закалочного жара металла), твёрдость, гибкость, сколько секунд
+    const BATH = {
+      water: { name: 'Вода', lo: 0, hi: -.07, h: .82, f: .4, sec: 1.4, liq: ['#5f9dbd', '#1f4358'], wood: ['#8a5a32', '#4a2d17'] },
+      oil: { name: 'Масло', lo: .05, hi: .05, h: .46, f: .82, sec: 2, liq: ['#c08a2e', '#4d2f0c'], wood: ['#6a5d58', '#352d2b'] },
+      snow: { name: 'Снег', lo: .02, hi: 0, h: .64, f: .62, sec: 3.1, liq: ['#ffffff', '#b4cbdd'], wood: ['#7c6a4c', '#443722'] }
+    };
+    const TURN = [[.5, 1.45], [1.75, 2.7]]; // когда в снегу надо повернуть, секунды
+    const baths = () => { const l = ['water', ...['oil', 'snow'].filter((k) => G.up[k])], L = G.up.ham ? -112 : -150, w = (G.up.ham ? 302 : 300) / l.length; return l.map((k, i) => ({ k, x: L + w * (i + .5), w: w - 8 })); };
+    const band = (k) => { const [a, b] = metal().quench; return [a + BATH[k].lo, b + BATH[k].hi]; };
+    const bathQ = (k, T) => { const [a, b] = band(k); return clamp(1 - Math.max(0, a - T, T - b) * 3.4); };
+    const core = (k, T) => { const [a, b] = band(k); return Math.abs(T - (a + b) / 2) <= (b - a) * .27; }; // самая середина — для особенной вещи
+    // риск треснуть в воде: слишком яркая, били холодную, пережгли. 1 и больше — треснет. Первый нож Брана подстрахует
+    const risk = (T) => G.step < 2 ? 0 : Math.max(0, T - band('water')[1]) * 9 + F.str + F.burn * .4 + (F.iq < .64 ? .15 : 0);
+    let bath = '', turnT = 9, told = 0;
     let F, t = new Float32Array(N), d = new Float32Array(N), mask = new Float32Array(N), path = null, area = 1;
     let P = null, dirty = true, paintedT = -1, pos = 0, ham = null, cover = 0, over = 0, coldWarn = 0, early = 0, marks = [], wasReady = false, inWater = 0;
-    const blank = () => ({ ph: 'none', k: '', sx: 1, sy: 1, T: .2, iq: .7, m: 'iron', hits: 0, cold: 0, burn: 0, qT: -1 });
+    const blank = () => ({ ph: 'none', k: '', sx: 1, sy: 1, T: .2, iq: .7, m: 'iron', hits: 0, cold: 0, burn: 0, qT: -1, hv: 0, str: 0, crack: 0, miss: 0, turns: 0, bk: '' });
     const metal = () => METALS[F.m] || METALS.iron;
     function shape() { path = contour(F.k, F.sx, F.sy); mask = maskOf(path); area = mask.reduce((a, b) => a + b, 0); }
     function setup(avoid, kind) { // новая заготовка: брусок того же объёма, что и вещь; kind — что именно ковать
@@ -1183,26 +1245,49 @@
       cover = c / area; over = o / area;
     }
     const ready = () => cover >= .9;
+    const bx = () => (baths().find((v) => v.k === (F.ph === 'quench' ? F.bk : bath)) || baths()[0]).x;
+    const turnOpen = () => { const i = TURN.findIndex((w) => inWater >= w[0] && inWater <= w[1]); return F.ph === 'quench' && F.bk === 'snow' && i >= 0 && F.turns + F.miss <= i; };
+    function hammer(big) { // боец и рукоять вокруг нуля
+      const k = big ? 1.3 : .92; g.strokeStyle = big ? '#5a3a1e' : '#7b4d27'; g.lineWidth = big ? 13 : 10; g.lineCap = 'round'; g.beginPath(); g.moveTo(8, 8); g.lineTo(92, 92); g.stroke();
+      g.save(); g.rotate(Math.PI / 4); g.scale(k, k); box(g, -21, -30, 42, 60, big ? 5 : 9); g.fillStyle = big ? grad(g, -21, 0, 21, 0, '#6d6a70', '#45434a', '#26252a') : grad(g, -21, 0, 21, 0, '#8d96a3', '#5a616d', '#343943'); g.fill(); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(-16, -26, 5, 52); g.restore();
+    }
+    function vessel(v, front) { // кадка, котёл с маслом, ящик снега: сначала нутро, потом передняя стенка поверх вещи
+      const B_ = BATH[v.k], L = v.x - v.w / 2, wave = still.matches ? 0 : 1;
+      if (!front) {
+        box(g, L, 132, v.w, 60, 12); g.fillStyle = B_.wood[1]; g.fill(); g.save(); box(g, L + 6, 138, v.w - 12, 50, 8); g.clip(); g.fillStyle = grad(g, 0, 138, 0, 180, ...B_.liq); g.fillRect(L, 136, v.w, 60);
+        if (v.k === 'snow') for (let i = 0; i < v.w / 11; i++) { g.fillStyle = i % 2 ? '#fff' : '#dfeaf3'; g.beginPath(); g.ellipse(L + 8 + i * 11, 146 + Math.sin(i * 2.1) * 4, 12, 8, 0, 0, TAU); g.fill(); }
+        else for (let i = 0; i < 2; i++) { g.strokeStyle = v.k === 'oil' ? 'rgba(255,226,150,.4)' : 'rgba(210,240,255,.4)'; g.lineWidth = 2; g.beginPath(); for (let x = L; x <= L + v.w; x += 10) g.lineTo(x, 145 + i * 7 + wave * Math.sin(x * .07 + now * 2 + i) * 1.6); g.stroke(); }
+        g.restore(); return;
+      }
+      box(g, L, 156, v.w, 84, 14); g.fillStyle = grad(g, 0, 156, 0, 240, ...B_.wood); g.fill(); g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 2; g.stroke();
+      if (v.k !== 'oil') { g.fillStyle = 'rgba(0,0,0,.22)'; for (let x = L + 22; x < L + v.w - 8; x += 24) g.fillRect(x, 158, 2, 80); }
+      g.font = '700 16px -apple-system, system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff3e0'; g.fillText(B_.name, v.x, 228);
+      const [a, b] = band(v.k); g.save(); box(g, v.x - 27, 174, 54, 26, 9); g.clip(); g.fillStyle = grad(g, v.x - 27, 0, v.x + 27, 0, rgb(heat(a)), rgb(heat((a + b) / 2)), rgb(heat(b))); g.fillRect(v.x - 27, 174, 54, 26); g.restore(); // какой цвет металла нужен
+      box(g, v.x - 27, 174, 54, 26, 9); g.strokeStyle = 'rgba(255,240,215,.75)'; g.lineWidth = 2; g.stroke();
+      if (F.ph !== 'work' || !ready() || pos < -.3) return;
+      if (v.k === 'water' && risk(F.T) >= 1) { g.strokeStyle = '#ff5a3c'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(v.x + 4, 140); g.lineTo(v.x - 7, 156); g.lineTo(v.x + 7, 166); g.lineTo(v.x - 4, 184); g.stroke(); }
+      else if (F.T >= a && F.T <= b) { if (core(v.k, F.T)) { g.globalCompositeOperation = 'lighter'; glow('gold', v.x, 187, 54, .55); g.globalCompositeOperation = 'source-over'; box(g, v.x - 33, 168, 66, 38, 13); g.strokeStyle = '#ffd36b'; g.lineWidth = 5; g.stroke(); } ring(v.x, 187, 40); }
+    }
     function strike(x, y) {
-      const T = F.T, soft = smooth(.36, .68, T), give = THINGS[F.k].pow || 1, cx = x / CELL + GW / 2 - .5, cy = y / CELL + GH / 2 - .5, r = R / CELL;
-      ham = { x, y, t: 0 }; shake = 4;
+      const T = F.T, soft = smooth(.36, .68, T), give = THINGS[F.k].pow || 1, cx = x / CELL + GW / 2 - .5, cy = y / CELL + GH / 2 - .5, H = HAM[G.up.ham ? G.hm : 0], big = H === HAM[1], r = H.R / CELL;
+      ham = { x, y, t: 0, big }; shake = big ? 7 : 4;
       let near = 0; const x0 = Math.max(1, cx - r * 2.3 | 0), x1 = Math.min(GW - 2, cx + r * 2.3 | 0), y0 = Math.max(1, cy - r * 2.3 | 0), y1 = Math.min(GH - 2, cy + r * 2.3 | 0);
       let vol = 0, out = 0, all = 0;
       for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
         const k = j * GW + i, D = Math.hypot(i - cx, j - cy) / r; if (D >= 1 || t[k] < .02) continue;
         near++; if (D < .55) { all += t[k]; out += t[k] * (1 - mask[k]); }
-        const f = (1 - D * D * .75) * soft, m = mask[k], extra = Math.max(0, t[k] - lerp(0, .92, m)), v = extra * f * (m > .5 ? .68 * give : .8) + Math.min(t[k], 1) * f * .035;
+        const f = (1 - D * D * .75) * soft, m = mask[k], extra = Math.max(0, t[k] - lerp(0, .92, m)), v = extra * f * (m > .5 ? Math.min(.95, .68 * give * H.k) : .8) + Math.min(t[k], 1) * f * H.thin;
         t[k] -= v; vol += v;
       }
       if (near < 6) { Snd.dull(); chips(x, y, 3, [90, 94, 104], .5); return; }
-      if (T < .42) { F.cold++; coldWarn = 1.6; Snd.anvil(T); sparks(x, y, 3, .5, .6); shake = 6; save(); return; }
+      if (T < .42) { F.cold++; F.str = Math.min(1.2, F.str + (big ? .22 : .15)); coldWarn = 1.6; Snd.anvil(T, big); if (F.str > .4) Snd.crack(F.str * .6); dirty = true; sparks(x, y, 3, .5, .6); shake = 6; save(); return; }
       // куда металлу течь: расстояние по контуру до ближайшего пустого места
       const far = new Int16Array(N).fill(999), qu = []; for (let k = 0; k < N; k++) if (mask[k] > .5 && t[k] < .5) { far[k] = 0; qu.push(k); }
       for (let a = 0; a < qu.length; a++) { const k = qu[a]; for (const n of [k - 1, k + 1, k - GW, k + GW]) if (far[n] === 999 && mask[n] > .3) { far[n] = far[k] + 1; qu.push(n); } }
-      F.hits++; F.T -= .007; Snd.anvil(T);
+      F.hits++; if (big) F.hv++; F.T -= big ? .009 : .006; Snd.anvil(T, big);
       // выдавленное уходит кольцом вокруг молота, охотнее туда, где контур ещё пуст
       const steps = 7, tuck = out > all * .35; // под молотом в основном вылезший край — металл уходит внутрь
-      const IN = .5, OUT = 1.6;
+      const IN = .5, OUT = H.out;
       for (let s = 0; s < steps && vol > 1e-4; s++) {
         const part = vol / (steps - s), to = []; let sum = 0;
         for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
@@ -1226,14 +1311,20 @@
       save();
     }
     function finish() {
-      const mt = metal(), [a, b] = mt.quench, T = F.qT;
+      const [a, b] = band(BATH[F.bk] ? F.bk : 'water'), T = F.qT;
       const form = clamp(smooth(.76, .985, cover) - over * 1.6), fire = clamp(1 - F.burn * .22 - F.cold * .035);
-      const quench = clamp(1 - Math.max(0, a - T, T - b) * 3.4);
-      const q = clamp((form * .5 + fire * .2 + quench * .3) * purity(F.iq).cap); // слиток задаёт потолок, руки — всё остальное
-      const th = { k: F.k, m: F.m, q: +q.toFixed(3), p: F.iq, s: pack(t) };
-      G.things.unshift(th); let n = 0; G.things = G.things.filter((t_) => t_.keep || ++n <= 30); // прежние вещи не трогаем, новых — последние тридцать; счёт общий
+      const k = BATH[F.bk] ? F.bk : 'water', B_ = BATH[k], at = clamp((T - a) / (b - a), -1, 2) * 2 - 1, quench = clamp(bathQ(k, T) - F.miss * .2);
+      let q = (form * .5 + fire * .2 + quench * .3) * purity(F.iq).cap; // слиток задаёт потолок, руки — всё остальное
+      if (F.crack) q = Math.min(q * .6, .4); // треснула: вещь остаётся, но хуже
+      const th = { k: F.k, m: F.m, q: +clamp(q).toFixed(3), p: F.iq, s: pack(t),
+        h: +clamp(B_.h * (.5 + quench * .5) + clamp(at, -1.5, 1.5) * .06, .05, 1).toFixed(2), f: +clamp(B_.f - clamp(at, -1.5, 1.5) * .08 - F.burn * .1 - F.str * .25, .05, 1).toFixed(2), w: +(.24 + .58 * F.hv / Math.max(1, F.hits)).toFixed(2) };
+      if (F.crack) { th.crack = F.crack; G.fl.cracked = 1; } if (F.miss) th.b = F.miss * .5;
+      // особенная вещь: ни одной ошибки, случай ни при чём. Не хватило одного — говорим чего
+      const lack = [[form < .93, 'форма: заполните контур до самого края, без лишнего'], [F.cold > 0, 'ни одного удара по остывшему'], [F.burn > 0, 'ни разу не перегреть'], [!core(k, T), 'жар закалки: ловите золотое кольцо'], [F.miss > 0, 'оба поворота в снегу'], [purity(F.iq).look < 2, 'чистый слиток']].filter((x) => x[0]).map((x) => x[1]);
+      if (!lack.length && !F.crack) { th.n = naming(th); G.fl.named = 1; }
+      G.things.unshift(th); let n = 0; G.things = G.things.filter((t_) => t_.keep || t_.n || ++n <= 30); // прежние и особенные не трогаем, остальных — последние тридцать; счёт общий
       G.made++; const last = F.k; F = blank(); wasReady = false; pos = 0; setup(last, wanted()); counts(); saveNow();
-      result(th, [['Форма', form], ['Жар', fire], ['Закалка', quench], ['Слиток', num(G.lastIq, .7)]]);
+      result(th, [['форма', form], ['жар', fire], ['закалка', quench]], lack);
     }
     return {
       want(k) { if (F.ph === 'none' && F.k !== k) { setup('', k); save(); } },
@@ -1243,20 +1334,27 @@
           for (const k in F) if (typeof w[k] === typeof F[k]) F[k] = w[k];
           for (const k of ['T', 'iq', 'sx', 'sy']) F[k] = num(F[k], k === 'T' ? .2 : 1);
           if (F.ph === 'quench') F.ph = 'work';
+          for (const k of ['hv', 'str', 'crack', 'burn', 'cold', 'hits', 'miss']) F[k] = num(F[k], 0); F.turns = 0; F.miss = 0;
           shape(); for (let i = 0; i < N; i++) t[i] = Math.max(0, (w.t.charCodeAt(i) - 40) / 24); d.set(t); measure(); wasReady = ready(); dirty = true;
         } else setup('', wanted());
       },
       save() { let s = ''; for (let i = 0; i < N; i++) s += String.fromCharCode(40 + Math.min(80, Math.round(t[i] * 24))); return Object.assign({}, F, { t: s }); },
       hint() {
         if (F.ph === 'none') return G.ing.length ? `${THINGS[F.k].name}, слиток ${purity(G.ing[0].q).name}. Держите в углях` : 'Нужен слиток';
-        if (F.ph === 'quench') return 'Держите в воде';
+        if (F.ph === 'quench') return F.crack ? 'Треснула!' : F.bk === 'snow' ? (turnOpen() ? 'Поверните: коснитесь!' : 'Шипит…') : F.bk === 'oil' ? 'Остывает медленно…' : 'Шипит…';
         if (F.T > 1.02) return 'Перегрев! Вынимайте';
         if (early > 0) return 'Рано: контур ещё не заполнен';
         if (pos < -.5) return F.T > .86 ? 'Горячо — отпускайте' : '';
+        if (F.str > .45 && coldWarn > 0) return 'Пошли волосные трещины. Прогрейте';
         if (coldWarn > 0 || F.T < .44) return F.hits ? 'Остыла — подержите в углях' : 'Держите палец на углях';
         if (F.hits < 3) return 'Бейте: заполните контур';
         if (over > .07) return 'Вылезло за контур — подбейте край';
-        if (ready()) { const [a, b] = metal().quench; return F.T > b ? 'Форма готова. Пусть чуть остынет' : F.T >= a ? 'Самое время — в воду!' : 'Для закалки подогрейте'; }
+        if (ready()) {
+          const l = baths(), good = l.filter((v) => F.T >= band(v.k)[0] && F.T <= band(v.k)[1]).map((v) => v.k);
+          if (F.T < Math.min(...l.map((v) => band(v.k)[0]))) return 'Для закалки подогрейте';
+          if (risk(F.T) >= 1) return good.length ? 'В воде треснет! ' + BATH[good[0]].name + ' в самый раз' : 'Слишком ярко: в воде треснет';
+          return good.length ? 'Самое время калить: ' + good.map((k) => BATH[k].name.toLowerCase()).join(', ') : 'Форма готова. Пусть чуть остынет';
+        }
         return '';
       },
       acts() {
@@ -1266,27 +1364,38 @@
         return G.ing.length ? [{ label: 'Другая вещь', fn: () => { const ks = Object.keys(THINGS); setup('', ks[(ks.indexOf(F.k) + 1) % ks.length]); save(); } }, ...swap] : [{ label: G.ore.length >= ORE_NEED ? 'Плавить' : 'За рудой', main: true, fn: () => go(G.ore.length >= ORE_NEED ? 'smelt' : 'mine') }];
       },
       down(x, y) {
-        if (F.ph === 'quench') return;
+        if (F.ph === 'quench') { if (turnOpen()) { F.turns++; turnT = 0; Snd.snow(); puff('fog', bx(), 140, 8, 40, 20); } return; }
         if (y < FIRE) { if (F.ph === 'none') { if (!G.ing.length) { Snd.dull(); return; } take(); } Snd.wood(); return; }
+        if (y > TUB && G.up.ham && x < -114) { G.hm = y < 185 ? 0 : 1; Snd.wood(); save(); return; }
         if (F.ph === 'none') { Snd.dull(); return; }
-        if (y > TUB) { if (cover < .8) { early = 1.6; Snd.dull(); puff('fog', x, y, 3, 14, 14); } return; }
+        if (y > TUB) { bath = baths().reduce((p, v) => Math.abs(v.x - x) < Math.abs(p.x - x) ? v : p).k;  if (cover < .8) { early = 1.6; Snd.dull(); puff('fog', x, y, 3, 14, 14); } return; }
         if (Math.abs(pos) < .3) strike(x, y);
       },
       up() { save(); },
       step(dt) {
         coldWarn -= dt; early -= dt;
         if (ham) { ham.t += dt; if (ham.t > .26) ham = null; }
-        const fire = press && press.y0 < FIRE && F.ph === 'work', tub = F.ph === 'quench' || (press && press.y0 > TUB && F.ph === 'work' && cover >= .8);
+        const fire = press && press.y0 < FIRE && F.ph === 'work', tub = F.ph === 'quench' || (press && press.y0 > TUB && !(G.up.ham && press.x0 < -114) && bath && F.ph === 'work' && cover >= .8);
         pos += ((fire ? -1 : tub ? 1 : 0) - pos) * Math.min(1, dt * 11);
         if (F.ph === 'work') {
           if (fire && pos < -.7) {
             F.T = Math.min(1.16, F.T + dt * (.5 - F.T * .16)); if (Math.random() < dt * 14) add({ k: 'flame', x: rnd(-110, 110), y: -170, vx: rnd(-10, 10), vy: rnd(-130, -60), r: rnd(16, 34), life: rnd(.3, .6) });
+            if (F.T > .72 && F.str > 0) { F.str = Math.max(0, F.str - dt * .16); if (F.str < .4) dirty = true; } // прогрев снимает напряжение
             if (F.T > 1.02) { F.burn += dt; if (Math.random() < dt * 40) sparks(rnd(-90, 90), -188, 3, 1, 1); }
           } else F.T = Math.max(.12, F.T - dt * (.02 + F.T * .042));
-          if (tub && pos > .75) { F.ph = 'quench'; F.qT = F.T; inWater = 0; Snd.steam(); puff('fog', 0, 170, 26, 130, 50, 1.6); shake = 3; }
+          if (tub && pos > .75) {
+            F.ph = 'quench'; F.bk = bath; F.qT = F.T; F.turns = F.miss = 0; inWater = 0; told = 0; shake = 3;
+            if (bath === 'oil') { Snd.oil(); for (let i = 0; i < 16; i++) add({ k: 'flame', x: bx() + rnd(-30, 30), y: 150, vx: rnd(-14, 14), vy: rnd(-150, -60), r: rnd(12, 28), life: rnd(.4, .9) }); }
+            else { bath === 'snow' ? Snd.snow() : Snd.steam(); puff('fog', bx(), 150, 26, 60, 46, 1.6); }
+            if (bath === 'water' && risk(F.T) >= 1) F.crack = 1 + (rnd(900) | 0);
+          }
         } else if (F.ph === 'quench') {
-          inWater += dt; F.T = Math.max(.08, F.T - dt * .62); if (Math.random() < dt * 40 * F.T) puff('fog', rnd(-120, 120), 168, 1, 16, 38, 1.4);
-          if (inWater > 1.7) { G.lastIq = F.iq; finish(); }
+          inWater += dt; const B_ = BATH[F.bk] || BATH.water; F.T = Math.max(.08, F.T - dt * 1.05 / B_.sec); turnT += dt;
+          if (Math.random() < dt * 40 * F.T) puff(F.bk === 'oil' ? 'dust' : 'fog', bx() + rnd(-30, 30), 146, 1, 16, 34, 1.4);
+          if (F.bk === 'oil' && Math.random() < dt * 26 * F.T) add({ k: 'flame', x: bx() + rnd(-28, 28), y: 146, vx: rnd(-8, 8), vy: rnd(-90, -40), r: rnd(9, 18), life: rnd(.25, .5) });
+          if (F.crack && !told && inWater > .35) { told = 1; dirty = true; Snd.crack(1); Snd.split(); shake = 11; }
+          if (F.bk === 'snow') { const w = TURN.findIndex((x) => inWater < x[1]); F.miss = Math.max(F.miss, (w < 0 ? TURN.length : w) - F.turns); }
+          if (inWater > B_.sec + (F.crack ? .7 : 0)) { G.lastIq = F.iq; finish(); }
         }
         let mv = 0; for (let i = 0; i < N; i++) { const e = t[i] - d[i]; if (e > .002 || e < -.002) { d[i] += e * Math.min(1, dt * 26); mv = 1; } }
         if (mv) dirty = true;
@@ -1301,39 +1410,36 @@
         g.globalCompositeOperation = 'lighter'; glow('warm', 0, -190, 230, .8); g.globalCompositeOperation = 'source-over';
         const bed = (from, to) => { for (let r = from; r < to; r++) for (let i = 0; i < 22; i++) { const c = heat(clamp(hot - .1 + flick(i * 3 + r * 5) * .1 - Math.abs(i - 10.5) * .018, 0, 1)); g.fillStyle = rgb([c[0] * .92, c[1] * .86, c[2] * .8]); g.beginPath(); g.ellipse(-172 + i * 17 + (r % 2) * 8, -226 + r * 16 + Math.sin(i * 4 + r) * 4, 11.5, 9, i + r, 0, TAU); g.fill(); g.strokeStyle = 'rgba(15,6,4,.55)'; g.lineWidth = 2; g.stroke(); } };
         bed(0, 6); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 8; i++) glow('warm', -120 + i * 34, -190 + flick(i * 5) * 9, 44 + flick(i) * 12, .42); g.globalCompositeOperation = 'source-over'; g.restore();
-        // вода
-        g.save(); box(g, -150, 146, 300, 82, 12); g.clip(); g.fillStyle = grad(g, 0, 140, 0, 230, '#27455a', '#0f222f'); g.fillRect(-150, 140, 300, 100);
-        for (let i = 0; i < 5; i++) { g.strokeStyle = 'rgba(170,215,235,.22)'; g.lineWidth = 2; g.beginPath(); for (let x = -150; x <= 150; x += 15) g.lineTo(x, 156 + i * 16 + (still.matches ? 0 : Math.sin(x * .05 + now * 2 + i) * (F.ph === 'quench' ? 4 : 1.6))); g.stroke(); }
-        g.restore();
-        const [qa, qb] = metal().quench, okNow = F.ph === 'work' && ready();
-        sample(-172, 186, 15, (qa + qb) / 2, true);
-        if (okNow && F.T >= qa && F.T <= qb && pos > -.3) ring(0, 186, 46);
+        const okNow = F.ph === 'work' && ready(), vs = baths(); vs.forEach((v) => vessel(v, false));
+        if (G.up.ham) [0, 1].forEach((i) => { // два молота: касанием берут нужный
+          const y = 130 + i * 57, on = G.hm === i; box(g, -190, y, 70, 53, 13); g.fillStyle = on ? '#6b4a2a' : 'rgba(34,24,18,.85)'; g.fill(); g.lineWidth = on ? 3.5 : 1.5; g.strokeStyle = on ? '#ffd36b' : 'rgba(255,240,215,.3)'; g.stroke();
+          g.save(); g.translate(-164, y + 22); g.scale(.4, .4); g.globalAlpha = on ? 1 : .65; hammer(!!i); g.restore();
+        });
         if (P === null) P = painter();
         const has = F.ph !== 'none' || G.ing.length > 0;
         if (dirty) { P.relief(d); dirty = false; paintedT = -9; }
-        if (Math.abs(paintedT - F.T) > .004) { P.paint(F.T, false, purity(F.ph === 'none' && G.ing[0] ? G.ing[0].q : F.iq).look); paintedT = F.T; }
-        const dy = pos * (pos < 0 ? 188 : 184), glowT = smooth(.3, .95, F.T);
+        if (Math.abs(paintedT - F.T) > .004) { P.paint(F.T, false, purity(F.ph === 'none' && G.ing[0] ? G.ing[0].q : F.iq).look); paintedT = F.T; if (F.crack && told) crackOn(P.c.getContext('2d'), F.crack, 4.5, 1); else if (F.str > .4) crackOn(P.c.getContext('2d'), 7, 1.8, clamp(F.str)); }
+        const dip = Math.max(0, pos), dx = dip * bx(), dy = pos < 0 ? pos * 188 : dip * 128, glowT = smooth(.3, .95, F.T);
         if (has) {
           g.strokeStyle = '#26282d'; g.lineCap = 'round'; g.lineWidth = 7; // клещи
-          const bx = THINGS[F.k].d.startsWith('M-88') ? -58 : -44; g.globalAlpha = .95;
-          for (const s of [-1, 1]) { g.beginPath(); g.moveTo(-V.w / 2 - 10, dy + 74 + s * 13); g.quadraticCurveTo(-150, dy + 40 + s * 9, bx, dy + s * 9); g.stroke(); } g.globalAlpha = 1;
-          g.globalCompositeOperation = 'lighter'; glow('warm', 0, dy, 215, glowT * .55); g.globalCompositeOperation = 'source-over';
-         
-          g.drawImage(P.c, -PX / 2, dy - PY / 2, PX, PY);
+          const hx = THINGS[F.k].d.startsWith('M-88') ? -58 : -44; g.globalAlpha = 1 - dip;
+          if (dip < .95) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(-V.w / 2 - 10, dy + 74 + s * 13); g.quadraticCurveTo(-150, dy + 40 + s * 9, hx, dy + s * 9); g.stroke(); } g.globalAlpha = 1;
+          g.globalCompositeOperation = 'lighter'; glow('warm', dx, dy, 215 - dip * 90, glowT * .55); g.globalCompositeOperation = 'source-over';
+          // в кадку вещь опускают стоймя, острым концом вниз
+          g.save(); g.translate(dx, dy); g.rotate(dip * Math.PI / 2); const z = 1 - dip * .42; g.scale(z, z * (turnT < .4 ? Math.cos(turnT / .4 * TAU) : 1)); g.drawImage(P.c, -PX / 2, -PY / 2, PX, PY); g.restore();
           if (pos < -.4) { g.save(); box(g, -176, -244, 352, 106, 14); g.clip(); g.globalAlpha = .85; bed(4, 6); g.globalAlpha = 1; g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) glow('warm', -100 + i * 40, -176 + flick(i * 4) * 9, 46, .45); g.globalCompositeOperation = 'source-over'; g.restore(); }
-          if (pos > .3) { g.fillStyle = `rgba(30,70,95,${.6 * pos})`; box(g, -150, 146, 300, 82, 12); g.fill(); }
         }
+        vs.forEach((v) => vessel(v, true)); if (turnOpen()) ring(bx(), 100, 46);
         // контур мелом
-        if (F.ph !== 'quench') { g.lineJoin = 'round'; g.setLineDash([9, 6]); g.lineWidth = 4.5; g.strokeStyle = `rgba(20,14,10,${.35})`; g.stroke(path); g.lineWidth = 2.4; g.strokeStyle = okNow ? '#b9f0a8' : 'rgba(255,248,230,.92)'; g.stroke(path); g.setLineDash([]); }
+        if (F.ph !== 'quench' && dip < .4) { g.lineJoin = 'round'; g.setLineDash([9, 6]); g.lineWidth = 4.5; g.strokeStyle = `rgba(20,14,10,${.35})`; g.stroke(path); g.lineWidth = 2.4; g.strokeStyle = okNow ? '#b9f0a8' : 'rgba(255,248,230,.92)'; g.stroke(path); g.setLineDash([]); }
         if ((F.ph === 'none' && G.ing.length) || (F.ph === 'work' && F.T < .44 && !press)) ring(0, -190, 44);
         drawParts();
         if (ham) { // молот: удар мгновенный, дальше отскок в сторону
           const k = ham.t / .26; g.save(); g.translate(ham.x + k * 46, ham.y - k * 64); g.rotate(-.5 + k * .5); g.globalAlpha = 1 - k * k;
-          g.strokeStyle = '#7b4d27'; g.lineWidth = 11; g.lineCap = 'round'; g.beginPath(); g.moveTo(8, 8); g.lineTo(96, 96); g.stroke();
-          g.rotate(Math.PI / 4); box(g, -21, -30, 42, 60, 7); g.fillStyle = grad(g, -21, 0, 21, 0, '#8d96a3', '#5a616d', '#343943'); g.fill(); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(-16, -26, 5, 52); g.restore();
+          hammer(ham.big); g.restore();
         }
       },
-      get dbg() { return { F, t, mask, cover, over, pos, CELL, GW, GH, ready: ready() }; }
+      get dbg() { return { baths: baths(), risk: risk(F.T), core: core('water', F.T), band, turnOpen: turnOpen(), F, t, mask, cover, over, pos, CELL, GW, GH, ready: ready() }; }
     };
     function bgForge(q, night, r) {
       room(q, night, r);
@@ -1343,27 +1449,39 @@
       q.fillStyle = 'rgba(0,0,0,.45)'; box(q, -186, -108, 378, 232, 22); q.fill();
       box(q, -190, -116, 380, 230, 20); q.fillStyle = grad(q, -190, -116, 190, 114, '#535963', '#3e434c', '#2c3037'); q.fill(); q.lineWidth = 3; q.strokeStyle = 'rgba(210,220,235,.28)'; q.stroke();
       for (let i = 0; i < 60; i++) { q.fillStyle = `rgba(${r() < .5 ? '255,255,255' : '0,0,0'},.06)`; q.beginPath(); q.ellipse(-180 + r() * 360, -106 + r() * 210, 4 + r() * 14, 3 + r() * 8, r() * 3, 0, TAU); q.fill(); }
-      // кадка
-      box(q, -168, 128, 336, 116, 18); q.fillStyle = grad(q, 0, 128, 0, 244, '#8a5a32', '#4a2d17'); q.fill(); q.strokeStyle = 'rgba(0,0,0,.4)'; q.lineWidth = 2; q.stroke(); q.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 1; i < 9; i++) q.fillRect(-168 + i * 37, 130, 2, 112);
     }
   })();
 
   // ---------- окна ----------
-  function result(th, bars) {
-    const el = $('#res'); el.innerHTML = '<canvas></canvas><h2 style="margin:14px 0 4px"></h2><p style="margin:0"></p><p class="muted" style="font-size:17px"></p><div class="bars"></div><button type="button" class="btn main wide"></button><button type="button" class="btn wide">Посмотреть полку</button>';
-    drawThing(el.querySelector('canvas'), th);
-    el.querySelector('h2').textContent = THINGS[th.k].name; const p = el.querySelectorAll('p'), pu = purity(th.p); p[0].textContent = 'Это ' + grade(th.q); p[1].textContent = `Из ${pu.from} слитка` + (pu.best ? `: лучше ${pu.best} работы не выйдет` : '');
-    bars.forEach(([n, v]) => { const s = document.createElement('span'), i = document.createElement('i'); s.textContent = n; i.style.setProperty('--v', Math.round(clamp(v) * 100) + '%'); el.querySelector('.bars').append(s, i); });
-    const [next, shelf] = el.querySelectorAll('.btn'), to = ST.village.ready() ? 'village' : G.ing.length ? 'forge' : G.ore.length >= ORE_NEED ? 'smelt' : 'mine';
-    next.textContent = { village: 'В деревню', forge: 'Ковать ещё', smelt: 'К плавке', mine: 'За рудой' }[to];
-    next.onclick = () => { $('#dRes').close(); go(to); }; shelf.onclick = () => { $('#dRes').close(); openShelf(); };
-    press = null; $('#dRes').showModal(); Snd.good();
+  const props = (el, th) => { const d = document.createElement('div'); d.className = 'bars'; for (const [k, n] of PROPS) { const s = document.createElement('span'), i = document.createElement('i'); s.textContent = n; i.style.setProperty('--v', Math.round(clamp(num(th[k], .5)) * 100) + '%'); d.append(s, i); } el.append(d); };
+  function remelt(th) { // треснувшую вещь — обратно в слиток; металл становится чуть грязнее
+    if (!th.crack || !G.things.includes(th)) return;
+    G.things = G.things.filter((x) => x !== th); G.ing.unshift({ m: METALS[th.m] ? th.m : 'iron', q: +Math.max(.5, num(th.p, .7) - .04).toFixed(3) }); Snd.steam(); counts(); saveNow(); toast(`Снова слиток, ${purity(G.ing[0].q).name}`);
+  }
+  function result(th, parts, lack) {
+    const el = $('#res'), add_ = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; el.append(e); return e; }; el.textContent = '';
+    const pu = purity(th.p), words = traits(th), worst = parts.slice().sort((a, b) => a[1] - b[1])[0]; el.className = th.n ? 'gold' : '';
+    drawThing(add_('canvas', '', ''), th); add_('h2', '', title(th));
+    add_('p', '', th.n ? `Особенный ${THINGS[th.k].name.toLowerCase()}, ${grade(th.q)}` : th.crack ? 'Треснул в воде' : 'Это ' + grade(th.q));
+    if (!th.crack) add_('p', 'muted', `Из ${pu.from} слитка` + (pu.best ? `: лучше ${pu.best} работы не выйдет` : '')); if (words) add_('p', 'words', words[0].toUpperCase() + words.slice(1)); props(el, th);
+    const why = th.n ? 'Всё точно, от первого удара до закалки. Имя останется за ним.' : th.crack ? 'Был слишком ярким или его били холодным. Можно продать дёшево или переплавить.' : lack.length === 1 && th.q >= .85 ? 'Почти особенный! Не хватило: ' + lack[0] + '.' : worst[1] < .85 ? 'Слабее всего: ' + worst[0] + '.' : '';
+    if (why) add_('p', 'muted', why);
+    const b_ = (text, fn, main) => { const b = add_('button', 'btn wide' + (main ? ' main' : ''), text); b.type = 'button'; b.onclick = () => { $('#dRes').close(); fn(); }; };
+    const to = ST.village.ready() ? 'village' : G.ing.length ? 'forge' : G.ore.length >= ORE_NEED ? 'smelt' : 'mine';
+    if (th.crack) b_('Переплавить в слиток', () => { remelt(th); go('forge'); }, true);
+    b_({ village: 'В деревню', forge: 'Ковать ещё', smelt: 'К плавке', mine: 'За рудой' }[to], () => go(to), !th.crack); b_('Посмотреть полку', openShelf);
+    press = null; $('#dRes').showModal(); $('#dRes').scrollTop = 0; if (th.n) Snd.special(); else if (th.crack) Snd.dull(); else Snd.good();
   }
   function openShelf() {
     const box_ = $('#things'); box_.textContent = '';
     if (!G.things.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Пока пусто: первая вещь ещё впереди.'; box_.append(p); }
-    for (const th of G.things) { if (!THINGS[th.k]) continue; const d = document.createElement('div'), c = document.createElement('canvas'), s = document.createElement('div'); d.className = 'thing'; drawThing(c, th); s.textContent = THINGS[th.k].name + ', ' + grade(num(th.q, 0)); d.append(c, s); box_.append(d); }
-    $('#dShelf').showModal();
+    for (const th of G.things) {
+      if (!THINGS[th.k]) continue; const d = document.createElement('div'), c = document.createElement('canvas'), s = document.createElement('div'), w = document.createElement('div'); d.className = 'thing' + (th.n ? ' named' : ''); drawThing(c, th);
+      s.textContent = th.n ? `${title(th)}, ${THINGS[th.k].name.toLowerCase()}` : THINGS[th.k].name + ', ' + grade(num(th.q, 0)); w.className = 'muted'; w.textContent = traits(th); d.append(c, s, w);
+      if (th.crack) { const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = 'Переплавить'; b.onclick = () => { remelt(th); openShelf(); }; d.append(b); }
+      box_.append(d);
+    }
+    if (!$('#dShelf').open) $('#dShelf').showModal();
   }
   $('#bShelf').addEventListener('click', openShelf);
   $('#bSet').addEventListener('click', () => $('#dSet').showModal());
@@ -1387,6 +1505,35 @@
   // Условие: 'имя', '!имя', 'имя=значение', 'имя>число'. G.fl — что Ивор говорил и делал; last — оценка отданной вещи (0 грубая … 4 мастерская).
   const WHO = { b: 'Брана', i: 'Ивор', z: 'Ждан', u: 'Умила', o: 'Осип', n: '' };
   const TALKS = {
+    // новинки: приносят по одной, см. EXTRA
+    ham: { title: 'Тяжёлый молот', who: 'b', q: [
+      ['n', 'Брана достаёт из-под лавки молот, завёрнутый в мешковину.'],
+      ['b', 'Мой. Мне его больше не поднять. А ржаветь не дам.'],
+      { ask: [
+        { t: 'Я верну, когда рука заживёт.', set: { lend: 1 }, r: [['b', 'Не заживёт. Но за слово спасибо.']] },
+        { t: 'Тяжёлый.', r: [['b', 'Завтра скажешь ещё раз. Плечом.']] }] },
+      ['b', 'Металл гонит быстро, вещь выходит плотная, с весом. Только лишнее промнёт и не спросит.'],
+      ['b', 'Лёгкий бьёт ровно, и вещь после него лёгкая. Какой когда брать, сам решай.'],
+      { if: 'hammer=father', then: [['b', 'Отцовский рядом положи. Пусть привыкают.']], else: [['b', 'Свой рядом положи. Пусть привыкают.']] },
+      ['b', 'И про воду. Яркое не суй, треснет. Холодное не бей, тоже треснет. Треснет, тащи обратно, переплавим.'],
+      { do: ['tool', 'ham'] }] },
+    oil: { title: 'Кувшин масла', who: 'o', q: [
+      ['n', 'Осип выкатывает из-под холста большой глиняный кувшин.'],
+      ['o', 'Масло. В дороге прогоркло. Есть нельзя, а кузнецу сгодится.'],
+      { ask: [
+        { t: 'Сколько?', stay: 1, r: [['o', 'Нисколько. Оно пахнет. Лошадь отворачивается.']] },
+        { t: 'А что с ним делать?', r: [['o', 'Калить. Я в Соляной Гавани видел: дым, огонь, кузнец без бровей. Но довольный.']] }] },
+      ['o', 'Остывает в нём медленно, вещь выходит гибкая. Гнётся, а не ломается. Заточку, правда, держит хуже.'],
+      { do: ['tool', 'oil'] }] },
+    snow: { title: 'Закалка в снегу', who: 'z', q: [
+      ['z', 'Веслав однажды топор калил. В снегу.'],
+      ['i', 'В снегу?'],
+      ['z', 'Сунул в сугроб и пошёл обедать. Повело топор, как стружку.'],
+      ['z', 'Потом понял. Вертеть надо, пока шипит. Тогда выходит и твёрдый, и не хрупкий.'],
+      { ask: [
+        { t: 'А тот топор где?', stay: 1, r: [['z', 'У меня. Гвозди им правлю. Кривым по кривому, выходит прямо.']] },
+        { t: 'Попробую.', r: [['z', 'Пробуй. Снега у нас хватает.']] }] },
+      { do: ['tool', 'snow'] }] },
     meet: { title: 'Знакомство с Браной', who: 'b', q: [
       ['n', 'Вечер, метель. Ивор стучит в кузницу.'],
       ['b', 'Дверь закрывай. Не лето.'],
@@ -1493,7 +1640,7 @@
   };
   // что говорят между делом: подходящие строки идут по кругу
   const IDLE = {
-    b: [['', 'Огонь не торопи. Он всё равно быстрее тебя.'], ['arm', 'Про руку ты спрашивал. К погоде ноет. Завтра опять снег.'], ['!arm', 'Рука к погоде ноет. Завтра опять снег.'], ['hammer=father', 'Молот отцовский вытирай досуха. Он за тебя старше.'], ['hammer=mine', 'Твой молот стоит криво. Свои вещи ставят ровно.'], ['last>2', 'Последнюю вещь видела. Молчу. Это я так хвалю.'], ['', 'Чистый слиток полдела. Вторая половина у тебя в руках.']],
+    b: [['named', 'Вещь с именем видела. Такую дёшево не отдавай.'], ['cracked', 'Треснуло, значит, спешил. Вода не виновата.'], ['lend', 'Молот вернуть обещал. Не торопись. Мне нравится, как он у тебя звучит.'], ['', 'Огонь не торопи. Он всё равно быстрее тебя.'], ['arm', 'Про руку ты спрашивал. К погоде ноет. Завтра опять снег.'], ['!arm', 'Рука к погоде ноет. Завтра опять снег.'], ['hammer=father', 'Молот отцовский вытирай досуха. Он за тебя старше.'], ['hammer=mine', 'Твой молот стоит криво. Свои вещи ставят ровно.'], ['last>2', 'Последнюю вещь видела. Молчу. Это я так хвалю.'], ['', 'Чистый слиток полдела. Вторая половина у тебя в руках.']],
     z: [['promise=good', 'Обещаешь ещё хорошее или уже делаешь?'], ['promise=honest', 'Как идёт? Как получается?'], ['', 'Петух, говорят, у Осипа живёт. Довольный.'], ['', 'Снег идёт. Ну и пусть идёт.']],
     u: [['last>1', 'Тесак твой живёт на гвозде. На почётном!'], ['last<2', 'Капуста твоего тесака боится. Уже хорошо!'], ['', 'Суп будешь? Не будешь? Всё равно налью.'], ['door=light', 'Брана лампу до утра жжёт. Масло у меня берёт. Я ей в долг, а она молчит.'], ['', 'Волки ночью выли. Я им в ответ сковородкой постучала. Ушли.']],
     o: [['', 'Застрял до весны, торгую тем, что вёз. Вёз немного.'], ['asked', 'Про Веслава помню. Дойду до Соляной Гавани, спрошу на причалах.'], ['', 'Петух? Какой петух? Это курица. Громкая.'], ['', 'Торговаться можно. Уступать не буду, но поговорим.']]
@@ -1507,6 +1654,7 @@
   };
   const level = (q) => 4 - GRADES.findIndex((x) => num(q, 0) >= x[0]);
   const coins = (n) => { const a = n % 100, b = n % 10; return n + (a > 10 && a < 20 ? ' медяков' : b === 1 ? ' медяк' : b > 1 && b < 5 ? ' медяка' : ' медяков'); };
+  const worth = (t, k = 1) => Math.max(1, Math.round(price(t.k, num(t.q, 0)) * (t.crack ? .5 : t.n ? 1.6 : 1) * k)); // цена вещи: трещина вдвое дешевле, особенная дороже
   const price = (k, q) => Math.max(1, Math.round((COST[k] || 10) * GRADE_PAY[level(q)]));
   const LEVELS = ['любая', 'годная', 'добрая', 'отличная', 'мастерская'];
 
@@ -1523,8 +1671,11 @@
     { task: 'Пока есть заказы на столбе' }
   ];
   const step_ = () => STEPS[G.step] || STEPS[STEPS.length - 1];
-  const fit = (k) => G.things.filter((t) => t.k === k && !t.keep); // прежние вещи (keep) остаются на полке и никому не предлагаются
-  const wanted = () => { const s = step_(); if (s.give && !fit(s.give).length) return s.give; const o = G.step > 4 && G.orders.find((x) => !fit(x.k).some((t) => level(t.q) >= x.min)); return s.give ? null : o ? o.k : null; };
+  const fit = (k) => G.things.filter((t) => t.k === k && !t.keep && !t.crack); // прежние вещи (keep) остаются на полке и никому не предлагаются
+  const suits = (o, t) => level(t.q) >= o.min && (!TRAIT[o.t] || TRAIT[o.t].ok(t)); // подходит ли вещь заказу
+  const EXTRA = [{ id: 'ham', who: 'b', step: 3 }, { id: 'oil', who: 'o', step: 5 }, { id: 'snow', who: 'z', step: 5 }]; // новинки по одной: следующая — когда опробовали прошлую
+  const extra = () => { const e = EXTRA.find((x) => !G.up[x.id]); return e && G.step >= e.step && G.made > G.unl ? e : null; };
+  const wanted = () => { const s = step_(); if (s.give && !fit(s.give).length) return s.give; const o = G.step > 4 && G.orders.find((x) => !fit(x.k).some((t) => suits(x, t))); return s.give ? null : o ? o.k : null; };
   const test = (c) => {
     if (!c) return true;
     const m = /^(!?)(\w+)(?:([=<>])(\w+))?$/.exec(c); if (!m) return false;
@@ -1532,13 +1683,14 @@
     return m[1] ? !r : r;
   };
   function earn(n) { const back = Math.min(G.debt, n); G.debt -= back; G.money += n - back; Snd.coin(); counts(); return back; }
-  function handOver(th) { G.things = G.things.filter((t) => t !== th); G.fl.last = level(th.q); G.sold = { k: th.k, q: th.q }; }
+  function handOver(th) { G.things = G.things.filter((t) => t !== th); G.fl.last = level(th.q); G.sold = { k: th.k, q: th.q, n: th.n || '' }; }
   const DO = {
     step(n) { G.step = n; const k = wanted(); if (k) ST.forge.want(k); },
     ingot() { G.ing.push({ m: 'iron', q: .76 }); return 'Брана даёт обычный слиток.'; },
     coal(n) { G.coal += n; return `Уголь: ${n} мешка.`; },
+    tool(k) { G.up[k] = 1; G.unl = G.made; return { ham: 'У наковальни теперь два молота. Коснитесь того, который нужен.', oil: 'Рядом с водой теперь стоит масло.', snow: 'Рядом с маслом теперь ящик со снегом. Когда загорится кольцо, поверните вещь касанием.' }[k]; },
     cruc(n) { G.cruc += n; return 'Тигель: один, целый.'; },
-    pay() { const n = price(G.sold.k, G.sold.q * (G.sold.k === 'cleaver' && level(G.sold.q) < 2 ? .001 : 1)), back = earn(n); return `Получено: ${coins(n)}.` + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); }
+    pay() { const n = worth(G.sold.k === 'cleaver' && level(G.sold.q) < 2 ? { k: 'cleaver', q: 0 } : G.sold), back = earn(n); return `Получено: ${coins(n)}.` + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); }
   };
 
   // ---------- разговор: реплики по касанию; на чём остановились — в G.talk, прочитанное — в G.read ----------
@@ -1623,7 +1775,8 @@
   }
   const leave = (el) => el.append(btn('Уйти', () => $('#dPlace').close()));
   function pick(el, ths, fn, note) { // вещи карточками
-    const g_ = mk('div', 'pick'); for (const t of ths) { const b = mk('button', 'thing'), c = mk('canvas'); b.type = 'button'; drawThing(c, t); b.append(c, mk('div', '', THINGS[t.k].name + ', ' + grade(t.q)), mk('div', 'muted', note(t))); b.onclick = () => { Snd.start(); fn(t); }; g_.append(b); } el.append(g_);
+    const g_ = mk('div', 'pick'); for (const t of ths) { const b = mk('button', 'thing'), c = mk('canvas'); b.type = 'button'; drawThing(c, t); const n_ = mk('div', 'muted', note(t)); let sure = !t.n; if (t.n) b.classList.add('named');
+    b.append(c, mk('div', '', (t.n ? title(t) + ', ' + THINGS[t.k].name.toLowerCase() : THINGS[t.k].name + ', ' + grade(t.q))), mk('div', 'muted', traits(t)), n_); b.onclick = () => { Snd.start(); if (!sure) { sure = true; n_.textContent = 'Он один такой. Коснитесь ещё раз, если отдаёте'; return; } fn(t); }; g_.append(b); } el.append(g_);
   }
   const chat = (who) => { const l = IDLE[who].filter((x) => test(x[0])); G.fl['idle_' + who] = num(G.fl['idle_' + who], -1) + 1; return l[G.fl['idle_' + who] % l.length][1]; };
   function visit(who) {
@@ -1631,8 +1784,9 @@
     if (s.who === who) {
       if (!s.give) { say(s.talk); return; }
       const l = fit(s.give);
-      if (l.length) { const el = place(who === 'b' ? 'Показать нож Бране' : 'Отдать: ' + THINGS[s.give].name.toLowerCase(), who, l.length > 1 ? 'Какую вещь отдать?' : ''); pick(el, l, (t) => { $('#dPlace').close(); handOver(t); say(s.talk); }, (t) => s.give === 'knife' ? 'на кухню' : coins(price(t.k, s.give === 'cleaver' && level(t.q) < 2 ? 0 : t.q))); leave(el); return; }
+      if (l.length) { const el = place(who === 'b' ? 'Показать нож Бране' : 'Отдать: ' + THINGS[s.give].name.toLowerCase(), who, l.length > 1 ? 'Какую вещь отдать?' : ''); pick(el, l, (t) => { $('#dPlace').close(); handOver(t); say(s.talk); }, (t) => s.give === 'knife' ? 'на кухню' : coins(worth(s.give === 'cleaver' && level(t.q) < 2 ? { k: t.k, q: 0 } : t))); leave(el); return; }
     }
+    const e = extra(); if (e && e.who === who) { say(e.id); return; }
     if (G.step === 0) { toast('Сначала к огню: в кузнице горит свет'); return; }
     if (who === 'o') return shop();
     const el = place(WHO[who], who, '«' + chat(who) + '»');
@@ -1652,21 +1806,22 @@
     el.append(btn(`Тигель — ${coins(CRUC)}`, buy(CRUC, () => { G.cruc++; }, 'Целый. Сам простукал.'), false, G.money < CRUC));
     for (const k in TOOLS_SHOP) { const t = TOOLS_SHOP[k]; if (G.up[k]) { el.append(mk('p', 'muted', t.name + ': куплено')); continue; } el.append(btn(`${t.name} — ${coins(t.cost)}`, buy(t.cost, () => { G.up[k] = 1; }, 'Хорошая вещь. Самому жалко.'), false, G.money < t.cost), mk('p', 'muted note', t.note)); }
     const l = G.things.filter((t) => !t.keep && THINGS[t.k] && !(step_().give === t.k && fit(t.k).length === 1));
-    if (l.length) { el.append(mk('h2', '', 'Продать')); pick(el, l, (t) => { const n = Math.max(1, Math.round(price(t.k, t.q) * .6)); G.things = G.things.filter((x) => x !== t); const back = earn(n); save(); shop(back ? `${coins(n)}. Часть сразу Бране, за долг.` : `${coins(n)}. Обижаться не надо, у меня лошадь.`); }, (t) => coins(Math.max(1, Math.round(price(t.k, t.q) * .6)))); }
+    if (l.length) { el.append(mk('h2', '', 'Продать')); pick(el, l, (t) => { const n = worth(t, .6); G.things = G.things.filter((x) => x !== t); const back = earn(n); save(); shop(back ? `${coins(n)}. Часть сразу Бране, за долг.` : `${coins(n)}. Обижаться не надо, у меня лошадь.`); }, (t) => coins(worth(t, .6))); }
     leave(el);
   }
   // короткие заказы ради денег: два на столбе, без сроков, любой можно снять
   const ORDERS = [
-    ['Мельничиха', 'knife', 1, 'Нож для хлеба. Старый сточился до шила.'], ['Рыбак с дальнего конца', 'spear', 1, 'Острогу на щуку. Щука большая, врать не буду.'], ['Плотник', 'axe', 2, 'Топор лёгкий, по дереву, не по людям.'], ['Кожевник', 'knife', 2, 'Резать кожу. Рваный край мне не нужен.'],
-    ['Свинопас', 'cleaver', 1, 'Тесак. Свиньям не говорите.'], ['Дозорный у моста', 'spear', 2, 'Наконечник на древко. Для важности.'], ['Старостиха', 'knife', 3, 'Нож в подарок зятю. Чтобы было видно, что дорогой.'], ['Паромщик', 'axe', 1, 'Лёд обкалывать. Красота не важна.'], ['Пасечник', 'knife', 1, 'Соты резать. Пчёлы не привередливы.'], ['Лесничий', 'axe', 3, 'Топор на всю жизнь. Мне семьдесят, так что постарайтесь.']
+    ['Мельничиха', 'knife', 1, 'Нож для хлеба. Старый сточился до шила.'], ['Рыбак с дальнего конца', 'spear', 1, 'Острогу на щуку. Щука дёргает, пусть гнётся.', 'flex'], ['Плотник', 'axe', 2, 'Топор лёгкий, по дереву, не по людям.', 'light'], ['Кожевник', 'knife', 2, 'Резать кожу. Рваный край мне не нужен.', 'hard'],
+    ['Свинопас', 'cleaver', 1, 'Тесак. Свиньям не говорите.'], ['Дозорный у моста', 'spear', 2, 'Наконечник на древко. Для важности.'], ['Старостиха', 'knife', 3, 'Нож в подарок зятю. Чтобы было видно, что дорогой.'], ['Паромщик', 'axe', 1, 'Лёд обкалывать. Красота не важна.'], ['Пасечник', 'knife', 1, 'Соты резать. Пчёлы не привередливы.'], ['Лесничий', 'axe', 3, 'Топор на всю жизнь. Мне семьдесят, так что постарайтесь.'],
+    ['Каменотёс', 'axe', 1, 'Топор с весом. Бить буду редко, зато один раз.', 'heavy'], ['Сапожник', 'knife', 1, 'Нож в голенище носить. Тяжёлый натрёт.', 'light'], ['Пастух', 'spear', 2, 'На посох. Гнётся пусть, лишь бы не сломался.', 'flex'], ['Мясник с верхних дворов', 'cleaver', 2, 'Тяжёлый. Махать я сам умею.', 'heavy'], ['Резчик по дереву', 'knife', 2, 'Чтобы неделю не точить.', 'hard'], ['Возчик', 'cleaver', 1, 'Ветки рубить, постромки. Лучше гибкий, дорога длинная.', 'flex']
   ];
-  function fillOrders() { let guard = 0; while (G.orders.length < 2 && guard++ < 40) { const i = rnd(ORDERS.length) | 0, o = ORDERS[i]; if (i === G.lastOrder || G.orders.some((x) => x.i === i || x.k === o[1])) continue; G.orders.push({ i, k: o[1], min: o[2], pay: Math.round(COST[o[1]] * GRADE_PAY[o[2]] * rnd(1.15, 1.35)) }); } }
+  function fillOrders() { let guard = 0; while (G.orders.length < 2 && guard++ < 40) { const i = rnd(ORDERS.length) | 0, o = ORDERS[i]; if (i === G.lastOrder || G.orders.some((x) => x.i === i || x.k === o[1]) || (TRAIT[o[4]] && TRAIT[o[4]].need && !G.up[TRAIT[o[4]].need])) continue; G.orders.push({ i, k: o[1], min: o[2], t: o[4] || '', pay: Math.round(COST[o[1]] * GRADE_PAY[o[2]] * rnd(1.15, 1.35) * (o[4] ? 1.25 : 1)) }); } }
   function board() {
     if (G.step < 5) { toast('На столбе пусто: заказов пока нет'); return; }
     fillOrders(); const el = place('Столб с заказами', '', '');
     G.orders.forEach((o) => {
-      const src = ORDERS[o.i] || ['Кто-то', o.k, o.min, 'Нужна вещь.'], c = mk('div', 'order'); c.append(mk('b', '', src[0]), mk('p', '', src[3]), mk('p', 'muted', `${THINGS[o.k].name}, ${o.min ? LEVELS[o.min] + ' работа или лучше' : 'любая работа'}. ${coins(o.pay)}`));
-      const l = fit(o.k).filter((t) => level(t.q) >= o.min && !(step_().give === o.k && fit(o.k).length === 1));
+      const src = ORDERS[o.i] || ['Кто-то', o.k, o.min, 'Нужна вещь.'], c = mk('div', 'order'); c.append(mk('b', '', src[0]), mk('p', '', src[3]), mk('p', 'muted', `${THINGS[o.k].name}, ${o.min ? LEVELS[o.min] + ' работа или лучше' : 'любая работа'}. ${coins(o.pay)}`)); if (TRAIT[o.t]) c.append(mk('p', 'words', `Нужен ${TRAIT[o.t].word}: ${TRAIT[o.t].how}`));
+      const l = fit(o.k).filter((t) => suits(o, t) && !(step_().give === o.k && fit(o.k).length === 1));
       if (l.length) pick(c, l, (t) => { G.things = G.things.filter((x) => x !== t); G.orders = G.orders.filter((x) => x !== o); G.lastOrder = o.i; G.done++; const back = earn(o.pay); save(); toast(`Заказ сдан: ${coins(o.pay)}` + (back ? `, долг −${back}` : '')); board(); }, () => 'отдать эту');
       else c.append(btn('Ковать ' + THINGS[o.k].name.toLowerCase(), () => { $('#dPlace').close(); ST.forge.want(o.k); go(G.ing.length ? 'forge' : G.ore.length >= ORE_NEED ? 'smelt' : 'mine'); }));
       const no = btn('Снять заказ', () => { G.orders = G.orders.filter((x) => x !== o); G.lastOrder = o.i; save(); board(); }); no.className = 'link'; c.append(no); el.append(c);
@@ -1686,7 +1841,7 @@
       { id: 'b', x: -98, y: 16, name: 'Кузница', w: 128, h: 92 }, { id: 'z', x: 112, y: -34, name: 'Ждан', w: 92, h: 66 },
       { id: 'u', x: 104, y: 122, name: 'Трактир', w: 122, h: 88 }, { id: 'o', x: -112, y: 158, name: 'Обоз', w: 104, h: 62 }, { id: 'board', x: 4, y: 62, name: 'Заказы', w: 44, h: 58 }
     ];
-    const mark = (s) => { const t = step_(); if (s.id === 'board') return G.step > 4 && G.orders.some((o) => fit(o.k).some((x) => level(x.q) >= o.min)); return t.who === s.id && (!t.give || fit(t.give).length > 0); };
+    const mark = (s) => { const t = step_(); if (s.id === 'board') return G.step > 4 && G.orders.some((o) => fit(o.k).some((x) => suits(o, x))); const e = extra(); return (e && e.who === s.id) || (t.who === s.id && (!t.give || fit(t.give).length > 0)); };
     function house(q, s, wall, roof, night) {
       const { x, y, w, h } = s, L = x - w / 2, R = x + w / 2, T = y - h;
       q.fillStyle = 'rgba(20,34,52,.3)'; q.beginPath(); q.ellipse(x + 6, y + 2, w * .62, 11, 0, 0, TAU); q.fill();
@@ -1761,7 +1916,7 @@
     Snd.start(); idle = 0;
     // второй палец во время удержания не мешает, а в добыче и ковке можно бить двумя руками
     const x = (e.clientX - V.cx) / V.s, y = (e.clientY - V.cy) / V.s;
-    const f = { x, y, y0: y }; fingers.set(e.pointerId, f);
+    const f = { x, y, x0: x, y0: y }; fingers.set(e.pointerId, f);
     if (finger === null || !press) { finger = e.pointerId; press = f; }
     try { cv.setPointerCapture(e.pointerId); } catch (er) { /* не страшно */ }
     ST[G.st].down(x, y, f);
@@ -1815,7 +1970,7 @@
   // палец на экране или открыто окно — не обновляться; незаконченное дело сохраняется целиком и продолжится в новой версии
   window.appBusy = window.appBusy || (() => fingers.size > 0 || !!document.querySelector('dialog[open]'));
   window.appScreen = window.appScreen || { save: () => { saveNow(); return { st: G.st }; }, restore: (s) => { if (s && ST[s.st]) go(s.st); } };
-  window.__game = { say, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
+  window.__game = { say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
 
   // ---------- обновление в фоне ----------
   // Новую версию скачивает sw.js, пока приложением пользуются: ничего не показываем и не перезагружаем под пальцами.
