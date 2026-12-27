@@ -49,7 +49,7 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
       const after = await p2.evaluate('[__game.ST.forge.dbg.cover.toFixed(2), __game.ST.forge.dbg.F.hits].join()'); await p2.close();
       ok(before === after, `открыли заново посреди ковки — заготовка та же (${before} / ${after})`);
     }
-    const f = await run('forge', 200), kind = await D('__game.ST.forge.dbg.F.k');
+    const f = await run('forge', 280), kind = await D('__game.ST.forge.dbg.F.k');
     ok(f.r[2] >= .9, `ковка (${kind}): ударов ${f.r[0]}, нагревов ${f.r[1]}, контур ${f.r[2]}, лишнее ${f.r[3]} (в худший миг ${await D('+B.worst.toFixed(3)')}), ${f.sec} с`);
     if (i === 1) await shot('p9-forged');
     await run('heat', .84); await D('for (let i = 0; i < 400 && __game.ST.forge.dbg.F.T > .72; i++) B.wait(.02); B.down(0,190); B.wait(.8); __game.draw()'); if (i === 1) await shot('p10-quench');
