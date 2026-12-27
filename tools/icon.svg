@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101d38"/><stop offset=".6" stop-color="#3b5876"/><stop offset="1" stop-color="#d79a6c"/></linearGradient>
+<linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6eef5"/><stop offset="1" stop-color="#9db5ca"/></linearGradient>
+<radialGradient id="w"><stop offset="0" stop-color="#ffb84d" stop-opacity=".9"/><stop offset="1" stop-color="#ff8a2a" stop-opacity="0"/></radialGradient>
+<linearGradient id="c" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1b1d28"/><stop offset="1" stop-color="#4a3a3c"/></linearGradient></defs>
+<rect width="512" height="512" fill="url(#s)"/>
+<path d="M-20 360L90 150l60 90 90-150 100 170 60-80 130 180v60H-20z" fill="#2c4562"/>
+<path d="M90 150l-34 64 20-8 14 16 16-14 20 6zM240 90l-46 78 24-10 20 20 20-18 28 14zM400 180l-28 38 18-4 14 12 24-8z" fill="#e8f0f6"/>
+<path d="M-10 372q130-50 270-26t262-14v190H-10z" fill="url(#n)"/>
+<circle cx="404" cy="318" r="130" fill="url(#w)"/>
+<path d="M336 270h138v90H336z" fill="#4a2f1e"/><path d="M316 280l89-72 89 72z" fill="#24303f"/><path d="M312 280l93-78 93 78-14 4-79-60-79 60z" fill="#f4f8fb"/><path d="M446 206h18v36h-18z" fill="#3a3230"/>
+<path d="M380 294h50v44h-50z" fill="#ffc75a"/><path d="M405 294v44M380 316h50" stroke="#5a351b" stroke-width="6"/>
+<path d="M330 362q74-14 150 0l20 60q-90 20-190 0z" fill="#ffb258" opacity=".35"/>
+<path d="M70 462q10-14 24-8M112 478q10-14 24-6" stroke="#7f99b0" stroke-width="9" fill="none" stroke-linecap="round"/>
+<path d="M156 474l8-70h34l2 72h-30zM206 472l-4-68h30l14 64z" fill="#15161f"/>
+<path d="M196 190q48 6 50 62 18 90 24 176-68 26-136 2 0-100 24-178 4-54 38-62z" fill="url(#c)"/>
+<path d="M192 188q58 2 62 66-8 30-40 30-40-6-52-34 0-52 30-62z" fill="#2a2733"/><path d="M222 214q26 8 28 42-8 18-26 18-14-28-2-60z" fill="#0c0b11"/><path d="M250 250q14 90 18 176" stroke="#ffb258" stroke-width="5" fill="none" opacity=".75"/>
+<path d="M118 420L222 262" stroke="#9a673a" stroke-width="15" stroke-linecap="round" transform="rotate(-76 170 340)"/>
+<g transform="translate(112 262) rotate(43)"><rect x="-44" y="-24" width="88" height="48" rx="8" fill="#aab4c0"/><rect x="-44" y="-24" width="88" height="15" rx="7" fill="#dfe6ed"/></g>
+</svg>

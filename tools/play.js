@@ -1,0 +1,85 @@
+// Прохождение игры касаниями: добыча → плавка → ковка → вещь на полке; времена, сохранение посреди дела, снимки в .work/.
+// Запуск: node tools/play.js [сколько раз]   (время игры ускорено)
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..'), WORK = path.join(ROOT, '.work');
+const runs = Number(process.argv[2]) || 1;
+let fails = 0;
+const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails++; };
+(async () => {
+  fs.mkdirSync(WORK, { recursive: true });
+  const server = http.createServer((q, r) => { const f = q.url.split('?')[0].slice(1) || 'index.html', p = path.join(ROOT, f); if (!fs.existsSync(p)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': f.endsWith('.png') ? 'image/png' : 'text/html; charset=utf-8' }); r.end(fs.readFileSync(p)); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 720 }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block' });
+  const page = await ctx.newPage(), errs = [];
+  page.on('pageerror', (e) => errs.push(String(e)));
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await page.waitForTimeout(300);
+  // игру ведём сами: время идёт шагами по 1/60 с, касания — настоящие события
+  await page.evaluate(() => {
+    const cv = document.querySelector('#cv'), { V, step, ST, G } = window.__game;
+    window.raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0;
+    const ev = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: V.cx + x * V.s, clientY: V.cy + y * V.s, bubbles: true }));
+    const B = window.B = { t: 0, wait(s) { for (let i = 0; i < s * 60; i++) { step(1 / 60); B.t += 1 / 60; } }, down: (x, y) => ev('pointerdown', x, y), up: () => ev('pointerup', 0, 0), tap(x, y) { B.down(x, y); B.wait(.05); B.up(); } };
+    B.mine = (max) => { // бить по соседям руды; треснувшее — в первую очередь
+      const m = ST.mine; let n = 0;
+      while (!m.dbg.M.done && n < max) { const { C, CX, CY } = m.dbg; const t = C.filter((c) => !c.gone && !c.ore && c.nb.some((k) => C[k].ore && !C[k].gone)).sort((a, b) => (a.max - a.dmg) - (b.max - b.dmg))[0]; if (!t) break; B.tap(CX + t.x, CY + t.y); B.wait(.4); n++; }
+      return n;
+    };
+    B.melt = () => { let n = 0; while (ST.smelt.dbg.W.ph === 'melt' && n++ < 400) { const T = ST.smelt.dbg.W.T; if (T < .70) { B.down(0, 180); B.wait(.3); B.up(); B.wait(.42); } else B.wait(.1); } return n; };
+    B.pour = () => { let n = 0; while (ST.smelt.dbg.W.ph === 'pour' && n++ < 4000) { const w = ST.smelt.dbg.W; if (w.fill < .84) { if (!B.h) { B.down(0, 0); B.h = 1; } } else if (B.h) { B.up(); B.h = 0; } if (w.fill >= .84 && w.fill < .9 && !ST.smelt.dbg.flow) { B.down(0, 0); for (let i = 0; i < 200 && !ST.smelt.dbg.flow; i++) B.wait(.02); B.wait(.1); B.up(); B.wait(.8); } B.wait(.03); } if (B.h) B.up(); B.h = 0; };
+    B.heat = (to) => { B.down(0, -190); let n = 0; while (ST.forge.dbg.F.T < to && n++ < 600) B.wait(.02); B.up(); B.wait(.35); return n; };
+    B.forge = (max) => {
+      let n = 0, heats = 0;
+      while (!(ST.forge.dbg.cover > .92) && n < max) {
+        const f = ST.forge.dbg; if (f.F.T < .52) { B.heat(.92); heats++; continue; }
+        // бить туда, где лишний металл ближе всего к пустому месту контура
+        const need = [], extra = []; for (let i = 0; i < f.t.length; i += 3) { const x = i % f.GW, y = i / f.GW | 0; if (f.mask[i] > .5 && f.t[i] < .45) need.push([x, y]); else if (f.t[i] > (f.mask[i] > .5 ? 1.12 : .4)) extra.push([x, y, f.t[i]]); }
+        if (!need.length || !extra.length) break;
+        let b = null, bd = 1e9; for (const e of extra) for (let j = 0; j < need.length; j += 4) { const d = Math.hypot(e[0] - need[j][0], e[1] - need[j][1]) - e[2] * 4 + Math.random() * 3; if (d < bd) { bd = d; b = e; } }
+        B.tap((b[0] + .5 - f.GW / 2) * f.CELL, (b[1] + .5 - f.GH / 2) * f.CELL); B.wait(.38); n++;
+      }
+      return [n, heats, +ST.forge.dbg.cover.toFixed(3), +ST.forge.dbg.over.toFixed(3)];
+    };
+  });
+  const run = (f, a) => page.evaluate(`(() => { const t0 = B.t, r = B.${f}(${a === undefined ? '' : a}); __game.draw(); return { r, sec: +(B.t - t0).toFixed(1) }; })()`);
+  const st = (k) => page.evaluate((k) => { __game.go(k); B.wait(.1); __game.draw(); }, k);
+  const shot = (n) => page.screenshot({ path: path.join(WORK, n + '.png') });
+  const D = (e) => page.evaluate(e);
+  await shot('p0-start');
+  for (let i = 1; i <= runs; i++) {
+    console.log(`Прохождение ${i}:`);
+    await st('mine'); const a = await run('mine', 9); if (i === 1) await shot('p1-mine');
+    const b = await run('mine', 300); await D('B.wait(1); __game.draw()'); if (i === 1) await shot('p2-mined');
+    let ore = await D('__game.G.ore.length');
+    ok(ore >= 4, `добыча: ${a.r + b.r} ударов, ${(a.sec + b.sec).toFixed(1)} с, руды ${ore}`);
+    if (i === 1) { const was = await D('(__game.saveNow(), JSON.stringify(Object.entries(localStorage)))'); ok(/"seed/.test(was.replace(/\\/g, '')), 'добыча записана на устройство'); }
+    await st('smelt');
+    if (i === 1) { await shot('p3-smelt0'); await D('for (let i = 0; i < 9; i++) { B.down(0,180); B.wait(.3); B.up(); B.wait(.4); } __game.draw()'); await shot('p4-smelt'); }
+    const m = await run('melt'); ok(await D('__game.ST.smelt.dbg.W.ph') === 'pour', `плавка: ${m.sec} с, пережог ${await D('+__game.ST.smelt.dbg.W.bad.toFixed(2)')}`);
+    await D('B.wait(1)'); if (i === 1) { await D('B.down(0,0); B.wait(1.6); __game.draw()'); await shot('p5-pour'); await D('B.up()'); }
+    const p = await run('pour'); const w = await D('(({fill, spill, ph}) => ({fill, spill, ph}))(__game.ST.smelt.dbg.W)'); await D('B.wait(3); __game.draw()'); if (i === 1) await shot('p6-ingot');
+    ok(await D('__game.G.ing.length') === 1, `разливка: ${p.sec} с, налито ${w.fill.toFixed(2)}, пролито ${w.spill.toFixed(2)}, качество ${await D('__game.G.ing[0].q')}`);
+    await D('__game.ST.smelt.acts()[1].fn()');
+    await st('forge'); if (i === 1) await shot('p7-forge0');
+    await run('heat', .92); if (i === 1) { await run('forge', 10); await shot('p8-forge'); }
+    if (i === 1) { // свернули посреди ковки и открыли заново
+      const before = await D('__game.saveNow(), [__game.ST.forge.dbg.cover.toFixed(2), __game.ST.forge.dbg.F.hits].join()');
+      const p2 = await ctx.newPage(); await p2.goto(page.url()); await p2.waitForTimeout(200);
+      const after = await p2.evaluate('[__game.ST.forge.dbg.cover.toFixed(2), __game.ST.forge.dbg.F.hits].join()'); await p2.close();
+      ok(before === after, `открыли заново посреди ковки — заготовка та же (${before} / ${after})`);
+    }
+    const f = await run('forge', 200), kind = await D('__game.ST.forge.dbg.F.k');
+    ok(f.r[2] >= .9, `ковка (${kind}): ударов ${f.r[0]}, нагревов ${f.r[1]}, контур ${f.r[2]}, лишнее ${f.r[3]}, ${f.sec} с`);
+    if (i === 1) await shot('p9-forged');
+    await run('heat', .84); await D('for (let i = 0; i < 400 && __game.ST.forge.dbg.F.T > .72; i++) B.wait(.02); B.down(0,190); B.wait(.8); __game.draw()'); if (i === 1) await shot('p10-quench');
+    await D('B.up(); B.wait(1.5); __game.draw()'); await page.waitForTimeout(80);
+    ok(await page.isVisible('#dRes'), 'вещь: ' + (await page.textContent('#res h2')) + ', ' + (await page.textContent('#res p')) + ', ' + await D('__game.G.things[0].q')); await shot('thing-' + kind);
+    await D("document.querySelector('#dRes').close(); __game.ST.mine.dbg.M.done && __game.go('mine'), __game.ST.mine.step(1), __game.ST.mine.acts().find((a) => a.label === 'Новая глыба').fn(); B.wait(1)");
+  }
+  await page.click('#bShelf'); await page.waitForTimeout(100); await shot('p11-shelf'); await D("document.querySelector('#dShelf').close()");
+  await page.click('#bSet'); await page.waitForTimeout(100); await shot('p12-set');
+  ok(!errs.length, 'без ошибок ' + errs.slice(0, 3).join('; '));
+  await browser.close(); server.close(); console.log(fails ? `\nНе прошло: ${fails}` : '\nПройдено'); process.exit(fails ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
