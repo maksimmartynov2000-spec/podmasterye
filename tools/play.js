@@ -16,6 +16,8 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
   page.on('pageerror', (e) => errs.push(String(e)));
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.waitForTimeout(300);
+  // сюжет проверяет tools/story.js; здесь — только процессы, припасов вдоволь
+  await page.evaluate(() => { const { G, go } = __game; G.talk = null; document.querySelector('#talk').hidden = true; G.step = 8; G.coal = G.cruc = 999; go('mine'); });
   // игру ведём сами: время идёт шагами по 1/60 с, касания — настоящие события
   await page.evaluate(() => {
     const cv = document.querySelector('#cv'), { V, step, ST, G } = window.__game;
