@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-27·550f2a7f">
-<meta name="app-version" content="8">
+<meta name="app-build" content="2026-12-27·689bfd9e">
+<meta name="app-version" content="9">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#a9bccb" media="(prefers-color-scheme: light)">
@@ -101,6 +101,10 @@
   .note { font-size: 16px; margin: 4px 0 6px !important; text-align: center; }
   .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
   .pick .thing { padding: 0; }
+  .rocks { display: grid; gap: 12px; margin-bottom: 14px; }
+  .rock { display: flex; gap: 14px; align-items: center; text-align: left; font: inherit; font-size: 17px; line-height: 1.3; color: inherit; background: none; border: 1px solid var(--line); border-radius: 18px; padding: 10px; }
+  .rock canvas { width: 104px; height: 104px; flex: none; border-radius: 14px; }
+  .rock b { font-size: 19px; }
   .order { border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin-bottom: 14px; }
   .order .words { font-weight: 600; }
   .order p { margin: 4px 0 8px; }
@@ -207,13 +211,15 @@
   const METALS = {
     iron: { name: 'железо', ore: [176, 104, 66], shine: [255, 196, 138], lo: .62, hi: .80, quench: [.60, .80] }
   };
+  const forgeable = () => Object.keys(THINGS).filter((k) => k !== 'wedge' || G.up.slate); // клин — после разговора со Жданом
   const ORE_NEED = 4; // кусков руды на один слиток
   // контур в точках: x −165…165, y −90…90; рукоять рисуется отдельно; pow — как легко поддаётся молоту (обычно 1)
   const THINGS = {
     knife: { name: 'Нож', pow: 1.25, d: 'M-142-9L-60-11L-60-24L70-24Q120-22 146 12Q90 30 20 30L-60 28L-60 11L-142 9Z' },
     spear: { name: 'Наконечник копья', d: 'M-140-13L-50-12Q-20-48 20-44Q90-30 150 0Q90 30 20 44Q-20 48-50 12L-140 13Z' },
     axe: { name: 'Топор', pow: .55, d: 'M-88-30L-30-32Q25-30 62-78Q112 0 70 82Q30 36-30 30L-88 28Z' },
-    cleaver: { name: 'Тесак', pow: 1.2, d: 'M-145-10L-70-12L-70-30L116-34Q134-32 132-18L126 34Q30 42-70 34L-70 12L-145 10Z' }
+    cleaver: { name: 'Тесак', pow: 1.2, d: 'M-145-10L-70-12L-70-30L116-34Q134-32 132-18L126 34Q30 42-70 34L-70 12L-145 10Z' },
+    wedge: { name: 'Клин', pow: 1.1, d: 'M-112-32Q-116 0-112 32L40 24Q100 12 128 0Q100-12 40-24Z' } // для сланца: выкованный остаётся в добыче (G.wedge)
   };
   const GRADES = [[.9, 'мастерская работа'], [.78, 'отличная работа'], [.62, 'добрая работа'], [.45, 'годная работа'], [-1, 'грубая работа']];
   // чистота слитка: слово, потолок для вещи (мастерская работа — только из чистого) и вид металла: 0 — рябой, 1 — серый, 2–3 — светлый с узором
@@ -225,6 +231,18 @@
   ];
   const purity = (q) => PURITY.find((p) => num(q, .7) >= p.q);
   const grade = (q) => GRADES.find((g) => q >= g[0])[1];
+
+  // породы: что видно, пока выбираешь; need — без какого инструмента не взяться
+  const ROCKS = {
+    lime: { name: 'Известняк', where: 'Склон за домом', how: 'Киркой породу, зубилом у руды' },
+    slate: { name: 'Сланец', where: 'Обрыв за домом Ждана', how: 'Клинья в щель, плиту за плитой', need: () => G.up.slate && G.wedge },
+    granite: { name: 'Гранит', where: 'Скала во мху у реки', how: 'Простучать и ударить в слабое место', need: () => G.up.sledge }
+  };
+  // какая руда в глыбе: чем хороша и чем рискованна
+  const TEMPER = {
+    '': { good: 'ровная руда', bad: 'без сюрпризов', q: 0, hurt: 1 }, pure: { good: 'чистая руда', bad: 'хрупкая, колется легко', q: .1, hurt: 1.55 },
+    tough: { good: 'руда крепкая, удар держит', bad: 'с грязью', q: -.12, hurt: .5 }, rich: { good: 'руды много', bad: 'порода упрямая', q: 0, hurt: 1.1 }
+  };
 
   // свойства вещи (0…1, средние .5): h — твёрдость, f — гибкость, w — вес. Ещё у вещи бывают: crack — трещина, b — повело, n — имя (особенная)
   const PROPS = [['h', 'Твёрдость'], ['f', 'Гибкость'], ['w', 'Вес']];
@@ -265,6 +283,8 @@
     hm: old.hm === 1 ? 1 : 0, names: old.names && typeof old.names === 'object' ? old.names : {}, unl: num(old.unl, -1),
     // бой (с версии 7): band — наконечники охотников, fight — незаконченный бой, fix — вещь в починке, uid — номера вещей
     band: list(old.band).slice(0, 3), fight: old.fight && old.fight.hp && Array.isArray(old.fight.wolves) ? old.fight : null, fix: old.fix && THINGS[old.fix.k] ? old.fix : null, uid: num(old.uid, 0), hunts: num(old.hunts, 0),
+    // добыча (с версии 9): wedge — свой клин, offer — из каких глыб выбирать
+    wedge: old.wedge && old.wedge.k === 'wedge' ? old.wedge : null, offer: list(old.offer).filter((o) => ROCKS[o.r]),
     open: old.v ? num(old.open, old.asked8 === undefined ? 1 : 0) : 0, // игра до версии 8: добыча и плавка открыты сразу
     asked8: old.v ? num(old.asked8, 0) : 1 // предложили ли начать главу с начала тем, у кого остался запас из пробы (версия 8)
   });
@@ -350,6 +370,11 @@
       burst() { hit('lowpass', 700, .7, .5, 1); [1, 1.37, 1.9].forEach((k, i) => tone(520 * k, .5, .16, i * .03, 210 * k)); hit('highpass', 2200, .5, .9, .5, .08); },
       skim() { hit('bandpass', rnd(1700, 2300), 3, .09, .28); },
       toss() { hit('highpass', 2600, .6, .35, .28); },
+      wedge(k, hard) { hit('highpass', 3200, 1, .03, .3); tone(620 + k * 640, .16, .16, 0, 600 + k * 620); tone((620 + k * 640) * 2.7, .07, .05); hit('lowpass', 800, 1, .06, .5); if (hard) hit('bandpass', 4200, 6, .08, .35); }, // чем глубже клин, тем выше поёт
+      creak() { for (let i = 0; i < 4; i++) hit('bandpass', rnd(900, 1500), 9, .05, .3, i * .05); tone(260, .28, .1, 0, 180, 'sawtooth'); },
+      slab() { hit('lowpass', 520, .7, .7, .8); hit('bandpass', 1700, 1.2, .5, .22, .05); tone(105, .4, .45, .28, 60); hit('lowpass', 900, .8, .2, .6, .3); },
+      knock(n) { hit('lowpass', 700, 1, .05, .5); tone(170 + n * 90, .1, .4 * (1 - n * .6)); if (n > .25) { tone(700 + n * 520, .15 + n * n * .9, .05 + n * .16); tone((700 + n * 520) * 2.4, .1 + n * .4, n * .06); } }, // глухо — далеко, звонко — слабое место
+      boom(k) { tone(74, .35, .8, 0, 38); hit('lowpass', 480, .8, .3, 1); hit('bandpass', 1300, 1.5, .1, .5); if (k) { [0, .05, .12].forEach((d) => hit('bandpass', rnd(1500, 2600), 4, .09, .4, .04 + d)); } else { [.16, .32, .48].forEach((d, i) => tone(92 - i * 9, .16, .28 / (i + 1), d)); } },
       say(w) { if (w === 'n') return; tone({ b: 165, i: 260, z: 120, u: 330, o: 200, s: 290, g: 105, t: 235 }[w] || 200, .07, .07, 0, 0, 'triangle'); },
       coin() { [0, .06, .13].forEach((d, i) => { tone(1900 + i * 340, .16, .07, d); tone(3100 + i * 210, .08, .04, d); }); },
       wood() { hit('lowpass', 500, 2, .06, .45); tone(130, .07, .22, 0, 90); },
@@ -445,6 +470,8 @@
         g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * .028, p.y - p.vy * .028); g.stroke(); g.globalCompositeOperation = 'source-over';
       } else if (p.k === 'chip') {
         g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillStyle = rgb(p.c, Math.min(1, k * 2)); g.fillRect(-p.r, -p.r * .7, p.r * 2, p.r * 1.4); g.restore();
+      } else if (p.k === 'wave') { // круги от удара: шире и ярче — ближе слабое место; красный — отдача
+        const u = 1 - k; for (const d of [0, .22]) { const q = u - d; if (q <= 0) continue; g.strokeStyle = p.n < 0 ? `rgba(255,120,90,${k * .7})` : p.n > .875 ? `rgba(255,224,138,${k})` : `rgba(255,250,240,${k * (.35 + p.n * .6)})`; g.lineWidth = 2 + Math.max(0, p.n) * 3; g.beginPath(); g.arc(p.x, p.y, 4 + p.r * q ** .6, 0, TAU); g.stroke(); }
       } else if (p.k === 'puff') glow(p.s, p.x, p.y, p.r * (1.6 - k * .6), p.al * k);
       else if (p.k === 'flame') { g.globalCompositeOperation = 'lighter'; glow(k > .6 ? 'hot' : 'warm', p.x, p.y, p.r * (.4 + k * .8), k * .55); g.globalCompositeOperation = 'source-over'; }
       else if (p.k === 'rock') {
@@ -484,12 +511,18 @@
   function pine(q, x, y, h, col, snow) {
     for (let i = 0; i < 4; i++) { const t = y - h + i * h * .2, w = h * (.12 + i * .065); poly(q, [[x, t], [x + w, t + h * .34], [x - w, t + h * .34]]); q.fillStyle = col; q.fill(); poly(q, [[x, t], [x + w * .5, t + h * .17], [x, t + h * .12], [x - w * .55, t + h * .19]]); q.fillStyle = snow; q.fill(); }
   }
-  function bgMine(q, night, r) {
+  function bgMine(q, night, r, rock) {
     const x = -V.w / 2, w = V.w;
     sky(q, night, r, x, V.top, w, V.h);
     ridge(q, r, x, w, -40, 170, 260, night ? '#1d2f45' : '#8b9fb0', night ? '#5d7690' : '#e9eef2');
-    ridge(q, r, x, w, 50, 120, 260, night ? '#16263a' : '#6f8596', night ? '#466078' : '#dbe4ea');
-    for (let i = 0; i < w / 26; i++) pine(q, x + r() * w, 130 + r() * 40, 60 + r() * 60, night ? '#0e1b28' : '#3f5560', night ? '#3f586f' : '#dfe8ed');
+    if (rock === 'slate') { // обрыв: пласты уступами, на полках снег
+      for (let i = 0; i < 11; i++) { const y = -190 + i * 32, c = [[134, 146, 160], [142, 150, 166], [126, 142, 154]][i % 3].map((v) => v * (night ? .3 : 1.02) * (.9 + r() * .2)), pts = [[x, y]]; for (let X = x; X <= x + w + 20; X += 34) pts.push([X, y + X * .06 + (r() - .5) * 9 - Math.abs(X) * .1]); pts.push([x + w, 260], [x, 260]); poly(q, pts); q.fillStyle = rgb(c); q.fill(); q.strokeStyle = night ? 'rgba(150,176,202,.45)' : 'rgba(246,250,253,.85)'; q.lineWidth = 2 + r() * 4; q.beginPath(); pts.slice(1, -2).forEach((p, k) => k && r() > .3 ? q.lineTo(...p) : q.moveTo(...p)); q.stroke(); }
+    } else if (rock === 'granite') { // скала во мху, рядом темнеет лес и река
+      ridge(q, r, x, w, 20, 90, 260, night ? '#16263a' : '#6f8596', night ? '#466078' : '#dbe4ea');
+      for (const [a, b, s] of [[x - 20, 150, 1], [x + w + 20, 130, -1]]) { const pts = [[a, 260]]; let y = -210; for (let i = 0; i < 9; i++) { pts.push([a + s * (w * .1 + b * (.35 + i * .09) * (.8 + r() * .4)), y]); y += 44; } pts.push([a + s * b, 260]); pts.splice(1, 0, [a, -230]); poly(q, pts); q.fillStyle = night ? grad(q, a, 0, a + s * b, 0, '#231f26', '#3a3339') : grad(q, a, 0, a + s * b, 0, '#7d6c6b', '#a89390'); q.fill(); for (let i = 0; i < 40; i++) { q.fillStyle = i % 3 ? night ? 'rgba(52,84,62,.7)' : 'rgba(96,126,70,.75)' : 'rgba(0,0,0,.12)'; q.beginPath(); q.ellipse(a + s * r() * b * .75, -190 + r() * 340, 4 + r() * 12, 3 + r() * 5, r(), 0, TAU); q.fill(); } }
+      q.fillStyle = night ? 'rgba(120,160,190,.35)' : 'rgba(210,230,240,.8)'; q.beginPath(); q.ellipse(0, 140, w * .5, 16, 0, 0, TAU); q.fill();
+    } else ridge(q, r, x, w, 50, 120, 260, night ? '#16263a' : '#6f8596', night ? '#466078' : '#dbe4ea');
+    for (let i = 0; i < w / (rock === 'slate' ? 70 : 26); i++) pine(q, x + r() * w, 130 + r() * 40, 60 + r() * 60, night ? '#0e1b28' : '#3f5560', night ? '#3f586f' : '#dfe8ed');
     q.beginPath(); q.moveTo(x, 150); q.quadraticCurveTo(-60, 110, 40, 140); q.quadraticCurveTo(w / 4, 165, w / 2, 128); q.lineTo(w / 2, V.bot); q.lineTo(x, V.bot); q.closePath();
     q.fillStyle = night ? grad(q, 0, 120, 0, 300, '#5b7690', '#2c435b') : grad(q, 0, 120, 0, 300, '#f4f6f7', '#c4d1db'); q.fill();
   }
@@ -545,7 +578,7 @@
       }
       return o;
     }
-    function build(seed) {
+    function build(seed, rock, more) {
       const r = seeded(seed), pts = [], planes = [];
       const n = 13 + (r() * 4 | 0), wx = 1 + r() * .12;
       for (let i = 0; i < n; i++) { const a = (i + r() * .6) / n * TAU; planes.push([Math.cos(a), Math.sin(a), 132 + r() * 44 + Math.abs(Math.cos(a)) * 8 * wx]); }
@@ -566,7 +599,7 @@
         c.specks = Array.from({ length: 5 }, () => [c.x + (r() - .5) * 26, c.y + (r() - .5) * 24, .6 + r() * 1.6]);
       });
       // жилы: две-три цепочки кусков руды внутри глыбы
-      const inner = cells.filter((c) => !c.rim), want = Math.min(inner.length, 4 + (r() * 3 | 0));
+      const inner = cells.filter((c) => !c.rim), want = Math.min(inner.length, 4 + (r() * 3 | 0) + (more ? 2 : 0));
       let have = 0, guard = 0;
       while (have < want && guard++ < 60) {
         let c = inner[r() * inner.length | 0], len = 1 + (r() * 3 | 0), from = null;
@@ -580,11 +613,16 @@
     }
     // Кусок руды: crust — корка породы над ним, cut — насколько прорублена каждая грань (ключ «кусок:грань»), solid — целость (0 — раскололся).
     // Кирка быстрая, но бьёт по соседней руде отдачей; прорубленная зубилом грань отдачу не пускает.
-    const TOOLS = { pick: { x: -136, y: 194, name: 'Кирка' }, chisel: { x: 136, y: 194, name: 'Зубило' } }, FREE = .7;
-    const kinds = () => ({ tool: 'pick', crust: {}, crust0: {}, cut: {}, solid: {}, lost: 0 });
-    function fresh() {
-      const tool = M && M.tool; M = Object.assign({ seed: Math.random() * 1e9 | 0, pure: {}, done: false, got: 0 }, kinds()); if (tool) M.tool = tool;
-      C = build(M.seed); rise = 1; fall = 0;
+    // У каждой породы свой набор; тонкое зубило медленнее, но руда после него чище, а о породу оно тупится (M.dull).
+    const TOOLS = { pick: { name: 'Кирка' }, chisel: { name: 'Зубило' }, thin: { name: 'Тонкое' }, wedge: { name: 'Клин' }, knock: { name: 'Стук' }, sledge: { name: 'Молот' } }, FREE = .7;
+    const SETS = { lime: ['pick', 'chisel', 'thin'], slate: ['wedge', 'pick'], granite: ['knock', 'sledge', 'chisel', 'thin'] }, SLOT = { 2: [-136, 136], 3: [-158, -93, 136], 4: [-158, -93, 93, 158] };
+    const kit = () => { const l = SETS[M.r].filter((k) => k !== 'thin' || G.up.thin); l.forEach((k, i) => { TOOLS[k].x = SLOT[l.length][i]; TOOLS[k].y = 194; }); return l; };
+    const temper = () => TEMPER[M.o] || TEMPER[''], own = () => DIG[M.r]; // own — свои правила у породы, если они есть
+    const end_ = (t) => { M.done = true; fall = t; };
+    const kinds = () => ({ r: 'lime', o: '', d: null, fine: 0, dull: 0, tool: 'pick', crust: {}, crust0: {}, cut: {}, solid: {}, lost: 0 });
+    function fresh(o = {}) { // o — глыба, которую выбрали: порода, какая руда, зерно
+      const tool = M && M.tool; M = Object.assign({ seed: num(o.seed, Math.random() * 1e9 | 0), pure: {}, done: false, got: 0 }, kinds(), { r: ROCKS[o.r] ? o.r : 'lime', o: TEMPER[o.o] ? o.o : '' });
+      C = own() && !own().cells ? [] : build(M.seed, M.r, M.o === 'rich'); rise = 1; fall = 0; if (own()) M.d = own().make(); M.tool = kit()[0]; if (kit().includes(tool)) M.tool = tool; if (M.r === 'granite') M.tool = 'knock'; if (M.r === 'slate') M.tool = 'wedge';
       C.filter((c) => c.ore).forEach((c, i) => { if (i) M.crust[c.i] = M.crust0[c.i] = +rnd(1.5, 2.4).toFixed(2); }); // первый кусок виден сразу
     }
     const crust = (c) => M.crust[c.i] || 0, solid = (c) => M.solid[c.i] === undefined ? 1 : M.solid[c.i];
@@ -594,18 +632,22 @@
     const say = (t) => { warn = 2; warnText = t; };
     function hurt(c, v) { // отдача или прямой удар по руде
       if (v < .01) return false;
-      const now_ = Math.max(0, solid(c) - v * (.8 + c.l * .5)); M.solid[c.i] = now_; c.nudge = 1;
-      if (now_ > .02) { Snd.oreCrack(1 - now_); chips(CX + c.x, CY + c.y, 4, METALS.iron.ore, .7); say(now_ < .45 ? 'Руда вот-вот расколется!' : 'Кирка рядом с рудой её колет'); return false; }
-      c.gone = true; M.lost++; shake = 9; Snd.split(); say('Кусок раскололся'); // потерян совсем
+      const now_ = Math.max(0, solid(c) - v * temper().hurt * (.8 + c.l * .5)); M.solid[c.i] = now_; c.nudge = 1;
+      if (now_ > .02) { Snd.oreCrack(1 - now_); chips(CX + c.x, CY + c.y, 4, METALS.iron.ore, .7); say(now_ < .45 ? 'Руда вот-вот расколется!' : M.tool === 'pick' ? 'Кирка рядом с рудой её колет' : 'Отдача дошла до руды'); return false; }
+      c.gone = true; shatter(c.x, c.y); return true;
+    }
+    const oreLeft = () => own() && own().left ? own().left() : C.some((k) => k.ore && !k.gone);
+    function shatter(x, y) { // кусок потерян совсем
+      const c = { x, y }; M.lost++; shake = 9; Snd.split(); say('Кусок раскололся');
       for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, p = [[0, -8], [9, 2], [-4, 9]].map((q) => [q[0] * rnd(.7, 1.3), q[1] * rnd(.7, 1.3)]); add({ k: 'rock', x: CX + c.x + Math.cos(a) * 9, y: CY + c.y + Math.sin(a) * 9, vx: Math.cos(a) * 120, vy: Math.sin(a) * 90 - 130, g: 900, va: rnd(-9, 9), life: 1, pts: p, c: rgb(METALS.iron.ore.map((v_) => v_ * rnd(.6, 1.1))) }); }
-      puff('dust', CX + c.x, CY + c.y, 5, 14, 24); if (!C.some((k) => k.ore && !k.gone)) { M.done = true; fall = .7; } return true;
+      puff('dust', CX + c.x, CY + c.y, 5, 14, 24); if (!oreLeft()) end_(.7);
     }
     const alive = () => C.filter((c) => !c.gone);
 
     function breakCell(c, quiet) {
       if (c.gone) return;
       c.gone = true;
-      const col = [128 - c.l * 22, 134 - c.l * 22, 146 - c.l * 20];
+      const col = M.r === 'granite' ? [150 - c.l * 24, 132 - c.l * 22, 130 - c.l * 20] : [128 - c.l * 22, 134 - c.l * 22, 146 - c.l * 20];
       const pts = c.path.map((p) => [p[0] - c.x, p[1] - c.y]);
       add({ k: 'rock', x: CX + c.x, y: CY + c.y, vx: c.x * .6 + rnd(-50, 50), vy: rnd(-150, -40), g: 980, a: 0, va: rnd(-4, 4), life: .85, pts, c: rgb(col) });
       chips(CX + c.x, CY + c.y, quiet ? 3 : 8, col, .9);
@@ -624,31 +666,36 @@
     }
     function loose(c) {
       c.gone = true;
-      const q = clamp((M.pure[c.i] === undefined ? c.start() : M.pure[c.i]) * (.45 + .55 * solid(c)), .2, 1); // треснувший кусок грязнее
-      const n = fly.length + G.ore.length;
-      fly.push({ x: CX + c.x, y: CY + c.y, vx: rnd(-20, 20) - c.x * .5, vy: rnd(-230, -170), a: 0, va: rnd(-6, 6), path: c.path.map((p) => [(p[0] - c.x) * c.size, (p[1] - c.y) * c.size]), n, t: 0 });
+      gain(c.x, c.y, M.pure[c.i] === undefined ? c.start() : M.pure[c.i], solid(c), c.path.map((p) => [(p[0] - c.x) * c.size, (p[1] - c.y) * c.size]));
+    }
+    function gain(x, y, q0, whole, path) { // кусок в корзину; whole — целость: треснувший грязнее
+      const q = clamp((q0 + temper().q + Math.min(.12, M.fine * .012)) * (.45 + .55 * whole), .2, 1), n = fly.length + G.ore.length;
+      fly.push({ x: CX + x, y: CY + y, vx: rnd(-20, 20) - x * .5, vy: rnd(-230, -170), a: 0, va: rnd(-6, 6), path, n, t: 0 });
       G.ore.push({ m: 'iron', q: +q.toFixed(3) }); M.got++;
-      puff('gold', CX + c.x, CY + c.y, 5, 10, 24); sparks(CX + c.x, CY + c.y, 8, .5);
-      counts();
-      if (!C.some((k) => k.ore && !k.gone)) { M.done = true; fall = .5; }
+      puff('gold', CX + x, CY + y, 5, 10, 24); sparks(CX + x, CY + y, 8, .5); counts();
+      if (!oreLeft()) end_(.5);
       save();
     }
     function strike(x, y) {
-      for (const k in TOOLS) if (!M.done && Math.hypot(x - TOOLS[k].x, y - TOOLS[k].y - 6) < 42) { M.tool = k; if (k === 'chisel') G.seen.chisel = 1; Snd.wood(); save(); return; }
+      const tk = kit().map((k) => [k, Math.hypot(x - TOOLS[k].x, y - TOOLS[k].y - 6)]).sort((a, b) => a[1] - b[1])[0];
+      if (!M.done && tk[1] < 42) { M.tool = tk[0]; if (M.tool === 'chisel' || M.tool === 'thin') G.seen.chisel = 1; Snd.wood(); save(); return; }
       const lx = x - CX, ly = y - CY, pick = M.tool === 'pick';
       swing = { x, y, t: 0, k: M.tool };
       if (M.done || rise > .3) { Snd.dull(); return; }
+      if (own() && !own().cells) { own().down(x, y); return; }
       let best = null, bd = 1e9;
       for (const c of C) if (!c.gone) { const d = Math.hypot(c.x - lx, c.y - ly); if (d < bd) { bd = d; best = c; } }
       if (!pick) { const e = seam(lx, ly); if (e) { carve(e, x, y); return; } }
+      if (best && bd < 46 && M.tool === 'knock') { GRANITE.knock(lx, ly); return; } if (best && bd < 46 && M.tool === 'sledge') { GRANITE.slam(lx, ly); return; }
       const hole = C.some((c) => c.gone && Math.hypot(c.x - lx, c.y - ly) < bd);
       if (!best || bd > (hole ? 34 : 60)) { Snd.dull(); puff('dust', x, y, 2, 6); return; }
       hits++; G.seen.mine = 1; shake = pick ? 3.5 : 1.2;
+      if (M.tool === 'thin' && !best.ore) { if (!M.dull) { M.dull = 1; Snd.clank(); say('Тонкое зубило о породу затупилось'); } }
       if (best.ore && crust(best)) { // сбиваем корку; киркой легко ударить лишнего
         const was = M.crust[best.i], v = pick ? 1 : .45, over = v - was; M.crust[best.i] = Math.max(0, +(was - v).toFixed(2));
         chips(x, y, pick ? 9 : 4, [142, 148, 160], pick ? 1 : .6); if (pick) { Snd.stone(true); puff('dust', x, y, 2, 6, 18, .6); } else Snd.chisel(-1);
         if (!M.crust[best.i]) { delete M.crust[best.i]; Snd.crumble(); puff('gold', x, y, 4, 10, 22); if (pick && over > .08) hurt(best, .06 + over * .4); }
-      } else if (best.ore) { Snd.clank(); sparks(x, y, pick ? 14 : 5, .8); hurt(best, pick ? .5 : .14); if (warn > 0 && !best.gone) say(solid(best) < .45 ? 'Руда вот-вот расколется!' : 'По самой руде не бейте'); }
+      } else if (best.ore) { Snd.clank(); sparks(x, y, pick ? 14 : 5, .8); hurt(best, pick ? .5 : M.tool === 'thin' ? .03 : .14); if (warn > 0 && !best.gone) say(solid(best) < .45 ? 'Руда вот-вот расколется!' : 'По самой руде не бейте'); }
       else if (!pick) { best.dmg += .4; Snd.chisel(-1); chips(x, y, 4, [142, 148, 160], .6); }
       else {
         const crack = best.dmg > .3; // удар по треснувшему месту сильнее
@@ -683,10 +730,118 @@
     }
     function carve(e, x, y) {
       const key = e.c.i + ':' + e.k, X = CX + e.x, Y = CY + e.y; swing.x = X; swing.y = Y;
-      M.cut[key] = +Math.min(1, (M.cut[key] || 0) + rnd(.3, .42) * (G.up.chisel ? 1.45 : 1)).toFixed(2); hits++; G.seen.mine = G.seen.carve = 1; e.c.nudge = .6; shake = 1;
+      const thin = M.tool === 'thin'; if (thin) { G.seen.thin1 = 1; if (!M.dull) M.fine++; }
+      M.cut[key] = +Math.min(1, (M.cut[key] || 0) + rnd(.3, .42) * (thin ? M.dull ? .5 : .75 : G.up.chisel ? 1.45 : 1)).toFixed(2); hits++; G.seen.mine = G.seen.carve = 1; e.c.nudge = .6; shake = 1;
       Snd.chisel(clamp(free(e.c) / FREE)); chips(X, Y, 5, [142, 148, 160], .55); puff('dust', X, Y, 1, 4, 12, .5);
       crumble();
     }
+    // ----- сланец: плиты одна на другой, руда лежит в щелях. Клинья вдоль щели, бить по очереди: перекосит — плита лопнет вместе с рудой -----
+    const PL = { L: 138, h: 37, y: -100, n: 5 };
+    const plate = (i) => { // плита: рваные торцы, свой цвет
+      const r = seeded(M.seed + i * 77 + 5), L = -PL.L + r() * 24, R = PL.L - r() * 24, y = PL.y + i * PL.h, e = (x, s) => Array.from({ length: 4 }, (_, k) => [x + s * (r() - .4) * 13, y + (s > 0 ? k : 3 - k) * PL.h / 3]);
+      return { y, c: [[104, 118, 130], [112, 118, 134], [92, 110, 120], [120, 122, 130], [100, 112, 116]][(r() * 5) | 0], pts: [...e(R, 1), ...e(L, -1)], r };
+    };
+    const seamY = () => PL.y + (M.d.at + 1) * PL.h, turnTo = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+    const bite = () => { const w = G.wedge || {}; return .235 * (.75 + .5 * num(w.h, .5)); }, tol = () => .46 + .2 * (num((G.wedge || {}).f, .5) - .5); // твёрдый клин входит глубже, гибкий прощает перекос
+    const strain = () => { const l = M.d.w; if (!l.length) return 0; const p = l.map((w) => w.p); return l.length < 2 ? p[0] : Math.max(...p) - Math.min(...p); };
+    const opened = () => { for (let u = -1; u <= 1.001; u += .125) if (!M.d.w.some((w) => Math.abs(w.u - u) <= w.p * .6)) return false; return true; };
+    const inSeam = () => M.d.ore.filter((o) => o.s === M.d.at && !o.g);
+    const SLATE = {
+      make() {
+        const r = seeded(M.seed), n = 4 + (r() * 2 | 0) + (M.o === 'rich' ? 2 : 0), ore = [];
+        for (let i = 0, guard = 0; ore.length < n && guard++ < 200;) { const s = i < 4 ? i : r() * 4 | 0, u = (r() * 2 - 1) * .86; if (ore.some((o) => o.s === s && Math.abs(o.u - u) < .3)) continue; ore.push({ s, u: +u.toFixed(3), z: +(.72 + r() * .2).toFixed(2), l: +r().toFixed(2), v: 1, g: 0 }); i++; }
+        return { a: +((r() - .5) * .22).toFixed(3), at: 0, w: [], hit: 0, ore, knot: Array.from({ length: 4 }, () => [+(r() * 1.7 - .85).toFixed(2)]) };
+      },
+      ok: (d) => d && Array.isArray(d.ore) && Array.isArray(d.w) && Array.isArray(d.knot) && Number.isFinite(d.at),
+      left: () => M.d.ore.filter((o) => !o.g).length,
+      harm(o, v) { // руда в щели
+        if (o.g || v < .01) return; o.v = Math.max(0, o.v - v * (.8 + o.l * .4) * temper().hurt); const [x, y] = turnTo(o.u * PL.L, seamY(), M.d.a);
+        if (o.v > .05) { Snd.oreCrack(1 - o.v); chips(CX + x, CY + y, 5, METALS.iron.ore, .7); say(o.v < .45 ? 'Руда вот-вот расколется!' : 'Клин рядом с рудой её давит'); return; }
+        o.g = 1; shatter(x, y);
+      },
+      down(x, y) {
+        const D = M.d, [bx, by] = turnTo(x - CX, y - CY, -D.a); if (D.at > 3) return;
+        if (Math.abs(bx) > PL.L + 14 || by < PL.y + D.at * PL.h - 24 || by > PL.y + PL.n * PL.h + 24) { Snd.dull(); puff('dust', x, y, 2, 6); return; }
+        G.seen.mine = 1; hits++;
+        if (M.tool === 'pick') { // киркой плиту можно и разбить: быстро, но руде под ней достанется
+          D.hit++; shake = 4; Snd.stone(D.hit > 1); chips(x, y, 10, plate(D.at).c, 1); puff('dust', x, y, 2, 8, 18, .6);
+          inSeam().forEach((o) => SLATE.harm(o, .3 * (1 - Math.min(.7, Math.abs(o.u * PL.L - bx) / 240)))); if (!M.done && D.hit > 2) SLATE.off(true); else if (warn <= 0) say('Кирка крошит плиту, а с ней руду'); save(); return;
+        }
+        const u = clamp(bx / PL.L, -.94, .94); let w = D.w.slice().sort((p, q) => Math.abs(p.u - u) - Math.abs(q.u - u))[0];
+        if (w && Math.abs(w.u - u) > .2 && D.w.length < 3) w = null;
+        if (!w) { D.w.push({ u: +u.toFixed(3), p: .12 }); Snd.wedge(0); shake = 1; const [X, Y] = turnTo(u * PL.L, seamY(), D.a); swing.x = CX + X; swing.y = CY + Y; chips(swing.x, swing.y, 3, plate(D.at).c, .5); save(); return; }
+        const [X, Y] = turnTo(w.u * PL.L, seamY(), D.a); swing.x = CX + X; swing.y = CY + Y; G.seen.drive = 1;
+        const hard = D.knot[D.at].some((k) => Math.abs(k - w.u) < .15) ? .5 : 1; // белый узел кварца: клин идёт вдвое туже
+        w.p = Math.min(1, w.p + bite() * hard * rnd(.92, 1.08)); shake = 2.2; Snd.wedge(w.p, hard < 1); chips(swing.x, swing.y, 6, plate(D.at).c, .7); puff('dust', swing.x, swing.y, 1, 6, 14, .5);
+        if (hard < 1) sparks(swing.x, swing.y, 4, .5);
+        inSeam().forEach((o) => { const near = Math.abs(o.u - w.u) * PL.L; if (near < 30) SLATE.harm(o, .22 * (1 - near / 42)); }); if (M.done) return;
+        if (opened()) { SLATE.off(false); return; }
+        if (D.w.length > 2 && D.w.every((k) => k.p >= 1)) { say('Клинья стояли тесно: плита лопнула'); inSeam().forEach((o) => SLATE.harm(o, .25)); if (!M.done) SLATE.off(true); return; }
+        const s = strain(); if (s > tol()) { // перекос: плита лопается
+          shake = 9; Snd.split(); say('Перекосило! Плита лопнула'); inSeam().forEach((o) => SLATE.harm(o, .42)); if (!M.done) SLATE.off(true);
+        } else if (s > tol() * .62) { Snd.creak(); say('Плиту кренит: бейте другой клин'); }
+        save();
+      },
+      off(broken) { // плита сошла: целиком или обломками
+        const D = M.d, p = plate(D.at), cx = 0, cy = p.y + PL.h / 2, [X, Y] = turnTo(cx, cy, D.a), sd = Math.random() < .5 ? -1 : 1;
+        if (broken) for (let i = 0; i < 6; i++) { const x = -PL.L + (i + .5) * PL.L / 3, [a, b] = turnTo(x, cy, D.a); add({ k: 'rock', x: CX + a, y: CY + b, vx: x * 1.4 + rnd(-40, 40), vy: rnd(-190, -60), g: 950, a: D.a, va: rnd(-5, 5), life: .9, pts: [[-22, -18], [20, -17], [25, 8], [4, 18], [-24, 13]].map((q) => [q[0] * rnd(.8, 1.1), q[1] * rnd(.8, 1.1)]), c: rgb(p.c) }); }
+        else add({ k: 'rock', x: CX + X, y: CY + Y, vx: sd * 210, vy: -70, g: 620, a: D.a, va: sd * .9, life: 1.1, pts: p.pts.map((q) => [q[0] - cx, q[1] - cy]), c: rgb(p.c) });
+        broken ? Snd.crumble() : Snd.slab(); puff('dust', CX, CY + seamY(), broken ? 10 : 7, 110, 30, 1.1); shake = Math.max(shake, broken ? 8 : 4);
+        inSeam().forEach((o) => { o.g = 1; const [x, y] = turnTo(o.u * PL.L, seamY(), D.a); gain(x, y, .78 + o.l * .22, o.v, SLATE.lump(o)); });
+        if (!broken && D.at) G.seen.slab = 1; D.at++; D.w = []; D.hit = 0; if (D.at > 3 || !SLATE.left()) end_(.8); save();
+      },
+      lump: (o) => { const r = seeded(o.l * 1e6 | 0); return Array.from({ length: 7 }, (_, i) => { const a = i / 7 * TAU, R = (15 + r() * 7) * o.z / .8; return [Math.cos(a) * R * 1.15, Math.sin(a) * R * .85]; }); },
+      crash() { for (let i = M.d.at; i < PL.n; i++) { const p = plate(i), [X, Y] = turnTo(0, p.y + PL.h / 2, M.d.a); add({ k: 'rock', x: CX + X, y: CY + Y, vx: rnd(-50, 50), vy: rnd(-60, 0), g: 900, a: M.d.a, va: rnd(-.8, .8), life: .8, pts: p.pts.map((q) => [q[0], q[1] - p.y - PL.h / 2]), c: rgb(p.c) }); } M.d.at = PL.n; },
+      draw() {
+        const D = M.d, night = isNight(); g.save(); g.rotate(D.a); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(-PL.L + 12, PL.y + D.at * PL.h + 10, PL.L * 2 - 14, (PL.n - D.at) * PL.h);
+        for (let i = PL.n - 1; i >= D.at; i--) {
+          const p = plate(i), act = i === D.at && D.at < 4 && !M.done, l = D.w, side = (s) => Math.max(0, ...l.map((w) => w.p * clamp(.5 + s * w.u * .8))), lft = act ? (side(-1) + side(1)) * 4 : 0, sk = act && l.length ? clamp(side(-1) - side(1), -1, 1) * .035 : 0;
+          g.save(); if (act) { g.translate(0, p.y + PL.h - lft); g.rotate(sk); g.translate(0, -p.y - PL.h); }
+          poly(g, p.pts); g.fillStyle = grad(g, 0, p.y, 0, p.y + PL.h, rgb(p.c.map((v) => v * 1.28)), rgb(p.c), rgb(p.c.map((v) => v * .62))); g.fill(); g.save(); g.clip();
+          const r = seeded(M.seed + i); for (let k = 0; k < 7; k++) { const y = p.y + 4 + k * 5; let x = -PL.L + r() * 40; while (x < PL.L) { const L = 14 + r() * 70; g.strokeStyle = r() < .5 ? 'rgba(255,255,255,.16)' : 'rgba(8,12,20,.3)'; g.lineWidth = .8 + r() * .8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + L, y + (r() - .5) * 2); g.stroke(); x += L + 6 + r() * 40; } } // листоватые прожилки
+          for (let k = 0; k < 6; k++) { const x = -PL.L + r() * PL.L * 2, w = 12 + r() * 26, up = r() < .5, y = up ? p.y : p.y + PL.h, h = (up ? 1 : -1) * (6 + r() * 12); poly(g, [[x - w, y], [x + w, y], [x + w * .3, y + h], [x - w * .5, y + h * .7]]); g.fillStyle = up ? 'rgba(255,255,255,.17)' : 'rgba(6,10,18,.26)'; g.fill(); } // сколы
+          for (let k = 0; k < 9; k++) { const tw = still.matches ? .4 : Math.max(0, Math.sin(now * 1.3 + k * 2 + i)) ** 6; g.fillStyle = `rgba(230,240,255,${.15 + tw * .6})`; g.fillRect(-PL.L + r() * PL.L * 2, p.y + r() * PL.h, 2.4, 1.6); }
+          if (act && D.hit) { g.strokeStyle = 'rgba(8,10,16,.85)'; g.lineWidth = 2.4; for (let k = 0; k < D.hit * 2; k++) { let x = -90 + r() * 180, y = p.y; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 4; j++) g.lineTo(x += (r() - .5) * 26, y += 10); g.stroke(); } }
+          if (act && strain() > tol() * .5) { const w = l.slice().sort((a, b) => b.p - a.p)[0], k = strain() / tol(); g.strokeStyle = `rgba(250,252,255,${.4 + k * .5})`; g.lineWidth = 1 + k * 1.6; g.beginPath(); g.moveTo(w.u * PL.L, p.y + PL.h); let x = w.u * PL.L; for (let j = 1; j < 5; j++) g.lineTo(x += (j % 2 ? 7 : -9), p.y + PL.h * (1 - j / 4 * k)); g.stroke(); }
+          g.restore(); g.strokeStyle = 'rgba(235,242,250,.5)'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(...p.pts[7]); g.lineTo(...p.pts[0]); g.stroke();
+          if (i === D.at) { g.strokeStyle = night ? '#a9bfd4' : '#fff'; g.lineWidth = 7 - Math.min(5, D.at * 2); g.lineCap = 'round'; g.beginPath(); g.moveTo(p.pts[7][0] + 6, p.y - 1); g.lineTo(p.pts[0][0] - 6, p.y - 1); if (!D.at) g.stroke(); }
+          g.restore();
+          if (i < 4) { // щель: руда выглядывает, узел кварца белеет
+            const y = p.y + PL.h, on = act; g.strokeStyle = on ? 'rgba(6,8,14,.95)' : 'rgba(6,8,14,.5)'; g.lineWidth = on ? 3 + lft * .7 : 1.6; g.beginPath(); g.moveTo(-PL.L + 14, y); g.lineTo(PL.L - 14, y); g.stroke();
+            for (const u of D.knot[i]) { g.fillStyle = on ? '#eef2f4' : 'rgba(220,228,234,.5)'; g.beginPath(); g.ellipse(u * PL.L, y, 15, 4.5, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(120,130,140,.6)'; g.fillRect(u * PL.L - 7, y - 1, 9, 1.6); }
+            for (const o of D.ore) if (o.s === i && !o.g) { const x = o.u * PL.L; g.globalAlpha = on ? .7 : .4; g.drawImage(GLOW.rust, x - 30, y - 24, 60, 48); g.globalAlpha = 1; if (on) { g.save(); g.beginPath(); g.rect(x - 40, y - 9 - lft * .5, 80, 18 + lft); g.clip(); nugget(SLATE.lump(o), x, y, 0, .15); g.restore(); if (o.v < .97) { g.strokeStyle = 'rgba(30,8,2,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 8, y - 6); g.lineTo(x, y); g.lineTo(x + 5 * (1 - o.v) + 2, y + 7); g.stroke(); } const tw = still.matches ? .3 : Math.max(0, Math.sin(now * 1.7 + o.u * 9)) ** 8; g.globalCompositeOperation = 'lighter'; glow('gold', x, y - 2, 12 + tw * 9, .2 + tw * .5); g.globalCompositeOperation = 'source-over'; } }
+            if (on) for (const w of D.w) { const x = w.u * PL.L, h = 34 * (1 - w.p) + 9; poly(g, [[x - 11, y - h + 6], [x + 11, y - h + 6], [x + 5, y + 7], [x - 5, y + 7]]); g.fillStyle = grad(g, x - 11, 0, x + 11, 0, '#eef3f8', '#9aa4b1', '#5d6672'); g.fill(); box(g, x - 13, y - h, 26, 8, 3); g.fillStyle = '#d4dbe3'; g.fill(); g.strokeStyle = 'rgba(10,14,22,.5)'; g.lineWidth = 1; g.stroke(); }
+          }
+        }
+        g.restore();
+      },
+      hint: () => M.tool === 'pick' ? '' : G.seen.slab ? '' : !M.d.w.length ? 'Клин в щель, подальше от руды' : M.d.w.length < 3 && !(G.seen.drive && M.d.w.length > 1) ? 'Ещё клинья, по всей длине щели' : 'Бейте по очереди, понемногу',
+      ring() { if (G.seen.slab || M.tool !== 'wedge') return; const D = M.d; for (const u of [-.66, 0, .66]) if (!D.w.some((w) => Math.abs(w.u - u) < .35)) { const v = [0, .16, -.16, .28, -.28].map((k) => u + k).find((k) => Math.abs(k) < .95 && !inSeam().some((o) => Math.abs(o.u - k) < .26)); const [x, y] = turnTo(clamp(num(v, u), -.9, .9) * PL.L, seamY(), D.a); ring(CX + x, CY + y, 26); return; } const w = D.w.slice().sort((a, b) => a.p - b.p)[0], [x, y] = turnTo(w.u * PL.L, seamY(), D.a); ring(CX + x, CY + y, 26); }
+    };
+
+    // ----- гранит: слабое место ищут на звук (и по кругам), бьют в него тяжёлым молотом; удар мимо отдаётся по всей глыбе -----
+    function weak() { // слабое место — рядом с ближайшей оставшейся рудой, у каждого раза своё
+      const o = C.filter((c) => c.ore && !c.gone && (crust(c) || free(c) < FREE)).sort((a, b) => a.i - b.i)[0]; if (!o) return M.d && M.d.p ? (M.d.p = null) : null;
+      if (M.d.p && !C.some((c) => !c.gone && !c.ore && Math.hypot(c.x - M.d.p[0], c.y - M.d.p[1]) < 28)) { M.d.p = null; M.d.h = 0; M.d.k = []; M.d.n++; } // камня там уже нет
+      if (!M.d.p) { const r = seeded(M.seed + 31 * (M.d.n + 1)), l = C.filter((c) => !c.gone && !c.ore), t = l.map((c) => [c, Math.abs(Math.hypot(c.x - o.x, c.y - o.y) - 46) + r() * 26]).sort((a, b) => a[1] - b[1])[0]; if (!t) return null; M.d.p = [Math.round(t[0].x + (r() - .5) * 14), Math.round(t[0].y + (r() - .5) * 14)]; M.d.h = 0; }
+      return M.d.p;
+    }
+    const GRANITE = {
+      make: () => ({ n: 0, p: null, h: 0, k: [] }), ok: (d) => d && Array.isArray(d.k) && Number.isFinite(d.n),
+      near(x, y) { const w = weak(); return w ? clamp(1 - Math.hypot(x - w[0], y - w[1]) / 225) : 0; },
+      knock(x, y) { const n = GRANITE.near(x, y); M.d.k.push([Math.round(x), Math.round(y), +n.toFixed(2)]); if (M.d.k.length > 7) M.d.k.shift(); Snd.knock(n); add({ k: 'wave', x: CX + x, y: CY + y, r: 16 + n * 70, life: .45 + n * .5, n }); chips(CX + x, CY + y, 2, [150, 140, 138], .4); G.seen.knock = 1; if (n > .875) { G.seen.rang = 1; say('Звенит! Сюда тяжёлым молотом'); } save(); },
+      slam(x, y) {
+        const w = weak(), X = CX + x, Y = CY + y; shake = 8; chips(X, Y, 16, [150, 138, 136], 1.2); sparks(X, Y, 8, .8); puff('dust', X, Y, 4, 12, 26, .8);
+        if (!w || Math.hypot(x - w[0], y - w[1]) > 32) { Snd.boom(0); let far = 0; for (const c of C) if (c.ore && !c.gone) { const d = Math.hypot(c.x - x, c.y - y), v = .2 * clamp(1.15 - d / 190); if (d < 24 && !crust(c)) hurt(c, .5); else if (v > .02) { far = 1; hurt(c, v); } if (M.done) return; } add({ k: 'wave', x: X, y: Y, r: 190, life: .5, n: -1 }); if (far) say('Мимо: отдача пошла по руде'); save(); return; }
+        M.d.h++; G.seen.slam = 1; M.d.p = [w[0], w[1]]; if (M.d.h < 2) { Snd.boom(1); say('Пошла трещина. Ещё раз!'); save(); return; }
+        Snd.boom(2); const R = 80; let n = 0; for (const c of C) if (!c.gone && !c.ore && Math.hypot(c.x - w[0], c.y - w[1]) < R) { breakCell(c, n++ > 5); }
+        for (const c of C) if (c.ore && !c.gone && crust(c) && Math.hypot(c.x - w[0], c.y - w[1]) < R + 26) { delete M.crust[c.i]; puff('gold', CX + c.x, CY + c.y, 4, 10, 22); }
+        shake = 11; M.d.n++; M.d.p = null; M.d.h = 0; M.d.k = []; settle(); save();
+      },
+      marks() { for (const [x, y, n] of M.d.k) { g.strokeStyle = n > .875 ? '#ffe08a' : `rgba(255,248,235,${.25 + n * .5})`; g.lineWidth = 2 + n * 1.6; g.beginPath(); g.arc(x, y, 4 + n * 11, 0, TAU); g.stroke(); } if (M.d.h && M.d.p) { const [x, y] = M.d.p, r = seeded(M.seed + M.d.n); g.strokeStyle = '#0c0e14'; g.lineWidth = 3.6; g.lineCap = 'round'; for (let i = 0; i < 5; i++) { let a = i * 1.26 + r(), X = x, Y = y; g.beginPath(); g.moveTo(X, Y); for (let k = 0; k < 4; k++) { a += (r() - .5) * .9; X += Math.cos(a) * 15; Y += Math.sin(a) * 15; g.lineTo(X, Y); } g.stroke(); } } },
+      hint: () => M.tool === 'knock' ? (G.seen.rang ? '' : 'Простучите: круг шире — слабое место ближе') : M.tool === 'sledge' && !G.seen.rang ? 'Сначала простучите камень' : ''
+    };
+    GRANITE.cells = true; const DIG = { slate: SLATE, granite: GRANITE };
     function nugget(path, x, y, a, dim) {
       g.save(); g.translate(x, y); g.rotate(a);
       const o = METALS.iron.ore, s = METALS.iron.shine;
@@ -695,40 +850,56 @@
       if (dim) { poly(g, path); g.fillStyle = `rgba(112,117,130,${dim})`; g.fill(); }
       g.restore();
     }
+    function icon(k) { // значок инструмента; начало координат — середина кружка
+      const steel = '#dfe6ee', wood = '#b47a45', head = (w, h, y) => { g.strokeStyle = wood; g.lineWidth = 5; g.beginPath(); g.moveTo(0, y); g.lineTo(0, 20); g.stroke(); box(g, -w / 2, y - h / 2, w, h, 3); g.fillStyle = steel; g.fill(); };
+      if (k === 'pick') { g.strokeStyle = wood; g.lineWidth = 5; g.beginPath(); g.moveTo(5, -7); g.lineTo(-11, 18); g.stroke(); g.strokeStyle = steel; g.lineWidth = 5; g.beginPath(); g.moveTo(-16, -9); g.quadraticCurveTo(4, -23, 19, 3); g.stroke(); }
+      else if (k === 'chisel') { g.rotate(.6); g.fillStyle = steel; poly(g, [[-4, -16], [4, -16], [4, 11], [0, 20], [-4, 11]]); g.fill(); g.fillStyle = wood; box(g, -6, -20, 12, 11, 3); g.fill(); }
+      else if (k === 'thin') { g.rotate(.6); g.fillStyle = M.dull ? '#8d8a86' : '#f4fbff'; poly(g, M.dull ? [[-2.4, -12], [2.4, -12], [2.4, 14], [-2.4, 14]] : [[-2.4, -12], [2.4, -12], [1.6, 12], [0, 21], [-1.6, 12]]); g.fill(); g.fillStyle = '#7a3f22'; box(g, -5, -20, 10, 10, 4); g.fill(); }
+      else if (k === 'wedge') { g.rotate(.25); poly(g, [[-10, -17], [10, -17], [2, 19], [-2, 19]]); g.fillStyle = steel; g.fill(); g.fillStyle = 'rgba(40,50,62,.45)'; poly(g, [[2, -17], [10, -17], [2, 19], [0, 19]]); g.fill(); }
+      else if (k === 'knock') { g.rotate(.5); head(20, 9, -9); g.strokeStyle = '#ffd98a'; g.lineWidth = 2; for (const R of [6, 11]) { g.beginPath(); g.arc(-13, -9, R, 2.2, 4.1); g.stroke(); } }
+      else { g.rotate(.5); head(30, 17, -10); }
+    }
+    function moss(live) { // мох на граните: подушки сверху и в тени
+      const r = seeded(M.seed + 3), night = isNight(); for (const c of live) { const n = r(), up = c.rim && c.y < -20; if (c.ore && !crust(c)) continue; if (!up && n > .16) continue; for (let i = 0; i < (up ? 6 : 3); i++) { const x = c.x + (r() - .5) * 34, y = c.y + (r() - .5) * 26 - (up ? 6 : 0), R = 5 + r() * 7; g.fillStyle = night ? 'rgba(52,84,62,.95)' : i % 2 ? '#6f8f4e' : '#5b7a43'; g.beginPath(); g.ellipse(x, y, R, R * .6, r() - .5, 0, TAU); g.fill(); g.fillStyle = night ? 'rgba(110,150,110,.4)' : 'rgba(196,216,130,.6)'; g.fillRect(x - R * .4, y - R * .35, R * .6, 1.6); } }
+    }
     return {
       load(w) {
         if (!w || !Number.isFinite(w.seed) || !Array.isArray(w.gone)) { fresh(); rise = 0; }
         else {
           M = Object.assign({ seed: w.seed, pure: w.pure && typeof w.pure === 'object' ? w.pure : {}, done: !!w.done, got: num(w.got, 0) }, kinds());
           for (const k of ['crust', 'crust0', 'cut', 'solid']) if (w[k] && typeof w[k] === 'object') for (const i in w[k]) if (Number.isFinite(w[k][i])) M[k][i] = w[k][i]; // до версии 4 этого не было: руда открытая и целая
-          if (TOOLS[w.tool]) M.tool = w.tool; M.lost = num(w.lost, 0);
-          C = build(M.seed);
+          M.r = ROCKS[w.r] ? w.r : 'lime'; M.o = TEMPER[w.o] ? w.o : ''; if (own() && !own().ok(w.d)) { fresh(); rise = 0; return; } // до версии 9 порода была одна
+          if (own()) M.d = w.d; M.fine = num(w.fine, 0); M.dull = num(w.dull, 0); M.tool = kit().includes(w.tool) ? w.tool : kit()[0]; M.lost = num(w.lost, 0);
+          C = own() && !own().cells ? [] : build(M.seed, M.r, M.o === 'rich');
           w.gone.forEach((i) => { if (C[i]) C[i].gone = true; });
           if (Array.isArray(w.dmg)) w.dmg.forEach((d, i) => { if (C[i]) C[i].dmg = num(d, 0); });
           if (M.done) C.forEach((c) => { c.gone = true; });
           rise = 0;
         }
       },
-      save: () => ({ seed: M.seed, done: M.done, got: M.got, pure: M.pure, tool: M.tool, crust: M.crust, crust0: M.crust0, cut: M.cut, solid: M.solid, lost: M.lost, gone: C.filter((c) => c.gone).map((c) => c.i), dmg: C.map((c) => +c.dmg.toFixed(2)) }),
+      save: () => ({ r: M.r, o: M.o, d: M.d, fine: M.fine, dull: M.dull, seed: M.seed, done: M.done, got: M.got, pure: M.pure, tool: M.tool, crust: M.crust, crust0: M.crust0, cut: M.cut, solid: M.solid, lost: M.lost, gone: C.filter((c) => c.gone).map((c) => c.i), dmg: C.map((c) => +c.dmg.toFixed(2)) }),
       hint() {
         if (M.done) return G.ore.length >= ORE_NEED ? 'Руда добыта — пора плавить' : 'Глыба пуста. Нужна ещё руда';
         if (warn > 0) return warnText;
+        if (own()) { const t = own().hint(); if (t || !own().cells) return t; }
+        if (M.tool === 'thin' && !G.seen.thin1) return 'Тонким дольше, но руда чище. О породу тупится';
+        if (own()) return '';
         if (!G.seen.chisel) return hits < 1 ? 'Киркой — породу, зубилом — у руды' : hits > 3 ? 'Рядом с рудой возьмите зубило' : '';
         if (M.tool === 'chisel' && !G.seen.carve) return 'Обрубайте руду по краю, кругом';
         return '';
       },
       acts() {
         if (!M.done || fall > 0) return [];
-        const a = [{ label: 'Новая глыба', fn: () => { fresh(); Snd.crumble(); save(); } }];
+        const a = [{ label: known().length > 1 ? 'Выбрать глыбу' : 'Новая глыба', fn: () => { if (known().length > 1) offer(); else { fresh(); Snd.crumble(); save(); } } }];
         if (G.ore.length >= ORE_NEED) a.unshift({ label: 'Плавить', fn: () => go('smelt') });
         a[0].main = true; return a;
       },
-      down: strike, up() {},
+      down: strike, up() {}, take(o) { fresh(o); Snd.crumble(); save(); }, idle: () => M.done,
       step(dt) {
         warn -= dt; for (const c of C) if (c.nudge) c.nudge = Math.max(0, c.nudge - dt * 5);
         rise = Math.max(0, rise - dt * 2);
         if (swing) { swing.t += dt; if (swing.t > .32) swing = null; }
-        if (fall > 0) { fall -= dt; const a = alive(); if (fall <= 0 && a.length) { a.forEach((c) => breakCell(c, true)); Snd.crumble(); shake = 9; puff('dust', CX, CY + 60, 14, 120, 50, 1.4); } }
+        if (fall > 0) { fall -= dt; const a = alive(); if (fall <= 0 && (a.length || (own() && own().crash))) { if (own() && own().crash) own().crash(); a.forEach((c) => breakCell(c, true)); Snd.crumble(); shake = 9; puff('dust', CX, CY + 60, 14, 120, 50, 1.4); } }
         fly = fly.filter((f) => {
           f.t += dt; f.vy += 900 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.a += f.va * dt;
           f.vx += (-f.x * 5 - f.vx * 2) * dt;
@@ -737,21 +908,23 @@
         });
       },
       draw() {
-        backdrop('mine', bgMine);
+        backdrop('mine-' + M.r, (q, n, r) => bgMine(q, n, r, M.r));
         const oy = CY + rise * rise * 330;
         // тень и нутро глыбы
         g.save(); g.translate(CX, oy);
         if (!M.done || fall > 0) {
           g.lineJoin = 'round';
-          for (const c of C) { poly(g, c.path); g.fillStyle = g.strokeStyle = c.rim ? '#3c414d' : '#2c303a'; g.lineWidth = 1.2; g.fill(); g.stroke(); }
+          if (own() && own().draw) own().draw(); const gr = M.r === 'granite';
+          for (const c of C) { poly(g, c.path); g.fillStyle = g.strokeStyle = gr ? c.rim ? '#463c3e' : '#332b2d' : c.rim ? '#3c414d' : '#2c303a'; g.lineWidth = 1.2; g.fill(); g.stroke(); }
           for (const c of C) if (c.gone) for (const s of c.specks) { g.fillStyle = 'rgba(120,130,150,.18)'; g.fillRect(s[0], s[1], s[2] * 3, s[2]); }
           const live = alive();
           g.fillStyle = 'rgba(0,0,0,.4)';
           for (const c of live) { g.save(); g.translate(5, 8); poly(g, c.path); g.fill(); g.restore(); }
           for (const c of live) {
             const lit = clamp(.52 - c.y / 420 - c.x / 640) + c.l * .1;
-            poly(g, c.path); g.fillStyle = g.strokeStyle = rgb([lerp(74, 158, lit), lerp(80, 165, lit), lerp(94, 178, lit)]); g.lineWidth = 1.2; g.fill(); g.stroke();
-            for (const s of c.specks) { g.fillStyle = s[2] > 1.2 ? 'rgba(255,255,255,.13)' : 'rgba(0,0,0,.16)'; g.fillRect(s[0], s[1], s[2] * 2.4, s[2]); }
+            poly(g, c.path); g.fillStyle = g.strokeStyle = rgb(gr ? [lerp(88, 188, lit), lerp(74, 160, lit), lerp(74, 156, lit)] : [lerp(74, 158, lit), lerp(80, 165, lit), lerp(94, 178, lit)]); g.lineWidth = 1.2; g.fill(); g.stroke();
+            if (gr) c.specks.forEach((s, i) => { for (const [dx, dy, col] of [[0, 0, 'rgba(30,24,26,.6)'], [9, 5, 'rgba(255,236,226,.5)'], [-7, 8, 'rgba(120,70,66,.45)']]) { g.fillStyle = col; g.fillRect(s[0] + dx * (i % 2 ? 1 : -1), s[1] + dy, 1.4 + s[2], 1.2 + s[2] * .8); } }); // зёрна: чёрная слюда, белый и красный шпат
+            else for (const s of c.specks) { g.fillStyle = s[2] > 1.2 ? 'rgba(255,255,255,.13)' : 'rgba(0,0,0,.16)'; g.fillRect(s[0], s[1], s[2] * 2.4, s[2]); }
           }
           for (const c of live) if (c.ore && crust(c)) { // руда под коркой: ржавое пятно и блёстки
             g.save(); poly(g, c.path); g.clip(); g.globalAlpha = .55; g.drawImage(GLOW.rust, c.x - 27, c.y - 27, 54, 54); g.globalAlpha = 1;
@@ -779,8 +952,9 @@
               g.strokeStyle = col; g.lineWidth = w; g.beginPath(); e.p.forEach((p, i) => i ? g.lineTo(p[0] + d, p[1] + d) : g.moveTo(p[0] + d, p[1] + d)); g.stroke();
             }
           }
+          if (gr) { moss(live); GRANITE.marks(); }
           // снег на макушке
-          g.strokeStyle = isNight() ? '#a9bfd4' : '#ffffff'; g.lineCap = 'round'; g.lineWidth = 9;
+          g.strokeStyle = isNight() ? '#a9bfd4' : '#ffffff'; g.lineCap = 'round'; g.lineWidth = gr ? 4 : 9;
           for (const c of live) if (c.rim) for (const e of c.edges) if (e.t < 0 && e.p[0][1] < -70 && e.p[3][1] < -70 && Math.abs(e.p[0][1] - e.p[3][1]) < Math.abs(e.p[0][0] - e.p[3][0])) { g.beginPath(); e.p.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); }
         }
         g.restore();
@@ -794,22 +968,25 @@
         g.strokeStyle = 'rgba(230,180,120,.28)'; g.beginPath(); g.moveTo(-58, BASK + 14); g.quadraticCurveTo(0, BASK + 36, 58, BASK + 14); g.stroke();
         for (const f of fly) { nugget(f.path, f.x, f.y, f.a, 0); g.globalCompositeOperation = 'lighter'; glow('gold', f.x, f.y, 34, .4); g.globalCompositeOperation = 'source-over'; }
         if (!M.done && rise < .3) {
-          for (const k in TOOLS) { // инструменты по бокам от корзины
+          for (const k of kit()) { // инструменты по бокам от корзины
             const t = TOOLS[k], on = M.tool === k; g.fillStyle = on ? '#8a3a14' : 'rgba(36,28,24,.82)'; g.beginPath(); g.arc(t.x, t.y, 30, 0, TAU); g.fill(); g.lineWidth = on ? 3.5 : 1.5; g.strokeStyle = on ? '#ffd98a' : 'rgba(255,240,210,.4)'; g.stroke();
             g.save(); g.translate(t.x, t.y); g.lineCap = 'round';
-            if (k === 'pick') { g.strokeStyle = '#b47a45'; g.lineWidth = 5; g.beginPath(); g.moveTo(5, -7); g.lineTo(-11, 18); g.stroke(); g.strokeStyle = '#dfe6ee'; g.lineWidth = 5; g.beginPath(); g.moveTo(-16, -9); g.quadraticCurveTo(4, -23, 19, 3); g.stroke(); }
-            else { g.rotate(.6); g.fillStyle = '#dfe6ee'; poly(g, [[-4, -16], [4, -16], [4, 11], [0, 20], [-4, 11]]); g.fill(); g.fillStyle = '#b47a45'; box(g, -6, -20, 12, 11, 3); g.fill(); }
+            icon(k);
             g.restore(); g.font = '700 16px -apple-system, system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(20,16,14,.75)'; g.strokeText(t.name, t.x, t.y + 47); g.fillStyle = '#fff3e0'; g.fillText(t.name, t.x, t.y + 47);
           }
           if (!swing) {
             const o = C.find((c) => c.ore && !c.gone && !crust(c));
-            if (!G.seen.mine) { const t = C.filter((c) => !c.rim && !c.ore && c.nb.every((k) => !C[k].ore))[0] || C[0]; ring(CX + t.x, CY + t.y); }
+            if (own()) { if (own().ring) own().ring(); }
+            else if (!G.seen.mine) { const t = C.filter((c) => !c.rim && !c.ore && c.nb.every((k) => !C[k].ore))[0] || C[0]; ring(CX + t.x, CY + t.y); }
             else if (!G.seen.chisel && hits > 3) ring(TOOLS.chisel.x, TOOLS.chisel.y, 44);
             else if (M.tool === 'chisel' && !G.seen.carve && o) { const e = o.edges.find((q, k) => cut(o, k) < 1); if (e) ring(CX + (e.p[0][0] + e.p[3][0]) / 2, CY + (e.p[0][1] + e.p[3][1]) / 2, 26); }
           }
         }
         drawParts();
-        if (swing && swing.k === 'chisel') { // зубило стоит на грани, молоток отскакивает
+        if (swing && ['wedge', 'knock', 'sledge'].includes(swing.k)) { // молот: удар мгновенный, дальше отскок
+          const k = swing.t / .32, z = { wedge: .95, knock: .6, sledge: 1.45 }[swing.k]; g.save(); g.translate(swing.x, swing.y); g.globalAlpha = 1 - k ** 3; g.translate(k * 16 * z, -Math.sin(Math.min(1, k * 1.3) * Math.PI / 2) * 40 * z); g.rotate(.2 + k * .5); g.scale(z, z);
+          g.strokeStyle = '#6e4322'; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(12, -14); g.lineTo(88, 4); g.stroke(); box(g, -17, -36, 34, 36, 5); g.fillStyle = grad(g, 0, -36, 0, 0, '#a8b1bc', '#4d545f'); g.fill(); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(-14, -5, 28, 3); g.restore();
+        } else if (swing && (swing.k === 'chisel' || swing.k === 'thin')) { // зубило стоит на грани, молоток отскакивает
           const k = swing.t / .32; g.save(); g.translate(swing.x, swing.y); g.globalAlpha = 1 - k ** 3; g.rotate(.62);
           poly(g, [[0, 2], [-5, -10], [-5, -56], [5, -56], [5, -10]]); g.fillStyle = grad(g, -5, 0, 5, 0, '#eef3f8', '#76808d'); g.fill(); box(g, -7, -62, 14, 9, 3); g.fillStyle = '#aeb7c2'; g.fill();
           g.translate(0, -62 - Math.sin(Math.min(1, k * 1.3) * Math.PI / 2) * 26); g.rotate(k * .25); g.strokeStyle = '#6e4322'; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(10, -9); g.lineTo(76, -4); g.stroke(); box(g, -15, -20, 30, 21, 5); g.fillStyle = grad(g, 0, -20, 0, 1, '#a8b1bc', '#4d545f'); g.fill(); g.restore();
@@ -822,7 +999,7 @@
         snow();
       },
       loops() { Snd.loop('wind', .07 + (still.matches ? 0 : Math.sin(now * .5) * .035), 420 + Math.sin(now * .3) * 160); },
-      get dbg() { return { M, C, CX, CY, TOOLS, crust, cut, solid }; }
+      get dbg() { return { M, C, CX, CY, TOOLS, crust, cut, solid, kit: kit(), weak, seamY, turnTo, PL, strain, tol }; }
     };
   })();
 
@@ -1186,6 +1363,7 @@
     const grip = (x0, x1, r) => { box(q, x0, -r, x1 - x0, r * 2, r * .7); q.fillStyle = wood; q.fill(); q.strokeStyle = 'rgba(30,14,4,.6)'; q.lineWidth = 1.5; q.stroke(); };
     if (kind === 'axe') { if (!over) { box(q, -72, -92, 26, 190, 10); q.fillStyle = grad(q, -72, 0, -46, 0, '#a4703f', '#7b4d27', '#4b2c14'); q.fill(); } }
     else if (kind === 'spear') { if (over) { grip(-172, -100, 11); q.fillStyle = '#c9a25a'; box(q, -108, -14, 13, 28, 4); q.fill(); } }
+    else if (kind === 'wedge') { if (over) { q.strokeStyle = 'rgba(20,26,34,.35)'; q.lineWidth = 5; q.beginPath(); q.moveTo(-100, -27); q.lineTo(-100, 27); q.stroke(); } }
     else if (over) { grip(-154, -64, 16); q.fillStyle = '#c9a25a'; box(q, -72, -18, 11, 36, 4); q.fill(); for (const x of [-132, -92]) { q.beginPath(); q.arc(x, 0, 3.4, 0, TAU); q.fill(); } }
   }
   // форма вещи для полки: сетка вдвое реже, по знаку на ячейку
@@ -1244,7 +1422,7 @@
     const metal = () => METALS[F.m] || METALS.iron;
     function shape() { path = contour(F.k, F.sx, F.sy); mask = maskOf(path); area = mask.reduce((a, b) => a + b, 0); }
     function setup(avoid, kind) { // новая заготовка: брусок того же объёма, что и вещь; kind — что именно ковать
-      const ks = Object.keys(THINGS).filter((k) => k !== avoid);
+      const ks = forgeable().filter((k) => k !== avoid && k !== 'wedge');
       F.k = THINGS[kind] ? kind : ks[rnd(ks.length) | 0]; F.sx = rnd(.92, 1.06); F.sy = rnd(.92, 1.08); shape();
       let cx = 0, cy = 0; for (let i = 0; i < N; i++) { cx += (i % GW) * mask[i]; cy += (i / GW | 0) * mask[i]; } cx /= area; cy /= area;
       const TH = 2.1, ratio = rnd(2.3, 3), hh = Math.sqrt(area * 1.03 / TH / ratio) / 2, hw = hh * ratio;
@@ -1354,7 +1532,8 @@
       // особенная вещь: ни одной ошибки, случай ни при чём. Не хватило одного — говорим чего
       const lack = [[form < .93, 'форма: заполните контур до самого края, без лишнего'], [F.cold > 0, 'ни одного удара по остывшему'], [F.burn > 0, 'ни разу не перегреть'], [!core(k, T), 'жар закалки: ловите золотое кольцо'], [F.miss > 0, 'оба поворота в снегу'], [purity(F.iq).look < 2, 'чистый слиток']].filter((x) => x[0]).map((x) => x[1]);
       if (!lack.length && !F.crack) { th.n = naming(th); G.fl.named = 1; }
-      G.things.unshift(th); let n = 0; G.things = G.things.filter((t_) => t_.keep || t_.n || ++n <= 30); // прежние и особенные не трогаем, остальных — последние тридцать; счёт общий
+      if (th.k === 'wedge' && !th.crack) { if (G.wedge) G.things.unshift(G.wedge); G.wedge = th; } else G.things.unshift(th); // клин — сразу к кирке, прежний — на полку
+      let n = 0; G.things = G.things.filter((t_) => t_.keep || t_.n || ++n <= 30); // прежние и особенные не трогаем, остальных — последние тридцать; счёт общий
       G.made++; const last = F.k; F = blank(); wasReady = false; pos = 0; setup(last, wanted()); counts(); saveNow();
       result(th, [['форма', form], ['жар', fire], ['закалка', quench]], lack);
     }
@@ -1396,7 +1575,7 @@
         const lv = purity((G.ing[0] || {}).q), other = G.ing.findIndex((x) => purity(x.q) !== lv); // слитки разные — можно выбрать, какой взять
         const swap = other > 0 ? [{ label: 'Другой слиток', fn: () => { G.ing.push(...G.ing.splice(0, other)); dirty = true; hudReset(); save(); } }] : [];
         if (G.step < 2 && G.ing.length && shut('mine')) return []; // слиток Браны — только на нож
-        return G.ing.length ? [{ label: 'Другая вещь', fn: () => { const ks = Object.keys(THINGS); setup('', ks[(ks.indexOf(F.k) + 1) % ks.length]); save(); } }, ...swap] : [(() => { const to = ST.village.ready() ? 'village' : metalGo(); return { label: { village: 'В деревню', smelt: 'Плавить', mine: 'За рудой' }[to], main: true, fn: () => go(to) }; })()];
+        return G.ing.length ? [{ label: 'Другая вещь', fn: () => { const ks = forgeable(); setup('', ks[(ks.indexOf(F.k) + 1) % ks.length]); save(); } }, ...swap] : [(() => { const to = ST.village.ready() ? 'village' : metalGo(); return { label: { village: 'В деревню', smelt: 'Плавить', mine: 'За рудой' }[to], main: true, fn: () => go(to) }; })()];
       },
       down(x, y) {
         if (F.ph === 'quench') { if (turnOpen()) { F.turns++; turnT = 0; Snd.snow(); puff('fog', bx(), 140, 8, 40, 20); } return; }
@@ -1499,12 +1678,12 @@
     drawThing(add_('canvas', '', ''), th); add_('h2', '', title(th));
     add_('p', '', th.n ? `Особенный ${THINGS[th.k].name.toLowerCase()}, ${grade(th.q)}` : th.crack ? 'Треснул в воде' : 'Это ' + grade(th.q));
     if (!th.crack) add_('p', 'muted', `Из ${pu.from} слитка` + (pu.best ? `: лучше ${pu.best} работы не выйдет` : '')); if (words) add_('p', 'words', words[0].toUpperCase() + words.slice(1)); props(el, th);
-    const why = fixed ? fixed : th.n ? 'Всё точно, от первого удара до закалки. Имя останется за ним.' : th.crack ? 'Был слишком ярким или его били холодным. Можно продать дёшево или переплавить.' : lack.length === 1 && th.q >= .85 ? 'Почти особенный! Не хватило: ' + lack[0] + '.' : worst[1] < .85 ? 'Слабее всего: ' + worst[0] + '.' : '';
+    const why = th === G.wedge ? `Теперь лежит рядом с киркой. ${TRAIT.hard.ok(th) ? 'Твёрдый: в щель идёт глубоко.' : TRAIT.flex.ok(th) ? 'Гибкий: простит, если плиту перекосит.' : 'Можно выковать и получше.'}` : fixed ? fixed : th.n ? 'Всё точно, от первого удара до закалки. Имя останется за ним.' : th.crack ? 'Был слишком ярким или его били холодным. Можно продать дёшево или переплавить.' : lack.length === 1 && th.q >= .85 ? 'Почти особенный! Не хватило: ' + lack[0] + '.' : worst[1] < .85 ? 'Слабее всего: ' + worst[0] + '.' : '';
     if (why) add_('p', 'muted', why);
     const b_ = (text, fn, main) => { const b = add_('button', 'btn wide' + (main ? ' main' : ''), text); b.type = 'button'; b.onclick = () => { $('#dRes').close(); fn(); }; };
     const to = ST.village.ready() ? 'village' : metalGo();
     if (th.crack) b_('Переплавить в слиток', () => { remelt(th); go('forge'); }, true);
-    b_({ village: 'В деревню', forge: 'Ковать ещё', smelt: 'К плавке', mine: 'За рудой' }[to], () => go(to), !th.crack); b_('Посмотреть полку', openShelf);
+    b_({ village: 'В деревню', forge: 'Ковать ещё', smelt: 'К плавке', mine: 'За рудой' }[to], () => go(to), !th.crack); if (th !== G.wedge) b_('Посмотреть полку', openShelf); else b_('К сланцу', () => { G.offer = []; if (ST.mine.idle()) { go('mine'); offer(); } else go('mine'); });
     press = null; $('#dRes').showModal(); $('#dRes').scrollTop = 0; if (th.n) Snd.special(); else if (th.crack) Snd.dull(); else Snd.good();
   }
   function openShelf() {
@@ -1620,6 +1799,37 @@
       { if: 'hammer=father', then: [['b', 'Отцовский рядом положи. Пусть привыкают.']], else: [['b', 'Свой рядом положи. Пусть привыкают.']] },
       ['b', 'И про воду. Яркое не суй, треснет. Холодное не бей, тоже треснет. Треснет, тащи обратно, переплавим.'],
       { do: ['tool', 'ham'] }] },
+    slate: { title: 'Сланец за домом', who: 'z', q: [
+      ['n', 'Ждан берёт полено, находит в нём трещину и ведёт по ней пальцем.'],
+      ['z', 'За домом у меня обрыв. Сланец. Лежит слоями, как книга. Руда между страниц.'],
+      ['i', 'Киркой взять?'],
+      ['z', 'Киркой будет крошка. Тут как с поленом. Клин в щель, и само разойдётся.'],
+      { ask: [
+        { t: 'А где взять клин?', r: [['z', 'Кузнец спрашивает дровосека, где взять клин.'], ['n', 'Ждан молчит. Кажется, ему весело.'], ['i', 'Понял. Скую.']] },
+        { t: 'Я сам его скую.', set: { selfwedge: 1 }, r: [['z', 'Вот. Топор сковал, клин тем более.']] }] },
+      ['z', 'Один скуй. Ещё два дубовых дам, они за железным пойдут.'],
+      ['z', 'Бей по очереди, понемногу. Один загонишь, плиту перекосит, и прощай, руда.'],
+      { if: 'asked', then: [['z', 'Веслав там камешки кидал. В сторону моря, говорит. Я ему: море не там.']] },
+      { do: ['tool', 'slate'] }] },
+    thin: { title: 'Тонкое зубило', who: 'o', q: [
+      ['n', 'Осип разворачивает тряпицу. Внутри зубило, тонкое, как спица.'],
+      ['o', 'Часовщик заказывал. Я привёз, а он переехал. Два года вожу, колется.'],
+      { ask: [
+        { t: 'Сколько просите?', stay: 1, r: [['o', 'С тебя ничего. Дырку в кармане зашьёшь, и в расчёте. Шучу. Сам зашью.']] },
+        { t: 'Им же камень не взять.', r: [['o', 'Камень и не надо. Им вокруг. Долго, зато чисто, ни крошки лишней.']] }] },
+      ['o', 'Об породу не бей, кончик сядет. Он нежный. Как часовщик.'],
+      { do: ['tool', 'thin'] }] },
+    sledge: { title: 'Молот для гранита', who: 'g', q: [
+      ['n', 'Гордей вытягивает из-под саней молот на длинной рукояти. Снег под ним проседает.'],
+      ['g', 'Этим мы сваи били, когда мост ставили. Мост стоит, молот скучает.'],
+      ['t', 'Я его однажды поднял! Два раза!'],
+      ['s', 'Один.'],
+      ['g', 'У реки скала во мху. Гранит. Силы он не боится. Его слушать надо.'],
+      { ask: [
+        { t: 'Как это, слушать?', r: [['g', 'Стучи маленьким. Глухо, значит, толща. Зазвенит, там он и треснет.'], ['s', 'Уши мёрзнут. Но слышно.']] },
+        { t: 'А если ударить наугад?', r: [['g', 'Отдаст по всему камню. И по руде, и по зубам.'], ['t', 'У меня зуб с тех пор качается!']] }] },
+      ['g', 'Два удара в одно место. Третий не понадобится.'],
+      { do: ['tool', 'sledge'] }] },
     oil: { title: 'Кувшин масла', who: 'o', q: [
       ['n', 'Осип выкатывает из-под холста большой глиняный кувшин.'],
       ['o', 'Масло. В дороге прогоркло. Есть нельзя, а кузнецу сгодится.'],
@@ -1752,7 +1962,7 @@
     ['', 't', 'Садись! Гордей чай варит. Из чего, не говорит.'], ['', 's', 'Тихо сегодня.'], ['helped=s', 's', 'А, ты. Садись рядом.'], ['soika=name', 's', 'Перо на месте. День ничего.'], ['', 'g', 'Волк зверь честный. Сперва показывает, потом делает.'], ['fitT', 't', 'Мой до сих пор целый! Я считаю дни. Девять!'], ['!fitT', 't', 'Наконечник целый. Я его берегу. Сплю с ним.'],
     ['broke', 's', 'Починил?'], ['', 's', 'Слышишь? Я тоже нет. Это хорошо.'], ['fitG', 'g', 'Тяжёлый твой наконечник. Хвалю. Плечо ругает.'], ['wins>2', 't', 'А белая опять на тебя смотрела! На тебя, а не на меня!']
   ];
-  const COST = { knife: 12, axe: 20, cleaver: 24, spear: 18 }, GRADE_PAY = [.5, .75, 1, 1.3, 1.8];
+  const COST = { wedge: 8, knife: 12, axe: 20, cleaver: 24, spear: 18 }, GRADE_PAY = [.5, .75, 1, 1.3, 1.8];
   const COAL = 4, CRUC = 10;
   const TOOLS_SHOP = {
     chisel: { name: 'Острое зубило', cost: 45, note: 'рубит край руды быстрее' },
@@ -1785,7 +1995,7 @@
   const step_ = () => STEPS[G.step] || STEPS[STEPS.length - 1];
   const fit = (k) => G.things.filter((t) => t.k === k && !t.keep && !t.crack && !t.broke); // прежние вещи (keep) остаются на полке и никому не предлагаются
   const suits = (o, t) => level(t.q) >= o.min && (!TRAIT[o.t] || TRAIT[o.t].ok(t)); // подходит ли вещь заказу
-  const EXTRA = [{ id: 'ham', who: 'b', step: 3 }, { id: 'oil', who: 'o', step: 5 }, { id: 'snow', who: 'z', step: 5 }]; // новинки по одной: следующая — когда опробовали прошлую
+  const EXTRA = [{ id: 'ham', who: 'b', step: 3 }, { id: 'slate', who: 'z', step: 4 }, { id: 'oil', who: 'o', step: 5 }, { id: 'thin', who: 'o', step: 6 }, { id: 'snow', who: 'z', step: 7 }, { id: 'sledge', who: 's', step: 11 }]; // новинки по одной: следующая — когда опробовали прошлую
   const extra = () => { const e = EXTRA.find((x) => !G.up[x.id]); return e && G.step >= e.step && G.made > G.unl ? e : null; };
   const gives = (s = step_()) => s.give ? fit(s.give).filter((t) => level(t.q) >= (s.min || 0)) : []; // что уже можно отдать по заданию
   const left_ = (s = step_()) => (s.n || 1) - (s.n ? G.band.length : 0); // сколько ещё нужно
@@ -1803,7 +2013,7 @@
     step(n) { G.step = n; const k = wanted(); if (k) ST.forge.want(k); },
     ingot() { G.ing.push({ m: 'iron', q: .76 }); return 'Брана даёт обычный слиток.'; },
     coal(n) { G.coal += n; return `Уголь: ${n} мешка.`; },
-    tool(k) { G.up[k] = 1; G.unl = G.made; return { notes: 'Записи о сплавах теперь лежат в дневнике.', ham: 'У наковальни теперь два молота. Коснитесь того, который нужен.', oil: 'Рядом с водой теперь стоит масло.', snow: 'Рядом с маслом теперь ящик со снегом. Когда загорится кольцо, поверните вещь касанием.' }[k]; },
+    tool(k) { G.up[k] = 1; G.unl = G.made; return { notes: 'Записи о сплавах теперь лежат в дневнике.', ham: 'У наковальни теперь два молота. Коснитесь того, который нужен.', slate: 'Теперь на наковальне можно выковать клин: «Другая вещь».', thin: 'Тонкое зубило лежит рядом с киркой.', sledge: 'Тяжёлый молот для камня теперь ваш. На скале во мху можно брать гранит.', oil: 'Рядом с водой теперь стоит масло.', snow: 'Рядом с маслом теперь ящик со снегом. Когда загорится кольцо, поверните вещь касанием.' }[k]; },
     payband() { const n = G.band.reduce((a, t) => a + worth(t), 0), back = earn(n); return `Получено за три наконечника: ${coins(n)}.` + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); },
     bounty() { const n = G.fl.won ? 30 + num(G.fl.standing, 1) * 5 : 15, back = earn(n); return `Деревня платит за волков: ${coins(n)}.` + (G.fl.won ? '' : ' Меньше, чем обещали.') + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); },
     cruc(n) { G.cruc += n; return 'Тигель: один, целый.'; },
@@ -1967,8 +2177,30 @@
     if (i !== undefined) { const r = G.read[i], el = place(r.title, '', ''); const l = mk('div', 'tlog'); r.log.forEach((x) => line(l, x)); el.append(l, btn('К дневнику', () => diary(), true)); return; }
     const el = place('Дневник Ивора', 'i', step_().task + '.');
     el.append(mk('p', 'muted', (G.step < 2 && !G.money && !G.coal ? 'В карманах пусто. Есть отцовский молот.' : `${coins(G.money)}. Уголь: ${G.coal}. Тигли: ${G.cruc}.`) + (G.debt ? ` Долг Бране: ${G.debt}.` : '') + (G.done ? ` Заказов сдано: ${G.done}.` : '')));
+    if (G.up.slate && !G.wedge) el.append(mk('p', '', 'Сковать клин: Ждан показал обрыв со сланцем.'));
     if (G.up.notes) el.append(btn('Записи о сплавах', () => { const e = place('Записи о сплавах', '', ''); for (const x of ['Медь мягкая, олово ещё мягче. Вместе твёрже обоих.', 'На четыре части меди одна олова. Тогда запоёт.', 'Олова мало, голос глухой. Много, голос чистый, а сам хрупкий, как лёд.', 'Плавится легче меди. Железного жара не давай.', 'Ниже, другой рукой, детской: «Мама, а можно я ударю первый?»']) e.append(mk('p', '', x)); e.append(btn('К дневнику', () => diary(), true)); }));
     if (G.read.length) el.append(mk('p', '', 'Разговоры, можно перечитать:')); G.read.forEach((r, k) => el.append(btn(r.title, () => diary(k)))); leave(el);
+  }
+
+  // ---------- выбор глыбы: две-три на выбор; пока не выбрали, глыбы те же ----------
+  const known = () => Object.keys(ROCKS).filter((k) => !ROCKS[k].need || ROCKS[k].need());
+  function offer() {
+    const ks = known(); if (ks.length < 2) return; G.offer = G.offer.filter((o) => ks.includes(o.r));
+    if (G.offer.length < 2) { const last = G.fl.rock, l = ks.slice().sort((a, b) => (G.seen['r_' + a] ? 1 : 0) - (G.seen['r_' + b] ? 1 : 0) || (a === last ? 1 : 0) - (b === last ? 1 : 0) || Math.random() - .5).slice(0, 3); while (l.length < 3) l.push(ks[rnd(ks.length) | 0]); const t = ['', 'pure', 'tough', 'rich'].sort(() => Math.random() - .5); G.offer = l.map((r, i) => ({ r, o: G.seen['r_' + r] ? t[i] : '', seed: Math.random() * 1e9 | 0 })); save(); }
+    const el = place('Какую глыбу взять?', '', ''), box_ = mk('div', 'rocks');
+    for (const o of G.offer) { const R = ROCKS[o.r], T = TEMPER[o.o], b = mk('button', 'rock'), c = mk('canvas'), d = mk('div'); b.type = 'button'; rockArt(c, o); d.append(mk('b', '', R.name), mk('div', 'muted', R.where), ...(o.o ? [mk('div', '', '+ ' + T.good), mk('div', 'muted', '− ' + T.bad)] : [mk('div', '', R.how)])); b.append(c, d); b.onclick = () => { Snd.start(); $('#dPlace').close(); G.offer = []; G.seen['r_' + o.r] = 1; G.fl.rock = o.r; ST.mine.take(o); go('mine'); }; box_.append(b); }
+    el.append(box_); leave(el);
+  }
+  function rockArt(c, o) { // маленький портрет глыбы: форма, слои, мох
+    c.width = c.height = 220; const q = c.getContext('2d'), r = seeded(o.seed), el = (x, y, a, b, col) => { q.fillStyle = col; q.beginPath(); q.ellipse(x, y, a, b, r() - .5, 0, TAU); q.fill(); };
+    q.fillStyle = grad(q, 0, 0, 0, 220, '#9fb4c4', '#e6edf1'); q.fillRect(0, 0, 220, 220); q.fillStyle = '#f6f9fa'; q.beginPath(); q.ellipse(110, 214, 170, 40, 0, 0, TAU); q.fill();
+    const dot = (n) => { for (let i = 0; i < n; i++) { const x = 60 + r() * 100, y = 80 + r() * 90; el(x, y, 11, 8, 'rgba(150,80,40,.9)'); el(x - 3, y - 3, 4, 3, 'rgba(255,206,150,.9)'); if (o.o === 'pure') { q.strokeStyle = '#fff6d8'; q.lineWidth = 2.4; q.beginPath(); q.moveTo(x - 9, y - 9); q.lineTo(x + 3, y + 3); q.moveTo(x + 3, y - 9); q.lineTo(x - 9, y + 3); q.stroke(); } } }, n = o.o === 'rich' ? 5 : 2;
+    if (o.r === 'slate') { q.save(); q.translate(110, 120); q.rotate((r() - .5) * .3); for (let i = 0; i < 6; i++) { const y = -76 + i * 25, a = r() * 14, b = r() * 14, k = .8 + r() * .35; poly(q, [[-84 + a, y], [84 - b, y], [80 - a, y + 23], [-80 + b, y + 23]]); q.fillStyle = rgb([92, 104, 122].map((v) => v * k)); q.fill(); q.fillStyle = 'rgba(255,255,255,.35)'; q.fillRect(-80 + a, y, 156 - a - b, 2); } q.restore(); dot(n); return; }
+    const g_ = o.r === 'granite', pts = Array.from({ length: 11 }, (_, i) => { const a = i / 11 * TAU, R = 74 + r() * 20; return [110 + Math.cos(a) * R, 122 + Math.sin(a) * R * .92]; });
+    poly(q, pts); q.fillStyle = g_ ? grad(q, 40, 40, 180, 200, '#c4a9a4', '#75605f') : grad(q, 40, 40, 180, 200, '#b4bcc8', '#5f6775'); q.fill(); q.save(); q.clip();
+    for (let i = 0; i < (g_ ? 170 : 40); i++) { q.fillStyle = g_ ? ['rgba(40,30,32,.7)', 'rgba(255,240,230,.7)', 'rgba(130,70,66,.6)'][i % 3] : 'rgba(255,255,255,.2)'; q.fillRect(r() * 220, r() * 220, 2 + r() * 3, 2 + r() * 2); }
+    if (g_) for (let i = 0; i < 26; i++) el(30 + r() * 160, 26 + r() * 40 + (i % 5 ? 0 : 90), 9 + r() * 10, 6 + r() * 5, i % 2 ? '#6f8f4e' : '#587640'); else { q.strokeStyle = 'rgba(30,36,46,.5)'; q.lineWidth = 3; for (let i = 0; i < 5; i++) { q.beginPath(); let x = 110, y = 122, a = i * 1.3 + r(); q.moveTo(x, y); for (let k = 0; k < 4; k++) { a += (r() - .5); q.lineTo(x += Math.cos(a) * 26, y += Math.sin(a) * 26); } q.stroke(); } }
+    q.restore(); if (!g_) { q.strokeStyle = '#fff'; q.lineWidth = 12; q.lineCap = q.lineJoin = 'round'; q.beginPath(); pts.slice(6, 10).forEach((p, i) => i ? q.lineTo(...p) : q.moveTo(...p)); q.stroke(); } dot(n);
   }
 
   // ---------- начать главу с начала: только по кнопке и после подтверждения ----------
@@ -2282,7 +2514,7 @@
   function arming(story) {
     const el = place('Что взять к реке?', 'i', story ? '«Возьми, что сам ковал. Своей вещи веришь больше».' : 'Вечер, волки снова у реки.');
     const about = (t) => { const a = arm(t); return `удар ${a.d}, ${a.sp >= 3 ? 'бьёт первым' : a.sp < 2 ? 'бьёт последним' : 'не быстрый'}, ` + (a.st ? `может сломаться: хватит на ${a.st}` : a.blk > 3 ? 'гнётся, но держит' : 'не сломается'); };
-    const l = G.things.filter((t) => THINGS[t.k] && !t.crack && !t.broke).sort((a, b) => num(b.q, 0) - num(a.q, 0));
+    const l = G.things.filter((t) => THINGS[t.k] && t.k !== 'wedge' && !t.crack && !t.broke).sort((a, b) => num(b.q, 0) - num(a.q, 0));
     const go_ = (t) => { $('#dPlace').close(); if (t && !t.u) t.u = ++G.uid; G.fight = Fight.make(t, G.band, story); G.fight.u = t ? t.u : 0; go('fight'); ST.fight.open(); saveNow(); };
     pick(el, l, go_, about, true); el.append(btn(G.fl.hammer === 'father' ? 'Взять отцовский молот: удар 2' : 'Взять свой молот: удар 2', () => go_(null), !l.length)); leave(el);
   }
@@ -2372,7 +2604,7 @@
   // палец на экране или открыто окно — не обновляться; незаконченное дело сохраняется целиком и продолжится в новой версии
   window.appBusy = window.appBusy || (() => fingers.size > 0 || !!document.querySelector('dialog[open]'));
   window.appScreen = window.appScreen || { save: () => { saveNow(); return { st: G.st }; }, restore: (s) => { if (s && ST[s.st]) go(s.st); } };
-  window.__game = { Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
+  window.__game = { offer, Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
 
   // ---------- обновление в фоне ----------
   // Новую версию скачивает sw.js, пока приложением пользуются: ничего не показываем и не перезагружаем под пальцами.
