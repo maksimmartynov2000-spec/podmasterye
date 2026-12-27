@@ -27,7 +27,19 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
       while (!m.dbg.M.done && n < max) { const { C, CX, CY } = m.dbg; const t = C.filter((c) => !c.gone && !c.ore && c.nb.some((k) => C[k].ore && !C[k].gone)).sort((a, b) => (a.max - a.dmg) - (b.max - b.dmg))[0]; if (!t) break; B.tap(CX + t.x, CY + t.y); B.wait(.4); n++; }
       return n;
     };
-    B.melt = () => { let n = 0; while (ST.smelt.dbg.W.ph === 'melt' && n++ < 400) { const T = ST.smelt.dbg.W.T; if (T < .70) { B.down(0, 180); B.wait(.3); B.up(); B.wait(.42); } else B.wait(.1); } return n; };
+    B.move = (x, y) => ev('pointermove', x, y);
+    B.skim = () => { const w = ST.smelt.dbg, y = w.surf; B.down(-85, y); for (let x = -85; x <= 105; x += 12) { B.move(x, y); B.wait(.025); } B.up(); };
+    // как плавить: early — разлить сразу, edge — держать на грани до трещин, greedy — пока тигель не лопнет, lazy — сразу и со шлаком
+    B.melt = (mode = 'edge') => {
+      let n = 0; B.wearAt = 0;
+      while (ST.smelt.dbg.W.ph === 'melt' && n++ < 900) {
+        const d = ST.smelt.dbg, w = d.W; if (w.broke) { B.wait(.1); continue; } B.wearAt = w.wear;
+        if (w.melt >= 1 && (mode === 'early' || mode === 'lazy' || (mode === 'edge' && (w.wear > .6 || d.pure > .9))) && (mode === 'lazy' || !w.slag.length)) { B.pureAt = d.pure; B.tap(d.POUR.x, d.POUR.y); break; }
+        if (mode !== 'lazy' && w.slag.length >= (w.melt >= 1 && mode === 'early' ? 1 : 2)) { B.skim(); continue; }
+        if (w.T < (w.melt >= 1 && mode !== 'early' ? .81 : .69)) { B.down(0, 180); B.wait(.3); B.up(); B.wait(.4); } else B.wait(.08);
+      }
+      return n;
+    };
     B.pour = () => { let n = 0; while (ST.smelt.dbg.W.ph === 'pour' && n++ < 4000) { const w = ST.smelt.dbg.W; if (w.fill < .84) { if (!B.h) { B.down(0, 0); B.h = 1; } } else if (B.h) { B.up(); B.h = 0; } if (w.fill >= .84 && w.fill < .9 && !ST.smelt.dbg.flow) { B.down(0, 0); for (let i = 0; i < 200 && !ST.smelt.dbg.flow; i++) B.wait(.02); B.wait(.1); B.up(); B.wait(.8); } B.wait(.03); } if (B.h) B.up(); B.h = 0; };
     B.heat = (to) => { B.down(0, -190); let n = 0; while (ST.forge.dbg.F.T < to && n++ < 600) B.wait(.02); B.up(); B.wait(.35); return n; };
     B.forge = (max) => {
@@ -59,7 +71,8 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     if (i === 1) { const was = await D('(__game.saveNow(), JSON.stringify(Object.entries(localStorage)))'); ok(/"seed/.test(was.replace(/\\/g, '')), 'добыча записана на устройство'); }
     await st('smelt');
     if (i === 1) { await shot('p3-smelt0'); await D('for (let i = 0; i < 9; i++) { B.down(0,180); B.wait(.3); B.up(); B.wait(.4); } __game.draw()'); await shot('p4-smelt'); }
-    const m = await run('melt'); ok(await D('__game.ST.smelt.dbg.W.ph') === 'pour', `плавка: ${m.sec} с, пережог ${await D('+__game.ST.smelt.dbg.W.bad.toFixed(2)')}`);
+    if (i === 1) { await D('while (__game.ST.smelt.dbg.W.slag.length < 3) { B.down(0,180); B.wait(.3); B.up(); B.wait(.45); } __game.draw()'); await shot('p4b-slag'); }
+    const m = await run('melt', "'edge'"); ok(await D('__game.ST.smelt.dbg.W.ph') === 'pour', `плавка на грани: ${m.sec} с, чистота ${await D('+(B.pureAt || 0).toFixed(2)')}, износ тигля ${await D('+B.wearAt.toFixed(2)')}, лопнул: ${await D('!!__game.ST.smelt.dbg.W.broke')}`);
     await D('B.wait(1)'); if (i === 1) { await D('B.down(0,0); B.wait(1.6); __game.draw()'); await shot('p5-pour'); await D('B.up()'); }
     const p = await run('pour'); const w = await D('(({fill, spill, ph}) => ({fill, spill, ph}))(__game.ST.smelt.dbg.W)'); await D('B.wait(3); __game.draw()'); if (i === 1) await shot('p6-ingot');
     ok(await D('__game.G.ing.length') === 1, `разливка: ${p.sec} с, налито ${w.fill.toFixed(2)}, пролито ${w.spill.toFixed(2)}, качество ${await D('__game.G.ing[0].q')}`);
@@ -80,6 +93,24 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     ok(await page.isVisible('#dRes'), 'вещь: ' + (await page.textContent('#res h2')) + ', ' + (await page.textContent('#res p')) + ', ' + await D('__game.G.things[0].q')); await shot('thing-' + kind);
     await D("document.querySelector('#dRes').close(); __game.ST.mine.dbg.M.done && __game.go('mine'), __game.ST.mine.step(1), __game.ST.mine.acts().find((a) => a.label === 'Новая глыба').fn(); B.wait(1)");
   }
+  // выбор в плавке: поспешить, рискнуть, перетянуть — качество должно расти с риском и падать, если тигель лопнул
+  const got = {};
+  for (const mode of ['lazy', 'early', 'edge', 'greedy']) {
+    got[mode] = [];
+    for (let i = 0; i < 6; i++) got[mode].push(await page.evaluate((mode) => {
+      const { G, ST, go } = __game; G.ore = Array.from({ length: 4 }, () => ({ m: 'iron', q: .9 })); G.ing = []; go('smelt'); const t = B.t; B.melt(mode); B.wait(1); if (mode === 'greedy') __game.draw(); const s = B.t - t; B.pour(); B.wait(3);
+      const r = { q: G.ing.length ? G.ing[0].q : -1, s, broke: !!ST.smelt.dbg.W.broke }; ST.smelt.acts()[1].fn(); return r;
+    }, mode));
+    const l = got[mode]; got[mode] = l.reduce((a, b) => a + b.q, 0) / l.length; ok(l.every((x) => x.q > 0), `плавка ${mode}: качество ${l.map((x) => x.q.toFixed(2) + (x.broke ? ' лопнул' : '')).join(', ')}; ${(l.reduce((a, b) => a + b.s, 0) / l.length).toFixed(0)} с`);
+  }
+  ok(got.edge > got.early && got.early > got.lazy && got.lazy > got.greedy, 'на грани лучше, чем сразу; лопнувший тигель — хуже всего');
+  await page.evaluate(() => { const { G, go, ST } = __game; G.ore = Array.from({ length: 8 }, () => ({ m: 'iron', q: .9 })); go('smelt'); let n = 0; while (ST.smelt.dbg.W.wear < .75 && n++ < 400) { if (ST.smelt.dbg.W.slag.length > 3) B.skim(); if (ST.smelt.dbg.W.T < .82) { B.down(0, 180); B.wait(.3); B.up(); B.wait(.35); } else B.wait(.05); } __game.draw(); });
+  await shot('p16-cracks');
+  await page.evaluate(() => { const { ST } = __game; const y = ST.smelt.dbg.surf; B.down(-85, y); for (let x = -85; x < 20; x += 12) { B.move(x, y - 6); B.wait(.02); } __game.draw(); }); await shot('p17-skim');
+  ok(await page.evaluate(() => { const cv = document.querySelector('#cv'), { V, ST } = __game, e = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { pointerId: 9, clientX: V.cx + x * V.s, clientY: V.cy + y * V.s })); const T = ST.smelt.dbg.W.T; e('pointerdown', 0, 180); B.wait(.3); e('pointerup', 0, 180); const up = ST.smelt.dbg.W.T > T; B.up(); return up; }), 'две руки: одна снимает шлак, другая качает');
+  await page.evaluate(() => { let n = 0; while (!__game.ST.smelt.dbg.W.broke && n++ < 300) { B.down(0, 180); B.wait(.3); B.up(); B.wait(.35); } B.wait(.5); __game.draw(); }); await shot('p18-broke');
+  await D("B.wait(3); B.pour(); B.wait(3); __game.draw()"); await shot('p19-bad');
+  await D("__game.ST.smelt.acts()[1].fn(); __game.G.ing = []");
   // ковка наугад: металл должен сам вылезти за контур, а удары по краю — загнать его обратно
   await D("__game.G.ing.push({ m: 'iron', q: .9 }); __game.go('forge'); B.heat(.92)");
   const over = await page.evaluate(() => {
