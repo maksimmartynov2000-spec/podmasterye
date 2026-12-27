@@ -57,7 +57,24 @@ module.exports.seek = () => {
       if (h !== undefined) { G.hand = h; __game.ST.seek.load(null); __game.ST.seek.want('lime'); __game.go('seek'); } const d = () => __game.ST.seek.dbg, t0 = B.t, use = (k) => { if (d().W.tool !== k) { B.tap(d().TOOL[k][0], d().TOOL[k][1]); B.wait(.28); }; }; let n = 0;
       const pit = (x, y) => { use('spade'); for (let i = 0; i < 3 && !d().W.got; i++) { B.tap(x, y); B.wait(.28); } }, rub = (x, y) => { use('glove'); B.down(x, y); for (let i = 1; i <= 8; i++) { B.move(clamp_(x + (i % 2 ? 34 : -34), 170), y - i * 3); B.wait(.06); } B.up(); B.wait(.12); }, clamp_ = (v, m) => Math.max(-m, Math.min(m, v));
       if (mode === 'blind') { while (!d().W.got && n++ < 40) pit(Math.random() * 300 - 150, Math.random() * 200 - 130); }
-      else { let miss = 0; while (!d().W.got && n++ < 80) { const W = d().W, seen = W.st.filter((s) => s.t && d().clear(s.x, s.y) && !(mode === 'trail' && s.c && s.t === 2)), s = seen.sort((a, b) => a.y - b.y)[mode === 'greedy' ? 0 : 0]; if (!s) { rub(Math.random() * 300 - 150, 120); continue; } if (mode === 'trail' && !s.c) { use('glove'); B.tap(s.x, s.y); B.wait(.28); if (s.t === 2) continue; }
+      else { let miss = 0; const skip = {}; while (!d().W.got && n++ < 240) { const W = d().W, seen = W.st.filter((s) => s.t && d().clear(s.x, s.y) && !(mode === 'trail' && s.t === 2 && (s.c || skip[W.st.indexOf(s)] > 3))), s = seen.sort((a, b) => a.y - b.y)[mode === 'greedy' ? 0 : 0]; if (!s) { rub(Math.random() * 300 - 150, 120); continue; } if (mode === 'trail' && !s.c) { const k = W.st.indexOf(s); skip[k] = (skip[k] || 0) + 1; use('glove'); B.tap(s.x, s.y); B.wait(.28); if (s.t === 2) continue; }
         if (s.y !== B.last || miss < 3) { miss = s.y === B.last ? miss + 1 : 0; B.last = s.y; rub(clamp_(s.x + [0, -40, 40, 0][miss], 165), Math.max(-150, s.y - 14)); continue; } pit(s.x + (Math.random() - .5) * 16, Math.max(-160, s.y - 10)); miss = 0; B.last = null; if (!d().W.got && mode === 'greedy') s.t = 9; } }
       B.wait(.5); const W = d().W; return { got: W.got, day: W.day, miss: W.miss, sec: B.t - t0, d: W.got ? Math.hypot(W.got.x - W.v[0], W.got.y - W.v[1]) : 999 }; };
+};
+// травы (глава 2): careful — как учил Савва, rough — хватать и рвать
+module.exports.herbs = () => {
+  const { ST } = __game, B = window.B, d = () => ST.glade.dbg, line = (pts, w) => { B.down(...pts[0]); for (const p of pts.slice(1)) { B.move(...p); B.wait(w); } B.up(); };
+  B.glade = (mode = 'careful') => {
+    const t0 = B.t, ok = mode === 'careful'; let n = 0;
+    while (!d().done() && n++ < 700) {
+      const W = d().W, p = W.p.find((k) => !k.end);
+      if (!p) { let h = 0, k = 0; while (W.resin.left > 0 && k++ < 3000) { const q = d().drops[0], x = ok && q ? q.x : d().PINE() + 30; if (!h) { B.down(x, -40); h = 1; } else B.move(x, -40); B.wait(.03); } B.up(); B.wait(.3); continue; }
+      if (p.k === 'leaf') { const s = p.s.find((k) => !k.c), [x, y] = d().tipOf(p, s, ok ? s.r + .08 : Math.random()); line([-3, -2, -1, 0, 1, 2, 3].map((i) => [x + i * 11, y + i]), ok ? .017 : .05); B.wait(.3); }
+      else if (p.k === 'root') { if (ok) { B.down(p.x + 36, p.y); let i = 0; while (p.lo < 1 && i++ < 400) { B.move(p.x + Math.cos(i * .4) * 36, p.y + Math.sin(i * .4) * 26); B.wait(.02); } B.up(); B.wait(.2); } else line([0, 1, 2, 3, 4, 5, 6, 7].map((i) => [p.x + 36 * Math.cos(i), p.y + 26 * Math.sin(i)]), .03);
+        const y0 = p.y - 20; let y = y0, i = 0; B.down(p.x, y0); while (!p.end && i++ < 900) { const k = d().pull ? d().pull.k : 0; if (!ok || k < .55) y -= ok ? 1.2 : 6; B.move(p.x, y); B.wait(.02); } B.up(); B.wait(.3); }
+      else if (p.k === 'bloom') { const s = p.s.filter((k) => !k.c).sort((a, b) => d().open_(b) - d().open_(a))[0]; if (!ok || d().open_(s) > .9) B.tap(p.x + s.x, p.y + s.y - 6); B.wait(ok ? .1 : 3.8); }
+      else { const s = p.s.find((k) => !k.c), [x, y] = d().root_(p, s), t = d().top_(p, s); if (ok) B.tap(x, y - 5); else B.tap((x + t[0]) / 2, (y + t[1]) / 2); B.wait(.35); }
+    }
+    B.wait(.8); return { sec: +(B.t - t0).toFixed(1), herb: JSON.parse(JSON.stringify(__game.G.alch.herb)), done: d().done() };
+  };
 };
