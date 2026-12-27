@@ -11,8 +11,10 @@ const FACTS = {
   'вторая лежанка': [/[Лл]ежанк/, /ему на лежанку|Лежанка широкая/],
   'Осип': [/купишь у Осипа\. Он со своим обозом/, /Осип/], 'Ждан': [/Ждан с осени без топора мается/, /Ждан/], 'Умила': [/Умиле нужен тесак/, /Умил/], 'охотники': [/охотники зайдут/, /Гордей|Тимка|Сойка/],
   'мазь для руки': [/Видел я руку вашей наставницы/, /поможет Бране|Для мази берём/], 'царапина Саввы': [/моя собственная царапина/, /Царапина на руке у Саввы/], 'мазь у Браны': [/От нас с Саввой/, /Брана вам миску/], 'тихое свойство': [/Оно унимает/, /мы знаем, чему в ней быть/], 'зелёный дым': [/дым, причём зелёный/, /Помните зелёный дым/], 'синяя капля': [/светилась синяя капля/, /синяя капля в коробе/],
-  'ссора': [/Поссорились мы/, /Обещал-то починить он|Если б я тогда дверь/], 'тетрадь матери': [/мать моя писала/, /В тетради|почерк|Мать отлила/]
+  'ссора': [/Поссорились мы/, /Обещал-то починить он|Хлопнула я тогда дверью/], 'тетрадь матери': [/мать моя писала/, /В тетради|почерк|Мать отлила/]
 };
+// чего говорить нельзя: спорит с тем, что показано в другом месте
+const WRONG = [[/[Лл]ожку держит/, 'ложку больная рука не держит до сцены «Ложка»'], [/Молот я уже отдала|мой молот у тебя за поясом/, 'молот у Ивора отцовский, Брана своего не отдавала'], [/барометр|зарядк/, 'слово не из этого мира']];
 const OWNWAY = [['seek', 2], ['deep', 4]]; // разговоры, что начинаются от самого дела: когда самое раннее
 // воспоминание: какой ответ обязан быть раньше и какого быть не должно
 const son = /вторая лежанка|Вы Веслава хорошо знали|вторая лежанка пустая|Вы и Веслава так ждали/, MEM = [
@@ -22,6 +24,7 @@ const son = /вторая лежанка|Вы Веслава хорошо зна
   [/Иду\. Я же говорил/, /^Я могу пойти/], [/Ты спрашивал, обязательно ли бить/, /^А волков обязательно/], [/мог ли он назад повернуть/, /^Он мог повернуть/], [/Скажи ему то, другое/, /^Вы ведь не знали/]
 ];
 (async () => {
+  const text_ = require('fs').readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
   const b = await chromium.launch(), p = await b.newPage(); await p.goto('file://' + path.resolve(__dirname, '../index.html')); await p.waitForTimeout(200); const data = await p.evaluate(() => ({ T: JSON.parse(JSON.stringify(__game.TALKS)), S: __game.STEPS.map((s) => s.talk || (s.fight ? 'hunt3' : '')), X: __game.EXTRA, L: Object.fromEntries(Object.keys(__game.TALKS).map((k) => [k, __game.flat(k).map((x) => x[0]).join('')])), F: Object.entries(__game.FINDS).map(([k, v]) => [k, v.at]) })); await b.close();
   const { T, S, X, F, L: FLAT } = data; if (process.argv[2] === '--order') { console.log(JSON.stringify(FLAT)); return; } const ORDER = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'order.json'), 'utf8')), OWN = new Set(); const names = (q, o) => { for (const x of q || []) { if (x.ask) x.ask.forEach((a) => { Object.keys(a.set || {}).forEach((k) => OWN.add(k)); names(a.r); }); if (x.do && x.do[0] === 'know') OWN.add(x.do[1]); if (x.if !== undefined) { names(x.then); names(x.else); } } }; Object.values(T).forEach((t) => names(t.q));
   const bad = new Map(), fk = Object.keys(FACTS), seen_ = new Set(); let shown = 0;
@@ -55,6 +58,7 @@ const son = /вторая лежанка|Вы Веслава хорошо зна
   }
   // прочитанное хранится номерами реплик: в вышедших разговорах порядок не менять, новое — только в конец (ORDER: кто говорит, по порядку)
   for (const id in ORDER) if (!(FLAT[id] || '').startsWith(ORDER[id])) bad.set(id + ' | порядок реплик изменился: старые дневники покажут не то', FLAT[id] || 'разговора нет');
+  for (const [r, why] of WRONG) if (r.test(text_)) bad.set(why, r.source);
   const lost = Object.keys(T).filter((k) => !seen_.has(k) && !X.some((e) => e.id === k) && !OWNWAY.some(([o]) => o === k) && !k.startsWith('f_'));
   console.log(`Обошли: ${shown} показов реплик, разных исходов в конце ${states.length}`); for (const [k, v] of bad) console.log('  ✗ ' + k + '\n      путь: ' + v.slice(-260));
   if (lost.length) console.log('  ✗ не дошли до разговоров: ' + lost.join(', ')); console.log(bad.size || lost.length ? `\nНе прошло: ${bad.size + lost.length}` : '  ✓ сначала сказали, потом ссылаются; воспоминания верны\nПройдено'); process.exit(bad.size || lost.length ? 1 : 0);
