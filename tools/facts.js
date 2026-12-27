@@ -1,0 +1,57 @@
+// Разговоры по всем веткам: сначала о чём-то сказали, потом на это ссылаются; «воспоминания» — только о том, что было.
+// Обходит все сочетания ответов; новинки и подарки — в любой момент, когда они возможны. Запуск: node tools/facts.js  (--read meet end — прочитать все варианты подряд)
+const { chromium } = require('playwright'), path = require('path');
+// факт: где сказали (или спросили) и где уже считают известным
+const FACTS = {
+  'отец': [/Отцовский\. Он был кузнецом|Отца\. Он был кузнецом/, /чему он тебя научил|Отец твой|Он бы сказал: успеется|Отцовский рядом/],
+  'Веслав — сын Браны': [/Сын Браны, Веслав|(Сына|Веслава, сына)\. |Сына Браны\?|сына жду\. Веслава|Веслава слышал\? Сын Браны|Сын у меня, Веслав/, /Веслав/],
+  'Веслав ушёл в Гавань, вестей нет': [/Осенью ушёл .*Гавань|ушёл за перевал, в Соляную Гавань/, /Вернётся|так ждали|из Соляной Гавани\?|уйду к морю|Он мог повернуть|Не тот, кого ждали/],
+  'рука': [/Сломала осенью|руку сломала|Рука срослась криво/, /рука заживёт|Про руку ты|больной руки/],
+  'колокол на перевале': [/[Кк]олокол там висел|Там колокол висел/, /[Кк]олокол/],
+  'вторая лежанка': [/[Лл]ежанк/, /ему на лежанку/],
+  'Осип': [/купишь у Осипа\. Он с обозом/, /Осип/], 'Ждан': [/Ждан с осени без топора/, /Ждан/], 'Умила': [/Умиле нужен тесак/, /Умил/], 'охотники': [/охотники зайдут/, /Гордей|Тимка|Сойка/],
+  'ссора': [/Мы поссорились/, /Он обещал починить\. А починил|Если б я дверь/], 'тетрадь матери': [/Мать моя писала/, /В тетради|почерк|Мать отлила/]
+};
+// воспоминание: какой ответ обязан быть раньше и какого быть не должно
+const son = /вторая лежанка|Вы Веслава хорошо знали|вторая лежанка пустая|Вы и Веслава так ждали/, MEM = [
+  [/Ты терпеливый, не спрашиваешь/, null, son], [/Про Веслава ты у Ждана спрашивал|про Веслава ты у него спросил/, /Вы Веслава хорошо знали|У Браны вторая лежанка/], [/Ты в первый вечер спросил, чья лежанка/, /^А вторая лежанка чья/], [/Ты спросил, ждала ли я Веслава/, /Вы и Веслава так ждали/],
+  [/^«Теперь мой»\. Это ты/, /^Теперь мой/], [/Отцовский рядом/, /^Отцовский/], [/Обещал хороший/, /^Сделаю хороший/], [/«Как получится», говорил|Не обманул/, /^Сделаю, как получится/], [/парень честный/, /^Сделаю, как получится/], [/обещает смело/, /^Сделаю хороший/], [/вы не похвалите/, /^Пойду расскажу/], [/Ты хотел второй нож/, /^Я бы сделал ещё/],
+  [/на свет зашёл|зашёл на свет/, /^У вас свет горел/], [/Ты просился переночевать/, /^Простите\. Перевал/], [/что будет, если плохой|Про взгляд я предупреждала/, /^А если выйдет плохой/], [/Сказал «добрый» и|А говорил: добрый/, /^Сделаю добрый/], [/Ты про колокол спрашивал/, /^Что за столб/], [/^Рано\. Но я услышала|Я говорил, что попробовал бы/, /^Я бы попробовал/], [/и ножи пока с трудом\.|что и ножи с трудом/, /^Я и ножи пока/],
+  [/Иду\. Я же говорил/, /^Я могу пойти/], [/Ты спрашивал, обязательно ли бить/, /^А волков обязательно/], [/мог ли он назад повернуть/, /^Он мог повернуть/], [/Скажи ему то, другое/, /^Вы ведь не знали/]
+];
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage(); await p.goto('file://' + path.resolve(__dirname, '../index.html')); await p.waitForTimeout(200); const data = await p.evaluate(() => ({ T: JSON.parse(JSON.stringify(__game.TALKS)), S: __game.STEPS.map((s) => s.talk || (s.fight ? 'hunt3' : '')), X: __game.EXTRA, F: Object.entries(__game.FINDS).map(([k, v]) => [k, v.at]) })); await b.close();
+  const { T, S, X, F } = data, OWN = new Set(); const names = (q, o) => { for (const x of q || []) { if (x.ask) x.ask.forEach((a) => { Object.keys(a.set || {}).forEach((k) => OWN.add(k)); names(a.r); }); if (x.do && x.do[0] === 'know') OWN.add(x.do[1]); if (x.if !== undefined) { names(x.then); names(x.else); } } }; Object.values(T).forEach((t) => names(t.q));
+  const bad = new Map(), fk = Object.keys(FACTS), seen_ = new Set(); let shown = 0;
+  // условие: известное — точно; чужое (оценка вещи, бой, голос) — пробуем оба исхода
+  const test = (c, fl) => { if (!c) return true; let r = true; for (const s of c.split('&')) { const m = /^(!?)(\w+)(?:([=<>])(\w+))?$/.exec(s); if (!OWN.has(m[2])) { r = null; continue; } const v = fl[m[2]], x = !m[3] ? !!v : m[3] === '=' ? String(v) === m[4] : m[3] === '>' ? v > +m[4] : v < +m[4]; if (m[1] ? x : !x) return false; } return r; };
+  const hear = (st, w, t, id, opt) => { shown++; const say = (why) => { const k = id + ' | ' + t + ' | ' + why; if (!bad.has(k)) bad.set(k, st.path.join(' → ')); }, told = new Set(st.told), said = opt ? st.said : new Set(st.said); 
+    fk.forEach((k) => { const [tell, ref] = FACTS[k]; if (tell.test(t) && (!opt || k.startsWith('вторая'))) told.add(k); /* вариант на экране ещё не сказан вслух */ else if (ref.test(t) && !told.has(k) && !tell.test(t)) say('ещё не сказали: ' + k); });
+    MEM.forEach(([rx, need, no], i) => { if (w !== 'i' || !opt) { if (rx.test(t) && ((need && !st.said.has(i)) || (no && st.said.has('no' + i)))) say('такого не было'); } });
+    if (w === 'i' && !opt) MEM.forEach(([, need, no], i) => { if (need && need.test(t)) said.add(i); if (no && no.test(t)) said.add('no' + i); }); return { ...st, told, said }; };
+  const talk = (id, st0) => { const out = new Map(), stack = [{ q: T[id].q, st: st0, log: [] }]; const done = new Set();
+    while (stack.length) { const { q, st, log } = stack.pop(); if (!q.length) { out.set(key(st), st); if (READ) READ.push(log); continue; } const [x, ...rest] = q;
+      const k = q.length + JSON.stringify(q[0]).slice(0, 80) + key(st); if (!READ && done.has(k)) continue; done.add(k);
+      if (Array.isArray(x)) { stack.push({ q: rest, st: hear(st, x[0], x[1], id), log: [...log, x] }); continue; }
+      if (x.if !== undefined) { const r = test(x.if, st.fl); if (r !== false) stack.push({ q: [...(x.then || []), ...rest], st, log }); if (r !== true) stack.push({ q: [...(x.else || []), ...rest], st, log }); continue; }
+      if (x.do) { stack.push({ q: rest, st: x.do[0] === 'know' && !st.fl[x.do[1]] ? { ...st, fl: { ...st.fl, [x.do[1]]: 2 } } : st, log }); continue; }
+      if (x.ask) { const open = x.ask.filter((a) => test(a.if, st.fl) !== false); let s2 = st; open.forEach((a) => { s2 = hear(s2, 'i', a.t, id, true); });
+        open.forEach((a) => { let s = { ...s2, fl: { ...s2.fl, ...(a.set || {}) }, path: [...st.path, a.t] }; s = hear(s, 'i', a.t, id); const left = x.ask.filter((y) => y !== a); stack.push({ q: [...(a.r || []), ...(a.stay ? [{ ask: left }] : []), ...rest], st: s, log: [...log, ['i', '» ' + a.t]] }); }); }
+    } return [...out.values()]; };
+  // что ещё спросят дальше: остальные ответы на обход не влияют
+  const uses = (q, o) => { for (const x of q || []) { if (x.if !== undefined) { x.if.split('&').forEach((s) => o.add(s.replace(/^!?(\w+).*/, '$1'))); uses(x.then, o); uses(x.else, o); } if (x.ask) x.ask.forEach((a) => { if (a.if) o.add(a.if.replace(/^!?(\w+).*/, '$1')); uses(a.r, o); }); } return o; };
+  let live = OWN, mem = null; const key = (st) => JSON.stringify([[...live].filter((k) => st.fl[k] !== undefined).sort().map((k) => k + st.fl[k]), [...st.told].sort(), [...st.said].filter((i) => !mem || mem.has(+String(i).replace('no', ''))).sort()]);
+  let READ = null, states = [{ fl: {}, told: new Set(), said: new Set(), path: [] }];
+  const read = process.argv[2] === '--read' ? process.argv.slice(3) : null;
+  for (let n = 0; n < S.length; n++) {
+    const side = [...X.filter((e) => e.step <= n).map((e) => e.id), ...F.filter(([, at]) => at <= n).map(([k]) => 'f_' + k)], later = [...S.slice(n), ...X.map((e) => e.id), ...F.map(([k]) => 'f_' + k)].concat(n > 15 ? [] : ['hang', 'guest']).filter((k) => T[k]);
+    live = new Set(later.reduce((o, k) => uses(T[k].q, o), new Set())); const text = later.map((k) => JSON.stringify(T[k])).join(' '); mem = new Set(MEM.map(([rx], i) => new RegExp(rx.source.replace(/\^/g, '')).test(text) ? i : -1));
+    // новинки и подарки в любом порядке: повторяем, пока появляются новые состояния
+    let m = new Map(states.map((s) => [key(s), s])), fresh = [...m.values()]; while (fresh.length) { const next = []; for (const s of fresh) for (const id of side) for (const e of talk(id, s)) { const k = key(e); if (!m.has(k)) { m.set(k, e); next.push(e); } } fresh = next; } states = [...m.values()];
+    for (const id of [S[n], ...(n === 16 ? ['hang', 'guest'] : [])]) { if (!id || !T[id]) continue; seen_.add(id); const o = new Map(); for (const s of states) for (const e of talk(id, s)) o.set(key(e), e);
+      if (read && read.includes(id)) { READ = []; states.slice(0, 40).forEach((s) => talk(id, s)); const t = new Set(READ.map((l) => l.map(([w, x]) => (w === 'n' ? '      ' + x : `  ${w}: ${x}`)).join('\n'))); READ = null; console.log(`\n===== ${id}: вариантов ${t.size}\n` + [...t].join('\n  ---\n')); } states = [...o.values()]; }
+  }
+  const lost = Object.keys(T).filter((k) => !seen_.has(k) && !X.some((e) => e.id === k) && !k.startsWith('f_'));
+  console.log(`Обошли: ${shown} показов реплик, разных исходов в конце ${states.length}`); for (const [k, v] of bad) console.log('  ✗ ' + k + '\n      путь: ' + v.slice(-260));
+  if (lost.length) console.log('  ✗ не дошли до разговоров: ' + lost.join(', ')); console.log(bad.size || lost.length ? `\nНе прошло: ${bad.size + lost.length}` : '  ✓ сначала сказали, потом ссылаются; воспоминания верны\nПройдено'); process.exit(bad.size || lost.length ? 1 : 0);
+})();

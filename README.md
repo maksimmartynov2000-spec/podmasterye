@@ -21,6 +21,7 @@
 | `tools/bell.js` | Колокол и конец главы: `node tools/bell.js`. |
 | `tools/novice.js` | Новичок проходит всю главу с пустыми руками: `node tools/novice.js`. |
 | `tools/hands.js` | Касания бота для проверок. |
+| `tools/facts.js` | Разговоры по всем веткам: сначала сказали, потом ссылаются. |
 | `tools/golos.py` | Озвучивает новые и изменённые разговоры. |
 | `tools/golos.js` | Проверка голосов: `node tools/golos.js`. |
 | `golos/` | Записи разговоров. |
