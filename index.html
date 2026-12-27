@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-27·8755c261">
-<meta name="app-version" content="12">
+<meta name="app-build" content="2026-12-27·f8ccd338">
+<meta name="app-version" content="13">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#a9bccb" media="(prefers-color-scheme: light)">
@@ -224,13 +224,13 @@
   const FUEL = {
     birch: { name: 'Берёзовый', cost: 4, up: 1, cool: 1, fast: 1, dirt: 0, plus: 'горит ровно', minus: 'плавит дольше других' },
     spruce: { name: 'Еловый', cost: 3, up: 1.35, cool: 1.5, fast: 1.3, dirt: 0, need: 'coal', plus: 'разгорается мигом, плавит быстро', minus: 'мигом и гаснет, жар скачет' },
-    stone: { name: 'Каменный', cost: 6, up: 1.1, cool: .55, fast: 1.45, dirt: .006, need: 'coal', plus: 'жаркий, долго держит', minus: 'коптит: в металле больше грязи' }
+    stone: { name: 'Каменный', cost: 6, up: 1.1, cool: .55, fast: 1.45, dirt: .006, need: 'stone', plus: 'жаркий, долго держит', minus: 'коптит: в металле больше грязи' }
   };
   // тигли: clay — крепость, up — как быстро греется, cool — как быстро стынет, out — как легко выходит грязь
   const POTS = {
     clay: { name: 'Глиняный', cost: 10, clay: 1, up: 1, cool: 1, fast: 1, out: 1, d: 0, c: ['#4a4040', '#3b3234'], plus: 'обычный, без причуд', minus: 'долго на грани не выстоит' },
     thick: { name: 'Толстый', cost: 18, clay: 1.8, up: .8, cool: .75, fast: .8, out: .85, d: 8, c: ['#5a4336', '#46332a'], need: 'pots', plus: 'терпит жар почти вдвое дольше', minus: 'греется медленно' },
-    thin: { name: 'Тонкий', cost: 7, clay: .62, up: 1.2, cool: 1.25, fast: 1.35, out: 1.4, d: -5, c: ['#8b7566', '#6d5a4f'], need: 'pots', plus: 'плавит быстро, грязь выходит легко', minus: 'лопается рано' }
+    thin: { name: 'Тонкий', cost: 7, clay: .62, up: 1.2, cool: 1.25, fast: 1.35, out: 1.4, d: -5, c: ['#8b7566', '#6d5a4f'], need: 'cup', plus: 'плавит быстро, грязь выходит легко', minus: 'лопается рано' }
   };
   // добавки: бросают щепотью в расплав; больше двух — вредят
   const ADDS = {
@@ -263,11 +263,11 @@
 
   // породы: что видно, пока выбираешь; need — без какого инструмента не взяться
   const ROCKS = {
-    lime: { name: 'Известняк', where: 'Склон за домом', how: 'Киркой породу, зубилом у руды' },
-    slate: { name: 'Сланец', where: 'Обрыв за домом Ждана', how: 'Клинья в щель, плиту за плитой', need: () => G.up.slate && G.wedge },
-    granite: { name: 'Гранит', where: 'Скала во мху у реки', how: 'Простучать и ударить в слабое место', need: () => G.up.sledge },
-    scree: { name: 'Осыпь', where: 'Русло под обрывом', how: 'Вынимать камни так, чтобы не посыпалось', need: () => G.up.scree },
-    ice: { name: 'Лёд', where: 'Пещера за водопадом', how: 'Остановить трещину у самой руды', need: () => G.up.ice },
+    lime: { win: 'Спокойная порода: ошибку прощает', name: 'Известняк', where: 'Склон за домом', how: 'Киркой породу, зубилом у руды' },
+    slate: { win: 'Руда идёт быстро, но грязнее', name: 'Сланец', where: 'Обрыв за домом Ждана', how: 'Клинья в щель, плиту за плитой', need: () => G.up.slate && G.wedge },
+    granite: { win: 'Долго, зато руды много и она чище', name: 'Гранит', where: 'Скала во мху у реки', how: 'Простучать и ударить в слабое место', need: () => G.up.sledge },
+    scree: { win: 'Самая короткая работа, если не спешить', name: 'Осыпь', where: 'Русло под обрывом', how: 'Вынимать камни так, чтобы не посыпалось', need: () => G.up.scree },
+    ice: { win: 'Самая чистая руда, но доставать её не быстро', name: 'Лёд', where: 'Пещера за водопадом', how: 'Остановить трещину у самой руды', need: () => G.up.ice },
     copper: { name: 'Зелёная жила', where: 'Перевал, у пустого столба', how: 'Медь для колокола. Мягкая: зубило, не кирка', need: () => G.step === 14 && G.cu < ORE_NEED }
   };
   // находки: каждая одна; r — в какой породе, to — кому она что-то скажет (разговор TALKS['f_' + id]), at — с какого шага
@@ -329,6 +329,7 @@
     band: list(old.band).slice(0, 3), fight: old.fight && old.fight.hp && Array.isArray(old.fight.wolves) ? old.fight : null, fix: old.fix && THINGS[old.fix.k] ? old.fix : null, uid: num(old.uid, 0), hunts: num(old.hunts, 0),
     // добыча (с версии 9): wedge — свой клин, offer — из каких глыб выбирать
     cu: num(old.cu, 0), tin: num(old.tin, 0), bell: old.bell && Number.isFinite(old.bell.t) ? old.bell : null, // колокол (с версии 12): медь, палочки олова, готовый колокол
+    deeds: num(old.deeds, 0), unlD: num(old.unlD, 0), // дела: вещи, слитки, глыбы (с версии 13)
     bag: Object.assign({ spruce: 0, stone: 0, thick: 0, thin: 0, sand: 0, lime: 0 }, old.bag), use: Object.assign({ coal: 'birch', pot: 'clay' }, old.use), // уголь, тигли и добавки сверх обычных (с версии 11); use — что выбрано для плавки
     finds: list(old.finds).filter((x) => FINDS[x.id]), // находки (с версии 10): id, to — кому подарили
     wedge: old.wedge && old.wedge.k === 'wedge' ? old.wedge : null, offer: list(old.offer).filter((o) => ROCKS[o.r]),
@@ -351,6 +352,7 @@
   // добыча и плавка открываются, когда Брана расскажет про руду, уголь и тигель; у кого они уже были — не прячем
   const shut = (st) => (st === 'mine' || st === 'smelt') && G.step < 2 && !G.open;
   const metalGo = () => G.ing.length ? 'forge' : G.ore.length >= ORE_NEED ? 'smelt' : shut('mine') ? 'village' : 'mine'; // куда идти за металлом
+  if (G.up.coal && G.up.stone === undefined) G.up.stone = 1; if (G.up.pots && G.up.cup === undefined) G.up.cup = 1; // в версии 11 приносили сразу по два
   function counts() { document.querySelectorAll('[data-st]').forEach((b) => b.classList.toggle('off', shut(b.dataset.st))); $('#cOre').textContent = G.ore.length; $('#cIng').textContent = G.ing.length; $('#cThing').textContent = G.made; $('#cMoney').textContent = G.money; }
 
   // ---------- звук: всё синтезируется на месте ----------
@@ -671,7 +673,7 @@
         c.specks = Array.from({ length: 5 }, () => [c.x + (r() - .5) * 26, c.y + (r() - .5) * 24, .6 + r() * 1.6]);
       });
       // жилы: две-три цепочки кусков руды внутри глыбы
-      const inner = cells.filter((c) => !c.rim), want = Math.min(inner.length, 4 + (r() * 3 | 0) + (more ? 2 : 0));
+      const inner = cells.filter((c) => !c.rim), want = Math.min(inner.length, 4 + (r() * 3 | 0) + (more ? 2 : 0) + (rock === 'granite' ? 1 : 0));
       let have = 0, guard = 0;
       while (have < want && guard++ < 60) {
         let c = inner[r() * inner.length | 0], len = 1 + (r() * 3 | 0), from = null;
@@ -691,7 +693,7 @@
     const kit = () => { const l = SETS[M.r].filter((k) => k !== 'thin' || G.up.thin); l.forEach((k, i) => { TOOLS[k].x = SLOT[l.length][i]; TOOLS[k].y = 194; }); return l; };
     const hue = () => M.r === 'copper' ? COPPER : METALS.iron, pile = () => M.r === 'copper' ? G.cu : G.ore.length;
     const temper = () => TEMPER[M.o] || TEMPER[''], own = () => DIG[M.r]; // own — свои правила у породы, если они есть
-    const end_ = (t) => { M.done = true; fall = t; };
+    const end_ = (t) => { if (!M.done) G.deeds++; M.done = true; fall = t; };
     const kinds = () => ({ f: null, r: 'lime', o: '', d: null, fine: 0, dull: 0, tool: 'pick', crust: {}, crust0: {}, cut: {}, solid: {}, lost: 0 });
     function fresh(o = {}) { // o — глыба, которую выбрали: порода, какая руда, зерно
       const tool = M && M.tool; M = Object.assign({ seed: num(o.seed, Math.random() * 1e9 | 0), pure: {}, done: false, got: 0 }, kinds(), { r: ROCKS[o.r] ? o.r : 'lime', o: TEMPER[o.o] ? o.o : '' });
@@ -743,7 +745,7 @@
       gain(c.x, c.y, M.pure[c.i] === undefined ? c.start() : M.pure[c.i], solid(c), c.path.map((p) => [(p[0] - c.x) * c.size, (p[1] - c.y) * c.size]));
     }
     function gain(x, y, q0, whole, path) { // кусок в корзину; whole — целость: треснувший грязнее
-      const q = clamp((q0 + temper().q + Math.min(.12, M.fine * .012)) * (.45 + .55 * whole), .2, 1), n = fly.length + pile();
+      const q = clamp((q0 + ({ slate: -.07, granite: .06, ice: .06 }[M.r] || 0) + temper().q + Math.min(.12, M.fine * .012)) * (.45 + .55 * whole), .2, 1), n = fly.length + pile();
       fly.push({ x: CX + x, y: CY + y, vx: rnd(-20, 20) - x * .5, vy: rnd(-230, -170), a: 0, va: rnd(-6, 6), path, n, t: 0 });
       if (M.r === 'copper') G.cu++; else G.ore.push({ m: 'iron', q: +q.toFixed(3) }); M.got++;
       puff('gold', CX + x, CY + y, 5, 10, 24); sparks(CX + x, CY + y, 8, .5); counts();
@@ -823,7 +825,7 @@
     const inSeam = () => M.d.ore.filter((o) => o.s === M.d.at && !o.g);
     const SLATE = {
       make() {
-        const r = seeded(M.seed), n = 4 + (r() * 2 | 0) + (M.o === 'rich' ? 2 : 0), ore = [];
+        const r = seeded(M.seed), n = 5 + (r() * 2 | 0) + (M.o === 'rich' ? 2 : 0), ore = [];
         for (let i = 0, guard = 0; ore.length < n && guard++ < 200;) { const s = i < 4 ? i : r() * 4 | 0, u = (r() * 2 - 1) * .86; if (ore.some((o) => o.s === s && Math.abs(o.u - u) < .3)) continue; ore.push({ s, u: +u.toFixed(3), z: +(.72 + r() * .2).toFixed(2), l: +r().toFixed(2), v: 1, g: 0 }); i++; }
         return { a: +((r() - .5) * .22).toFixed(3), at: 0, w: [], hit: 0, ore, knot: Array.from({ length: 4 }, () => [+(r() * 1.7 - .85).toFixed(2)]) };
       },
@@ -840,7 +842,7 @@
         G.seen.mine = 1; hits++;
         if (M.tool === 'pick') { // киркой плиту можно и разбить: быстро, но руде под ней достанется
           D.hit++; shake = 4; Snd.stone(D.hit > 1); chips(x, y, 10, plate(D.at).c, 1); puff('dust', x, y, 2, 8, 18, .6);
-          inSeam().forEach((o) => SLATE.harm(o, .3 * (1 - Math.min(.7, Math.abs(o.u * PL.L - bx) / 240)))); if (!M.done && D.hit > 2) SLATE.off(true); else if (warn <= 0) say('Кирка крошит плиту, а с ней руду'); save(); return;
+          inSeam().forEach((o) => SLATE.harm(o, .43 * (1 - Math.min(.7, Math.abs(o.u * PL.L - bx) / 240)))); if (!M.done && D.hit > 2) SLATE.off(true); else if (warn <= 0) say('Кирка крошит плиту, а с ней руду'); save(); return;
         }
         const u = clamp(bx / PL.L, -.94, .94); let w = D.w.slice().sort((p, q) => Math.abs(p.u - u) - Math.abs(q.u - u))[0];
         if (w && Math.abs(w.u - u) > .2 && D.w.length < 3) w = null;
@@ -922,8 +924,8 @@
     const tip = (c) => c.p[c.p.length - 1];
     const ICE = {
       make() {
-        const r = seeded(M.seed), n = 4 + (r() * 2 | 0) + (M.o === 'rich' ? 2 : 0), o = [];
-        for (let guard = 0; o.length < n + (M.f ? 1 : 0) && guard++ < 400;) { const a = r() * TAU, R = Math.sqrt(r()), x = Math.cos(a) * R * 116, y = Math.sin(a) * R * 78; if (o.some((k) => Math.hypot(k.x - x, k.y - y) < (guard < 200 ? 62 : 46))) continue; o.push({ x: Math.round(x), y: Math.round(y), z: +(.78 + r() * .22).toFixed(2), l: +r().toFixed(2), v: 1, s: 1, g: 0, n: r() < .4 ? 3 : 2, f: M.f && o.length === n ? 1 : 0 }); }
+        const r = seeded(M.seed), n = 4 + (r() * 1.4 | 0) + (M.o === 'rich' ? 2 : 0), o = [];
+        for (let guard = 0; o.length < n + (M.f ? 1 : 0) && guard++ < 400;) { const a = r() * TAU, R = Math.sqrt(r()), x = Math.cos(a) * R * 116, y = Math.sin(a) * R * 78; if (o.some((k) => Math.hypot(k.x - x, k.y - y) < (guard < 200 ? 62 : 46))) continue; o.push({ x: Math.round(x), y: Math.round(y), z: +(.78 + r() * .22).toFixed(2), l: +r().toFixed(2), v: 1, s: 1, g: 0, n: r() < .85 ? 3 : 2, f: M.f && o.length === n ? 1 : 0 }); }
         return { o, cr: [], oil: 1 };
       },
       ok: (d) => d && Array.isArray(d.o) && Array.isArray(d.cr) && Number.isFinite(d.oil),
@@ -940,7 +942,7 @@
           const a = Math.atan2(y - o.y, x - o.x), side = (o.a = o.a || []); if (side.some((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < .9)) { say('Здесь уже отколото. Зайдите с другой стороны'); return; }
           side.push(+a.toFixed(2)); if (side.length >= (o.n || 2)) { ICE.free(o, o.v); return; } shake = 3; chips(CX + x, CY + y, 6, [214, 236, 246], .8); if (num(G.seen.ice, 0) < 6) say('Держится. Теперь с другой стороны'); return; }
         if (o.f) { say('Трещина прошла мимо находки'); return; }
-        o.v = Math.max(0, o.v - .5 * temper().hurt * (.85 + o.l * .3)); if (o.v > .05) { say('Трещина дошла до руды'); Snd.oreCrack(1 - o.v); shake = 6; ICE.free(o, o.v); } else { o.g = 1; shatter(o.x, o.y); }
+        o.v = Math.max(0, o.v - .92 * temper().hurt * (.85 + o.l * .3)); if (o.v > .05) { say('Трещина дошла до руды'); Snd.oreCrack(1 - o.v); shake = 6; ICE.free(o, o.v); } else { o.g = 1; shatter(o.x, o.y); }
       },
       down(x, y, f) {
         const D = M.d, lx = x - CX, ly = y - CY, run = D.cr.filter((c) => c.run).sort((a, b) => Math.hypot(tip(a)[0] - lx, tip(a)[1] - ly) - Math.hypot(tip(b)[0] - lx, tip(b)[1] - ly))[0];
@@ -1270,7 +1272,7 @@
     function finish() {
       const pour = clamp(1 - W.spill * 3.2 - (W.broke ? 0 : Math.max(0, .92 - W.fill) * 2));
       const q = clamp((W.q * .3 + (.3 + .7 * pure()) * .5 + pour * .2) * (W.broke ? .62 : 1)); // тигель лопнул — слиток есть, но плохой
-      G.ing.push({ m: W.m, q: +q.toFixed(3) }); W.ph = 'done'; W.out = +q.toFixed(3); counts(); saveNow();
+      G.deeds++; G.ing.push({ m: W.m, q: +q.toFixed(3) }); W.ph = 'done'; W.out = +q.toFixed(3); counts(); saveNow();
       Snd.anvil(.2); Snd.good(); puff('fog', MOLD.x, MOLD.y, 8, 60, 30); sparks(MOLD.x, MOLD.y, 16, .8); shake = 5;
     }
     function toPour() { W.ph = 'pour'; W.T = Math.max(W.T, .7); move = 0; fingers.forEach((f) => { f.role = ''; }); press = null; fingers.clear(); Snd.wood(); if (!W.broke) Snd.good(); save(); }
@@ -1795,7 +1797,8 @@
       if (!lack.length && !F.crack) { th.n = naming(th); G.fl.named = 1; }
       if (th.k === 'wedge' && !th.crack) { if (G.wedge) G.things.unshift(G.wedge); G.wedge = th; } else G.things.unshift(th); // клин — сразу к кирке, прежний — на полку
       let n = 0; G.things = G.things.filter((t_) => t_.keep || t_.n || ++n <= 30); // прежние и особенные не трогаем, остальных — последние тридцать; счёт общий
-      G.made++; const last = F.k; F = blank(); wasReady = false; pos = 0; setup(last, wanted()); counts(); saveNow();
+      if (G.step === 12 && th.k === 'knife' && level(th.q) < 4) G.fl.tries = num(G.fl.tries, 0) + 1; // после трёх попыток Брана возьмёт и отличный: застрять нельзя
+      G.made++; G.deeds++; const last = F.k; F = blank(); wasReady = false; pos = 0; setup(last, wanted()); counts(); saveNow();
       result(th, [['форма', form], ['жар', fire], ['закалка', quench]], lack);
     }
     return {
@@ -2032,6 +2035,7 @@
       { do: ['step', 12] }] },
     son: { title: 'Сундук', who: 'b', q: [
       ['n', 'Брана берёт нож левой рукой, поворачивает к лампе. Слышно, как тает снег на крыше.'],
+      { if: 'last=3', then: [['b', 'Не мастерская. Рядом стояла.'], ['b', 'Но я считала. Ты к наковальне четыре раза вернулся. Веслав после второго шёл пить чай.']] },
       { if: 'lastn', then: [['b', 'У него и имя есть.'], ['i', 'Само пришло.'], ['b', 'Так и бывает.']] },
       ['b', 'Хорошо.'],
       ['i', 'Вы сказали «хорошо»?'],
@@ -2087,20 +2091,31 @@
         { t: 'У Браны в горне тоже комья.', r: [['u', 'Вот! А я ей двадцать лет говорю: приходи, научу сковороды мыть. А она мне: некогда. Видно, научу тебя.']] }] },
       ['u', 'Бери горшочек. Только не сыпь от души. От души хорошо суп солить, и то не всем.'],
       { do: ['tool', 'sand'] }] },
-    coal: { title: 'Чёрный товар', who: 'o', q: [
-      ['o', 'Уголёк интересует? Не тот, что у вас. Другой.'], ['n', 'Он развязывает два мешка. Из одного пахнет смолой, из другого ничем. На всякий случай Осип отходит от обоих.'],
-      ['o', 'Еловый. Вспыхнет, как моя тёща. И остынет так же. Успел, хорошо. Не успел, качай заново.'], ['o', 'А этот каменный. Из земли копают. Жар держит, хоть спать ложись. Но коптит. Железо от него чёрное, и я от него чёрный.'],
+    coal: { title: 'Еловый уголь', who: 'o', q: [
+      ['o', 'Уголёк интересует? Не тот, что у вас. Другой.'], ['n', 'Он развязывает мешок. Пахнет смолой и Новым годом.'],
+      ['o', 'Еловый. Вспыхнет, как моя тёща. И остынет так же. Успел, хорошо. Не успел, качай заново.'],
       { ask: [
-        { t: 'А какой лучше?', r: [['o', 'Хороший вопрос! Если бы один был лучше, я бы второй не возил. Телега-то одна.']] },
-        { t: 'Почему вы его так долго прятали?', r: [['o', 'Не прятал, а берёг. Рубаху. Она у меня светлая. Была.']] }] },
-      ['o', 'По мешку на пробу. Дальше за деньги, уж не обижайтесь.'], { do: ['tool', 'coal'] }] },
-    pots: { title: 'Два тигля', who: 'o', q: [
-      ['n', 'Осип ставит на прилавок два тигля. Один гудит, как бочка. Второй на свету просвечивает.'],
-      ['o', 'Этот толстый. Греть его долго, зато на жару стоит, как мой дед на своём. Этот тонкий. Металл в нём бежит сам. Но чуть что, и нет тигля.'],
+        { t: 'А он лучше берёзового?', r: [['o', 'Хороший вопрос! Если бы один был лучше, я бы второй не возил. Телега-то одна.']] },
+        { t: 'Тёща не обидится?', r: [['o', 'Она сама так говорит. С гордостью.']] }] },
+      ['o', 'Два мешка на пробу. Дальше за деньги, уж не обижайтесь.'], { do: ['tool', 'coal'] }] },
+    stone: { title: 'Чёрный товар', who: 'o', q: [
+      ['n', 'Осип выносит мешок на вытянутых руках. Лошадь отворачивается.'], ['o', 'А этот каменный. Из земли копают. Жар держит, хоть спать ложись. Но коптит. Железо от него чёрное, и я от него чёрный.'],
       { ask: [
-        { t: 'Тонкий для смелых, значит?', r: [['o', 'Для быстрых. Смелых я видел, они потом толстый покупают.']] },
-        { t: 'Вы сами в каком плавили?', r: [['o', 'Я? Я в тонком кашу варил. Один раз. Каша получилась, тигель нет.']] }] },
-      ['o', 'Берите оба. Мост стоит, дорога скоро откроется, а тигли в телеге всё равно бьются.'], { do: ['tool', 'pots'] }] },
+        { t: 'Почему вы его так долго прятали?', r: [['o', 'Не прятал, а берёг. Рубаху. Она у меня светлая. Была.']] },
+        { t: 'Из земли? Уголь?', r: [['o', 'Вот и я не поверил. А потом рубаху увидел.']] }] },
+      ['o', 'Мойте руки потом. И песок держите рядом, пригодится.'], { do: ['tool', 'stone'] }] },
+    pots: { title: 'Толстый тигель', who: 'o', q: [
+      ['n', 'Осип ставит на прилавок тигель. Прилавок охает.'], ['o', 'Толстый. Греть его долго, зато на жару стоит, как мой дед на своём.'],
+      { ask: [
+        { t: 'И долго дед стоял?', r: [['o', 'До сих пор стоит. Девяносто один год. Все уже согласились, а он стоит.']] },
+        { t: 'Вы сами в нём плавили?', r: [['o', 'Я в нём капусту квасил. Отличный тигель. Капуста тоже.']] }] },
+      ['o', 'Берите. Я его уже отмыл. Почти.'], { do: ['tool', 'pots'] }] },
+    cup: { title: 'Тонкий тигель', who: 'o', q: [
+      ['n', 'Два тигля Осип разворачивает из полотенца, как яйца. На свету они просвечивают.'], ['o', 'Тонкие. Металл в них бежит сам, и грязь из него тоже. Но чуть что, и нет тигля.'],
+      { ask: [
+        { t: 'Для смелых, значит?', r: [['o', 'Для быстрых. Смелых я видел, они потом толстый покупают.']] },
+        { t: 'Поэтому их два?', r: [['o', 'Было пять. Дорога у нас такая.']] }] },
+      ['o', 'Несите двумя руками. И не чихайте.'], { do: ['tool', 'cup'] }] },
     lime: { title: 'Белый порошок', who: 'z', q: [
       ['n', 'У Ждана на печи в горшке что-то белое. Он снимает его рукавицей, на вытянутых руках.'], ['z', 'Известь. Из твоих же обломков. Обжёг.'],
       { ask: [
@@ -2385,7 +2400,7 @@
     { who: 's', talk: 'hunt2', give: 'spear', n: 3, task: 'Три наконечника для охотников' },
     { who: 's', fight: 1, task: 'Идти с охотниками к реке' },
     { who: 'b', talk: 'ask5', task: 'Вернуться к Бране' },
-    { who: 'b', talk: 'son', give: 'knife', min: 4, task: 'Нож для Браны. Только мастерская работа' },
+    { who: 'b', talk: 'son', give: 'knife', get min() { return num(G.fl.tries, 0) > 2 ? 3 : 4; }, get task() { return this.min > 3 ? 'Нож для Браны. Только мастерская работа' : 'Нож для Браны. Она смягчилась: возьмёт и отличный'; } },
     { who: 'b', talk: 'bell1', task: 'Брана разобрала почерк в тетради. Зайти к ней' },
     { get task() { return G.cu < ORE_NEED ? `Медь: зелёная жила на перевале. ${G.cu} из ${ORE_NEED}` : G.tin < 1 && !ST.bell.save().on ? 'Олово есть у Осипа' : 'Отлить колокол'; } },
     { who: 'b', talk: 'bell2', task: 'Показать колокол Бране' },
@@ -2395,8 +2410,9 @@
   const step_ = () => STEPS[G.step] || STEPS[STEPS.length - 1];
   const fit = (k) => G.things.filter((t) => t.k === k && !t.keep && !t.crack && !t.broke); // прежние вещи (keep) остаются на полке и никому не предлагаются
   const suits = (o, t) => level(t.q) >= o.min && (!TRAIT[o.t] || TRAIT[o.t].ok(t)); // подходит ли вещь заказу
-  const EXTRA = [{ id: 'ham', who: 'b', step: 3 }, { id: 'slate', who: 'z', step: 4 }, { id: 'oil', who: 'o', step: 5 }, { id: 'thin', who: 'o', step: 6 }, { id: 'sand', who: 'u', step: 7 }, { id: 'snow', who: 'z', step: 7 }, { id: 'coal', who: 'o', step: 8 }, { id: 'scree', who: 'u', step: 8 }, { id: 'sledge', who: 's', step: 11 }, { id: 'ice', who: 's', step: 11 }, { id: 'pots', who: 'o', step: 11 }, { id: 'lime', who: 'z', step: 11 }]; // новинки по одной: следующая — когда опробовали прошлую
-  const extra = () => { const e = EXTRA.find((x) => !G.up[x.id]); return e && G.step >= e.step && G.made > G.unl ? e : null; };
+  const EXTRA = [{ id: 'ham', who: 'b', step: 3 }, { id: 'slate', who: 'z', step: 4 }, { id: 'oil', who: 'o', step: 5 }, { id: 'thin', who: 'o', step: 6 }, { id: 'sand', who: 'u', step: 7 }, { id: 'snow', who: 'z', step: 7 }, { id: 'coal', who: 'o', step: 8 }, { id: 'scree', who: 'u', step: 8 }, { id: 'sledge', who: 's', step: 11 }, { id: 'pots', who: 'o', step: 11 }, { id: 'ice', who: 's', step: 11 }, { id: 'lime', who: 'z', step: 11 }, { id: 'stone', who: 'o', step: 13 }, { id: 'cup', who: 'o', step: 13 }]; // новинки по одной: следующая — когда опробовали прошлую
+  // между новинками — вещь или два других дела: глыба, плавка
+  const extra = () => { const e = EXTRA.find((x) => !G.up[x.id]); return e && G.step >= e.step && (G.made > G.unl || (G.made && G.deeds - G.unlD > 1)) ? e : null; };
   const gives = (s = step_()) => s.give ? fit(s.give).filter((t) => level(t.q) >= (s.min || 0)) : []; // что уже можно отдать по заданию
   const left_ = (s = step_()) => (s.n || 1) - (s.n ? G.band.length : 0); // сколько ещё нужно
   const saved_ = (t) => gives().includes(t) && gives().length <= left_(); // последняя вещь для задания — не продавать
@@ -2416,7 +2432,7 @@
     step(n) { G.step = n; const k = wanted(); if (k) ST.forge.want(k); },
     ingot() { G.ing.push({ m: 'iron', q: .76 }); return 'Брана даёт обычный слиток.'; },
     coal(n) { G.coal += n; return `Уголь: ${n} мешка.`; },
-    tool(k) { for (const [b, n] of { coal: [['spruce', 1], ['stone', 1]], pots: [['thick', 1], ['thin', 1]], sand: [['sand', 4]], lime: [['lime', 4]] }[k] || []) give_(b, n); G.up[k] = 1; G.unl = G.made; return { notes: 'Записи о сплавах теперь лежат в дневнике.', ham: 'У наковальни теперь два молота. Коснитесь того, который нужен.', slate: 'Теперь на наковальне можно выковать клин: «Другая вещь».', thin: 'Тонкое зубило лежит рядом с киркой.', sand: 'Песок: четыре щепоти. Горшочек стоит у горна.', coal: 'По мешку елового и каменного. Перед плавкой теперь можно выбрать уголь.', pots: 'Два новых тигля: толстый и тонкий. Выбирают перед плавкой.', lime: 'Известь: четыре щепоти. Горшочек стоит у горна.', scree: 'Лом и щётка теперь ваши. Под обрывом у реки можно разбирать осыпь.', ice: 'Ледоруб и фонарь теперь ваши. За водопадом можно добывать руду изо льда.', sledge: 'Тяжёлый молот для камня теперь ваш. На скале во мху можно брать гранит.', oil: 'Рядом с водой теперь стоит масло.', snow: 'Рядом с маслом теперь ящик со снегом. Когда загорится кольцо, поверните вещь касанием.' }[k]; },
+    tool(k) { for (const [b, n] of { coal: [['spruce', 2]], stone: [['stone', 2]], pots: [['thick', 1]], cup: [['thin', 2]], sand: [['sand', 4]], lime: [['lime', 4]] }[k] || []) give_(b, n); G.up[k] = 1; if (k === 'coal') G.up.stone = 0; if (k === 'pots') G.up.cup = 0; G.unl = G.made; G.unlD = G.deeds; return { notes: 'Записи о сплавах теперь лежат в дневнике.', ham: 'У наковальни теперь два молота. Коснитесь того, который нужен.', slate: 'Теперь на наковальне можно выковать клин: «Другая вещь».', thin: 'Тонкое зубило лежит рядом с киркой.', sand: 'Песок: четыре щепоти. Горшочек стоит у горна.', coal: 'Еловый уголь: два мешка. Перед плавкой теперь можно выбрать, чем топить.', stone: 'Каменный уголь: два мешка. Выбирают перед плавкой.', pots: 'Толстый тигель: один. Выбирают перед плавкой.', cup: 'Тонкие тигли: два. Выбирают перед плавкой.', lime: 'Известь: четыре щепоти. Горшочек стоит у горна.', scree: 'Лом и щётка теперь ваши. Под обрывом у реки можно разбирать осыпь.', ice: 'Ледоруб и фонарь теперь ваши. За водопадом можно добывать руду изо льда.', sledge: 'Тяжёлый молот для камня теперь ваш. На скале во мху можно брать гранит.', oil: 'Рядом с водой теперь стоит масло.', snow: 'Рядом с маслом теперь ящик со снегом. Когда загорится кольцо, поверните вещь касанием.' }[k]; },
     payband() { const n = G.band.reduce((a, t) => a + worth(t), 0), back = earn(n); return `Получено за три наконечника: ${coins(n)}.` + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); },
     bounty() { const n = G.fl.won ? 30 + num(G.fl.standing, 1) * 5 : 15, back = earn(n); return `Деревня платит за волков: ${coins(n)}.` + (G.fl.won ? '' : ' Меньше, чем обещали.') + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); },
     gold() { const back = earn(30); return `Получено: ${coins(30)}.` + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); },
@@ -2529,7 +2545,7 @@
     if (who === 'o') return shop();
     if (who === 's') return camp();
     const el = place(WHO[who], who, '«' + chat(who) + '»');
-    if (s.who === who) el.append(mk('p', 'muted', 'Ждёт: ' + THINGS[s.give].name.toLowerCase() + (s.min ? ', мастерская работа. Помогут чистый слиток, ровный край и золотая рамка при закалке' : '') + '.'));
+    if (s.who === who) el.append(mk('p', 'muted', 'Ждёт: ' + THINGS[s.give].name.toLowerCase() + (s.min ? `, ${s.min > 3 ? 'мастерская' : 'отличная'} работа. Помогут чистый слиток, ровный край и золотая рамка при закалке` : '') + '.'));
     if (who === 'b' && G.step === 1 && !G.ing.length && ST.forge.idle() && !gives().length) el.append(btn('Взять ещё слиток', () => { G.ing.push({ m: 'iron', q: .76 }); ST.forge.want('knife'); counts(); save(); $('#dPlace').close(); toast('Брана: «Этот береги»'); }, true)); // первый нож не вышел — без металла не останетесь
     if (who === 'b' && G.step > 1) { // застрять нельзя: уголь и тигель в долг, когда не на что купить
       if (sum_(FUEL) < 1 && G.money < 3) el.append(btn('Мешок угля в долг', () => { G.coal++; G.debt += COAL; counts(); save(); toast('Брана записала: ' + coins(COAL)); $('#dPlace').close(); }, true));
@@ -2557,8 +2573,8 @@
     const buy = (n, fn, t) => () => { if (G.money < n) return; G.money -= n; fn(); Snd.coin(); counts(); save(); shop(t); };
     const row = (t, set, one, k, say_) => { const n = set[k].n || 1; el.append(btn(`${one} — ${coins(set[k].cost)}`, buy(set[k].cost, () => give_(k, n), say_), false, G.money < set[k].cost)); if (set[k].need || set === ADDS) el.append(mk('p', 'muted note', `${set[k].plus}; ${set[k].minus}. Есть: ${stock(k)}`)); };
     if (G.step === 14) { el.append(mk('h3', '', 'Для колокола'), btn(`Олово, палочка — ${coins(TIN)}`, buy(TIN, () => { G.tin++; }, ['Одна палочка весит как четверть куска меди.', 'Мягкое. Зуб говорит: настоящее.', 'Лишнее потом заберу. Дешевле, конечно.'][G.tin % 3]), G.tin < STICKS, G.money < TIN), mk('p', 'muted note', `палочка весит как четверть куска меди. Есть: ${G.tin}`)); }
-    if (G.up.coal) el.append(mk('h3', '', 'Уголь')); row('', FUEL, G.up.coal ? 'Берёзовый' : 'Мешок угля', 'birch', 'Уголь сухой. Почти весь.'); if (G.up.coal) { row('', FUEL, 'Еловый', 'spruce', 'Трещит, как моя тёща. Но греет.'); row('', FUEL, 'Каменный', 'stone', 'Руки потом вымойте. И лошадь не гладьте.'); }
-    if (G.up.pots) el.append(mk('h3', '', 'Тигли')); row('', POTS, G.up.pots ? 'Глиняный' : 'Тигель', 'clay', 'Целый. Сам простукал.'); if (G.up.pots) { row('', POTS, 'Толстый', 'thick', 'Этот и меня переживёт.'); row('', POTS, 'Тонкий', 'thin', 'Несите двумя руками.'); }
+    if (G.up.coal) el.append(mk('h3', '', 'Уголь')); row('', FUEL, G.up.coal ? 'Берёзовый' : 'Мешок угля', 'birch', 'Уголь сухой. Почти весь.'); if (G.up.coal) { row('', FUEL, 'Еловый', 'spruce', 'Трещит, как моя тёща. Но греет.'); if (G.up.stone) row('', FUEL, 'Каменный', 'stone', 'Руки потом вымойте. И лошадь не гладьте.'); }
+    if (G.up.pots) el.append(mk('h3', '', 'Тигли')); row('', POTS, G.up.pots ? 'Глиняный' : 'Тигель', 'clay', 'Целый. Сам простукал.'); if (G.up.pots) { row('', POTS, 'Толстый', 'thick', 'Этот и меня переживёт.'); if (G.up.cup) row('', POTS, 'Тонкий', 'thin', 'Несите двумя руками.'); }
     if (G.up.sand || G.up.lime) { el.append(mk('h3', '', 'Добавки, по три щепоти')); if (G.up.sand) row('', ADDS, 'Песок', 'sand', 'Да, продаю песок. Не смотрите так.'); if (G.up.lime) row('', ADDS, 'Известь', 'lime', 'В глаза не тереть.'); }
     el.append(mk('h3', '', 'Для кузницы'));
     for (const k in TOOLS_SHOP) { const t = TOOLS_SHOP[k]; if (G.up[k]) { el.append(mk('p', 'muted', t.name + ': куплено')); continue; } el.append(btn(`${t.name} — ${coins(t.cost)}`, buy(t.cost, () => { G.up[k] = 1; }, 'Хорошая вещь. Самому жалко.'), false, G.money < t.cost), mk('p', 'muted note', t.note)); }
@@ -2637,7 +2653,7 @@
     if (G.offer.length < 2) { const last = G.fl.rock, l = ks.slice().sort((a, b) => (G.seen['r_' + a] ? 1 : 0) - (G.seen['r_' + b] ? 1 : 0) || (a === last ? 1 : 0) - (b === last ? 1 : 0) || Math.random() - .5).slice(0, 3); if (ks.includes('copper')) { l.splice(l.indexOf('copper') < 0 ? 0 : l.indexOf('copper'), 1); l.unshift('copper'); } while (l.length < 3) l.push(ks[rnd(ks.length) | 0]); const t = ['', 'pure', 'tough', 'rich'].sort(() => Math.random() - .5); const lone = l.filter((r) => Object.keys(FINDS).some((k) => FINDS[k].r === r && !G.finds.some((x) => x.id === k))), lucky = lone.length && Math.random() < .45 ? lone[rnd(lone.length) | 0] : ''; let one = 0;
       G.offer = l.map((r, i) => ({ r, o: G.seen['r_' + r] ? t[i] : '', seed: Math.random() * 1e9 | 0, f: r === lucky && !one++ ? (() => { const s = Object.keys(FINDS).filter((k) => FINDS[k].r === r && !G.finds.some((x) => x.id === k)); return s[rnd(s.length) | 0]; })() : '' })); save(); }
     const el = place('Какую глыбу взять?', '', ''), box_ = mk('div', 'rocks');
-    for (const o of G.offer) { const R = ROCKS[o.r], T = TEMPER[o.o], b = mk('button', 'rock'), c = mk('canvas'), d = mk('div'); b.type = 'button'; rockArt(c, o); d.append(mk('b', '', R.name), mk('div', 'muted', R.where), ...(o.o ? [mk('div', '', '+ ' + T.good), mk('div', 'muted', '− ' + T.bad)] : [mk('div', '', R.how)]), ...(o.f ? [mk('div', 'spark', 'Что-то поблёскивает')] : [])); b.append(c, d); b.onclick = () => { Snd.start(); $('#dPlace').close(); G.offer = []; G.seen['r_' + o.r] = 1; G.fl.rock = o.r; ST.mine.take(o); go('mine'); }; box_.append(b); }
+    for (const o of G.offer) { const R = ROCKS[o.r], T = TEMPER[o.o], b = mk('button', 'rock'), c = mk('canvas'), d = mk('div'); b.type = 'button'; rockArt(c, o); d.append(mk('b', '', R.name), mk('div', 'muted', o.o && R.win ? R.win : R.where), ...(o.o ? [mk('div', '', '+ ' + T.good), mk('div', 'muted', '− ' + T.bad)] : [mk('div', '', R.how)]), ...(o.f ? [mk('div', 'spark', 'Что-то поблёскивает')] : [])); b.append(c, d); b.onclick = () => { Snd.start(); $('#dPlace').close(); G.offer = []; G.seen['r_' + o.r] = 1; G.fl.rock = o.r; ST.mine.take(o); go('mine'); }; box_.append(b); }
     el.append(box_); leave(el);
   }
   function rockArt(c, o) { // маленький портрет глыбы: форма, слои, мох
@@ -3234,7 +3250,7 @@
   // палец на экране или открыто окно — не обновляться; незаконченное дело сохраняется целиком и продолжится в новой версии
   window.appBusy = window.appBusy || (() => fingers.size > 0 || !!document.querySelector('dialog[open]'));
   window.appScreen = window.appScreen || { save: () => { saveNow(); return { st: G.st }; }, restore: (s) => { if (s && ST[s.st]) go(s.st); } };
-  window.__game = { bellWord, theEnd, FUEL, POTS, stock, showFind, FINDS, offer, Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
+  window.__game = { extra, step_, gives, left_, metalGo, bellWord, theEnd, FUEL, POTS, stock, showFind, FINDS, offer, Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
 
   // ---------- обновление в фоне ----------
   // Новую версию скачивает sw.js, пока приложением пользуются: ничего не показываем и не перезагружаем под пальцами.
