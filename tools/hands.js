@@ -78,3 +78,17 @@ module.exports.herbs = () => {
     B.wait(.8); return { sec: +(B.t - t0).toFixed(1), herb: JSON.parse(JSON.stringify(__game.G.alch.herb)), done: d().done() };
   };
 };
+// подготовка: сушка, ступка, перегонка; careful — как учили, rough — спешить
+module.exports.prep = () => {
+  const { ST } = __game, B = window.B, W = () => ST.prep.dbg.W, J = (k) => ST.prep.dbg.JOB[k].dbg, tap = (x, y) => { B.down(x, y); B.wait(.04); B.up(); };
+  const to = (x, y0, y1) => { B.down(x, y0); for (let i = 1; i <= 5; i++) { B.move(x, y0 + (y1 - y0) * i / 5); B.wait(.016); } B.up(); };
+  B.job = (k, mode = 'careful') => {
+    const ok = mode === 'careful', t0 = B.t, was = JSON.parse(JSON.stringify(__game.G.alch.prep[k] || { n: 0, q: 0 })); ST.prep.start(k); const w = W(); let n = 0; if (w.job !== { leaf: 'dry', bloom: 'dry', root: 'grind', salt: 'grind', resin: 'still' }[k]) return null;
+    if (w.job === 'dry') while (!w.b.every((b) => b.off) && n++ < 900) { const d = J('dry'); w.b.forEach((b, i) => { if (b.off) return; if (ok ? d.ripe(b) : b.w < .4) { tap(d.X[i], b.y); return; } const T = d.heat(b.y); if (!ok) { if (b.y < d.LOW - 9) to(d.X[i], b.y, d.LOW); } else if (T > .76) to(d.X[i], b.y, b.y - 26); else if (T < .58 && b.y < d.LOW) to(d.X[i], b.y, b.y + 20); }); B.wait(.12); }
+    if (w.job === 'grind') { const d = J('grind'); while (!w.end && n++ < 500) { const big = w.l.filter((l) => l.r > d.BIG); if (big.length && (ok || k === 'salt' || n % 3)) { if (k !== 'salt') { tap(big[0].x, big[0].y); B.wait(.18); continue; } } if (!ok && k === 'salt' && n < 6) { tap(0, 34); B.wait(.1); }
+        const l = w.l[0]; if (!l) break; let x = l.x, y = l.y; B.down(x, y); for (let i = 0; i < 40 && !w.end; i++) { const c = w.l.slice().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (!c) break; const v = ok ? 8 : 21; x = c.x + Math.cos(i * 1.9) * v; y = c.y + Math.sin(i * 1.9) * v; B.move(x, y); B.wait(ok ? .03 : .017); if (ok && w.hot > .7) break; } B.up(); B.wait(ok && w.hot > .5 ? 1.6 : .1); } }
+    if (w.job === 'still') { const d = J('still'); while (!w.end && n++ < 2500) { const want = ok ? (w.T < .6 ? .75 : w.T < .72 ? .55 : .35) : 1; if (Math.abs(w.air - want) > .1) { const y = d.DAMP.a + (d.DAMP.b - d.DAMP.a) * w.air; to(d.DAMP.x, y, d.DAMP.a + (d.DAMP.b - d.DAMP.a) * want); } if (w.cool < (ok ? .55 : .1)) { tap(...d.SNOW); B.wait(.1); }
+        const q = d.drops[0], i = q ? q.i : w.i, gold = ok ? d.kind(i) > .5 : w.i > 1; if (gold !== !!w.cup) tap(160, 184); B.wait(.08); } }
+    B.wait(.6); const p = __game.G.alch.prep[k] || { n: 0, q: 0 }, m = p.n - was.n; return { sec: +(B.t - t0).toFixed(1), n: m, q: m > 0 ? +((p.q * p.n - was.q * was.n) / m).toFixed(2) : 0, end: !ST.prep.busy() };
+  };
+};
