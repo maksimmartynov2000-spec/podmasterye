@@ -2,23 +2,23 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-24·7e6514d5">
-<meta name="app-version" content="2">
+<meta name="app-build" content="2026-12-27·61482359">
+<meta name="app-version" content="1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#a9bccb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1522" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Приложение">
+<meta name="apple-mobile-web-app-title" content="Подмастерье">
 <meta name="format-detection" content="telephone=no">
-<title>Приложение</title>
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<title>Подмастерье</title>
 <!--
-  Шаблон небольшого веб-приложения. Всё в одном файле, без внешних библиотек.
-  Версия для людей (app-version) — целое число: каждый PR, который меняет приложение, поднимает его на 1.
+  Игра «Подмастерье». Всё в одном файле, без внешних библиотек. Замысел — docs/igra.md, правила — CLAUDE.md.
   Метка сборки (app-build) должна оставаться в самом начале файла: её ставит tools/stamp.py — ту же, что в sw.js.
-  sw.js хранит копию приложения на устройстве и скачивает новую версию в фоне (блок «обновление в фоне» ниже).
 -->
 <script>
   // true — страница открылась после фонового обновления, false — обычный запуск. После обновления человек возвращается
@@ -27,210 +27,111 @@
 </script>
 <style>
   :root {
-    --bg: #f2f2f7;
-    --card: #ffffff;
-    --text: #1c1c1e;
-    --muted: #6c6c70;
-    --line: #d8d8de;
-    --accent: #1f8a4c;
-    --accent-text: #ffffff;
-    --field: #ffffff;
-    --shadow: 0 1px 3px rgba(0, 0, 0, .06), 0 4px 16px rgba(0, 0, 0, .04);
-    --radius: 18px;
-    --gap: 20px;
+    --bg: #a9bccb; --card: #f4efe6; --text: #2a211a; --muted: #6d5f51; --line: #d5c9b8;
+    --accent: #a8471a; --accent-text: #ffffff; --bar: rgba(244, 239, 230, .93);
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #000000;
-      --card: #1c1c1e;
-      --text: #f2f2f7;
-      --muted: #a1a1a8;
-      --line: #38383c;
-      --accent: #30c26a;
-      --accent-text: #00210d;
-      --field: #2c2c2e;
-      --shadow: none;
+      --bg: #0d1522; --card: #241d18; --text: #f3e9da; --muted: #b7a591; --line: #4a3d32;
+      --accent: #f08a3c; --accent-text: #2a1204; --bar: rgba(30, 24, 20, .93);
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
-    --bg: #000000;
-    --card: #1c1c1e;
-    --text: #f2f2f7;
-    --muted: #a1a1a8;
-    --line: #38383c;
-    --accent: #30c26a;
-    --accent-text: #00210d;
-    --field: #2c2c2e;
-    --shadow: none;
+    --bg: #0d1522; --card: #241d18; --text: #f3e9da; --muted: #b7a591; --line: #4a3d32;
+    --accent: #f08a3c; --accent-text: #2a1204; --bar: rgba(30, 24, 20, .93);
     color-scheme: dark;
   }
-
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--bg); }
   body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 19px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+    margin: 0; color: var(--text); overscroll-behavior: none;
+    font: 19px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
     -webkit-tap-highlight-color: transparent;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    min-height: 100vh;
-    min-height: 100dvh;
   }
-  main {
-    max-width: 680px;
-    margin: 0 auto;
-    padding: 28px 20px 48px;
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+
+  #top {
+    position: fixed; left: 0; right: 0; top: 0; pointer-events: none;
+    padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
   }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 28px;
+  .round { pointer-events: auto; width: 48px; height: 48px; flex: none; border-radius: 50%; background: var(--bar); display: grid; place-items: center; padding: 0; }
+  .round svg { width: 26px; height: 26px; }
+  svg.ic { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #hint {
+    align-self: center; text-align: center; padding: 8px 16px; border-radius: 16px; line-height: 1.25;
+    background: rgba(20, 15, 12, .72); color: #fff3e0; opacity: 0; transition: opacity .3s;
   }
-  h1 { font-size: 34px; line-height: 1.15; margin: 0; letter-spacing: -.01em; }
-  h2 { font-size: 22px; line-height: 1.25; margin: 0 0 12px; }
-  p { margin: 0 0 14px; }
-  p:last-child { margin-bottom: 0; }
+  #hint.on { opacity: 1; }
+
+  #nav {
+    position: fixed; left: 0; right: 0; bottom: 0; background: var(--bar);
+    padding: 6px calc(10px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+    display: flex; justify-content: center; gap: 8px;
+  }
+  #nav button { flex: 1 1 0; max-width: 200px; min-height: 60px; border-radius: 14px; padding: 4px; color: var(--muted); font-size: 16px; font-weight: 600; line-height: 1.2; }
+  #nav svg { width: 28px; height: 28px; display: block; margin: 0 auto 2px; }
+  #nav button[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  #nav b { font-variant-numeric: tabular-nums; }
+
+  #acts { position: fixed; left: 16px; right: 16px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; pointer-events: none; }
+  .btn { pointer-events: auto; min-height: 54px; padding: 12px 24px; border-radius: 16px; background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 3px 14px rgba(0, 0, 0, .3); }
+  .btn.main { background: var(--accent); color: var(--accent-text); }
+  .btn:active, .round:active { opacity: .75; }
+
+  dialog { border: 0; border-radius: 24px; background: var(--card); color: var(--text); padding: 24px; width: min(520px, calc(100vw - 32px)); max-height: 82vh; overflow: auto; }
+  dialog:focus { outline: none; }
+  dialog::backdrop { background: rgba(8, 6, 5, .6); }
+  dialog h2 { font-size: 26px; line-height: 1.2; margin: 0 0 16px; }
+  dialog p { margin: 0 0 14px; }
+  dialog .btn { box-shadow: none; border: 1px solid var(--line); }
+  dialog .btn.main { border: 0; }
+  .wide { width: 100%; margin-top: 12px; }
   .muted { color: var(--muted); }
-
-  .card {
-    background: var(--card);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    padding: 24px;
-    margin-bottom: var(--gap);
-  }
-
-  button, input, textarea, select { font: inherit; color: inherit; }
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 52px;
-    padding: 12px 24px;
-    border: 0;
-    border-radius: 14px;
-    background: var(--accent);
-    color: var(--accent-text);
-    font-weight: 600;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-  .btn:active { opacity: .75; }
-  .btn.ghost { background: transparent; color: var(--accent); padding: 12px 14px; }
-  .btn.wide { width: 100%; }
-
-  .theme {
-    display: inline-flex;
-    background: var(--field);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 3px;
-    flex-shrink: 0;
-  }
-  .theme button {
-    border: 0;
-    background: transparent;
-    min-width: 44px;
-    min-height: 40px;
-    border-radius: 9px;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--muted);
-  }
-  .theme svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .theme svg .fill { fill: currentColor; stroke: none; }
-  .theme button[aria-pressed="true"] { color: var(--text); }
-  .theme button[aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
-
-  label { display: block; font-weight: 600; margin-bottom: 8px; }
-  textarea, input[type="text"] {
-    display: block;
-    width: 100%;
-    background: var(--field);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 14px 16px;
-    font-size: 19px; /* не меньше 16px — иначе iPhone приближает поле при вводе */
-    outline: none;
-  }
-  textarea { min-height: 140px; resize: vertical; }
-  textarea:focus, input:focus { border-color: var(--accent); }
-
-  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
-  .btn.big { font-size: 32px; font-weight: 500; min-width: 64px; padding: 6px 16px; }
-  .counter { font-size: 56px; font-weight: 700; line-height: 1; min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
-
-  footer { text-align: center; font-size: 15px; color: var(--muted); margin-top: 32px; }
-
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .seg { display: flex; gap: 4px; }
+  .seg button { min-height: 44px; padding: 6px 12px; border-radius: 12px; font-size: 17px; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+  #res { text-align: center; }
+  #res canvas, .thing canvas { width: 100%; display: block; }
+  .bars { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center; text-align: left; margin: 14px 0 8px; font-size: 17px; }
+  .bars i { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
+  .bars i::before { content: ""; display: block; height: 100%; width: var(--v); background: var(--accent); border-radius: 6px; }
+  #things { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px; }
+  .thing { font-size: 16px; text-align: center; line-height: 1.25; }
   #toast {
-    position: fixed;
-    left: 50%;
-    top: calc(16px + env(safe-area-inset-top));
-    transform: translateX(-50%);
-    max-width: calc(100% - 32px);
-    padding: 12px 20px;
-    border-radius: 14px;
-    background: var(--text);
-    color: var(--bg);
-    font-size: 17px;
-    z-index: 101;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .25s;
+    position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
+    padding: 12px 20px; border-radius: 14px; background: var(--text); color: var(--card); font-size: 17px; z-index: 101; opacity: 0; pointer-events: none; transition: opacity .25s;
   }
   #toast.on { opacity: 1; }
-
-  @media (min-width: 700px) {
-    main { padding-top: 48px; }
-    h1 { font-size: 40px; }
-    .card { padding: 32px; }
-  }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <h1>Приложение</h1>
-    <div class="theme" role="group" aria-label="Тема">
-      <button type="button" data-theme-set="auto" title="Как в системе" aria-label="Как в системе"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" class="fill"/></svg></button>
-      <button type="button" data-theme-set="light" title="Светлая" aria-label="Светлая"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg></button>
-      <button type="button" data-theme-set="dark" title="Тёмная" aria-label="Тёмная"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
-    </div>
-  </header>
-
-  <section class="card">
-    <h2>Здравствуйте!</h2>
-    <p>Это стартовое приложение из шаблона. Замените этот текст и примеры ниже на своё.</p>
-    <p class="muted">Добавьте на экран «Домой»: «Поделиться» → «На экран „Домой“».</p>
-  </section>
-
-  <section class="card">
-    <h2>Счётчик</h2>
-    <div class="row">
-      <button type="button" class="btn big" id="minus" aria-label="Меньше">−</button>
-      <div class="counter" id="count" aria-live="polite">0</div>
-      <button type="button" class="btn big" id="plus" aria-label="Больше">+</button>
-      <button type="button" class="btn ghost" id="reset">Сбросить</button>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2>Заметка</h2>
-    <label for="note">Сохраняется на этом устройстве</label>
-    <textarea id="note" placeholder="Напишите что-нибудь…"></textarea>
-    <p class="muted" style="margin-top:12px">Новая версия приложения включится сама, когда вы его свернёте. Заметка останется на месте.</p>
-  </section>
-
-  <footer>Версия <span id="ver"></span> · <button type="button" class="btn ghost" id="checkupd" style="min-height:44px;font-size:15px;padding:6px 10px">проверить обновление</button></footer>
-</main>
+<canvas id="cv" aria-label="Игра"></canvas>
+<div id="top">
+  <button type="button" class="round" id="bShelf" aria-label="Полка с вещами"><svg class="ic" viewBox="0 0 24 24"><path d="M3 20h18M3 12h18M6 12V6h4v6M14 12V4M14 4l4 3-4 2M7 20v-4h10v4"/></svg></button>
+  <div id="hint" role="status"></div>
+  <button type="button" class="round" id="bSet" aria-label="Настройки"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+</div>
+<div id="acts"></div>
+<nav id="nav">
+  <button type="button" data-st="mine"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9c5-6 12-6 16-1M12 5.500 6 21"/></svg>Добыча <b id="cOre">0</b></button>
+  <button type="button" data-st="smelt"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2.500-6.500C10 9 11 10 11 11c1-2 1.500-5 1-8z"/></svg>Плавка <b id="cIng">0</b></button>
+  <button type="button" data-st="forge"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9h18c0 3-3 4-6 4v3l3 3H7l3-3v-3C6 13 3.500 12 3 9z"/></svg>Ковка <b id="cThing">0</b></button>
+</nav>
+<dialog id="dRes" autofocus><div id="res"></div></dialog>
+<dialog id="dShelf" autofocus><h2>Сделано вами</h2><div id="things"></div><button type="button" class="btn wide" data-close>Закрыть</button></dialog>
+<dialog id="dSet" autofocus>
+  <h2>Настройки</h2>
+  <div class="line"><span>Звук</span><div class="seg"><button type="button" data-snd="1">Есть</button><button type="button" data-snd="0">Нет</button></div></div>
+  <div class="line"><span>Свет</span><div class="seg"><button type="button" data-theme-set="auto">Сам</button><button type="button" data-theme-set="light">День</button><button type="button" data-theme-set="dark">Ночь</button></div></div>
+  <div class="line"><span>Версия <span id="ver"></span></span><button type="button" class="btn" id="checkupd" style="font-size:17px;padding:8px 14px;min-height:44px">Проверить</button></div>
+  <button type="button" class="btn main wide" data-close>Закрыть</button>
+</dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -238,60 +139,1076 @@
   'use strict';
 
   // ---------- хранилище: localStorage может быть недоступен (частный режим) — тогда просто не сохраняем ----------
-  // Старые сохранения должны читаться всегда: ключи не переименовывать; поменялся вид данных — прочитать прежний
-  // и перевести в новый. Образцы прежних сохранений — в tools/saves.json, их проверяет tools/check.js.
+  // Ключи не переименовывать; поменялся вид данных — прочитать прежний и перевести в новый (образцы — tools/saves.json).
   const APP_KEY = 'app-' + location.pathname.replace(/[^a-z0-9]+/gi, '-'); // у каждого приложения на github.io свой ключ
   const store = {
     get(k, def) { try { const v = localStorage.getItem(APP_KEY + ':' + k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } },
     set(k, v) { try { localStorage.setItem(APP_KEY + ':' + k, JSON.stringify(v)); } catch (e) { /* нет хранилища */ } }
   };
-
   const $ = (s) => document.querySelector(s);
   let toastTm = 0;
   function toast(text, ms) {
     const el = $('#toast');
-    el.textContent = text;
-    el.classList.add('on');
-    clearTimeout(toastTm);
-    toastTm = setTimeout(() => el.classList.remove('on'), ms || 2400);
+    el.textContent = text; el.classList.add('on');
+    clearTimeout(toastTm); toastTm = setTimeout(() => el.classList.remove('on'), ms || 2400);
   }
 
-  // ---------- тема: как в системе / светлая / тёмная ----------
+  // ---------- мелочи ----------
+  const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const smooth = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
+  const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+  const seeded = (n) => () => { n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const TAU = Math.PI * 2;
+  const num = (v, def) => Number.isFinite(v) ? v : def;
+
+  // ---------- материалы и вещи: новые ремёсла и сплавы добавляются сюда ----------
+  // lo…hi — жар, при котором металл плавится как надо; quench — жар для закалки (шкала общая: 0 — холодный, 1 — белый)
+  const METALS = {
+    iron: { name: 'железо', ore: [176, 104, 66], shine: [255, 196, 138], lo: .62, hi: .80, quench: [.60, .80] }
+  };
+  const ORE_NEED = 4; // кусков руды на один слиток
+  // контур в точках: x −165…165, y −90…90; рукоять рисуется отдельно; pow — как легко поддаётся молоту (обычно 1)
+  const THINGS = {
+    knife: { name: 'Нож', d: 'M-142-9L-60-11L-60-24L70-24Q120-22 146 12Q90 30 20 30L-60 28L-60 11L-142 9Z' },
+    spear: { name: 'Наконечник копья', d: 'M-140-13L-50-12Q-20-48 20-44Q90-30 150 0Q90 30 20 44Q-20 48-50 12L-140 13Z' },
+    axe: { name: 'Топор', pow: .55, d: 'M-88-30L-30-32Q25-30 62-78Q112 0 70 82Q30 36-30 30L-88 28Z' },
+    cleaver: { name: 'Тесак', pow: 1.2, d: 'M-145-10L-70-12L-70-30L116-34Q134-32 132-18L126 34Q30 42-70 34L-70 12L-145 10Z' }
+  };
+  const GRADES = [[.9, 'мастерская работа'], [.78, 'отличная работа'], [.62, 'добрая работа'], [.45, 'годная работа'], [-1, 'грубая работа']];
+  const grade = (q) => GRADES.find((g) => q >= g[0])[1];
+
+  // ---------- состояние ----------
+  // game — что накоплено; work — на чём остановился каждый процесс (чтобы можно было свернуть игру посреди дела)
+  const list = (a) => Array.isArray(a) ? a.filter((x) => x && typeof x === 'object') : [];
+  const old = store.get('game', null) || {};
+  const G = {
+    v: 1,
+    st: ['mine', 'smelt', 'forge'].includes(old.st) ? old.st : 'mine',
+    ore: list(old.ore), ing: list(old.ing), things: list(old.things),
+    made: num(old.made, list(old.things).length),
+    seen: old.seen && typeof old.seen === 'object' ? old.seen : {}
+  };
+  let saveTm = 0;
+  function saveNow() {
+    clearTimeout(saveTm); saveTm = 0;
+    store.set('game', G);
+    const w = {};
+    for (const k in ST) w[k] = ST[k].save();
+    store.set('work', w);
+  }
+  const save = () => { if (!saveTm) saveTm = setTimeout(saveNow, 700); };
+  function counts() { $('#cOre').textContent = G.ore.length; $('#cIng').textContent = G.ing.length; $('#cThing').textContent = G.made; }
+
+  // ---------- звук: всё синтезируется на месте ----------
+  const Snd = (() => {
+    let ac = null, out, noise, on = store.get('sound', true) !== false;
+    const loops = {};
+    const LOOP = { wind: ['bandpass', 420, .7], fire: ['lowpass', 260, .4], air: ['bandpass', 700, .8], pour: ['bandpass', 1500, .5], hiss: ['highpass', 2600, .3] };
+    function start() {
+      if (!on) return;
+      if (!ac) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        ac = new AC();
+        const comp = ac.createDynamicsCompressor();
+        out = ac.createGain(); out.gain.value = .8; out.connect(comp); comp.connect(ac.destination);
+        noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+        const d = noise.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        for (const k in LOOP) {
+          const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+          s.buffer = noise; s.loop = true; f.type = LOOP[k][0]; f.frequency.value = LOOP[k][1]; f.Q.value = LOOP[k][2]; g.gain.value = 0;
+          s.connect(f); f.connect(g); g.connect(out); s.start(0, Math.random());
+          loops[k] = { g, f, v: 0 };
+        }
+      }
+      if (ac.state !== 'running') ac.resume().catch(() => {});
+    }
+    const ready = () => on && ac && ac.state === 'running';
+    function env(g, t, a, peak, dur) { g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + dur); }
+    function hit(type, f, q, dur, vol, delay = 0) {
+      if (!ready()) return;
+      const t = ac.currentTime + delay, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = noise; b.type = type; b.frequency.value = f; b.Q.value = q; env(g, t, .002, vol, dur);
+      s.connect(b); b.connect(g); g.connect(out); s.start(t, Math.random() * 1.5, dur + .05);
+    }
+    function tone(f, dur, vol, delay = 0, f2 = 0, type = 'sine') {
+      if (!ready()) return;
+      const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      env(g, t, .003, vol, dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + .05);
+    }
+    const SCALE = [523, 587, 698, 784, 880, 1047, 1175];
+    return {
+      start, get on() { return on; },
+      set(v) { on = v; store.set('sound', v); if (v) start(); else if (ac) ac.suspend().catch(() => {}); },
+      sleep() { if (ac) ac.suspend().catch(() => {}); },
+      wake() { if (ac && on) ac.resume().catch(() => {}); },
+      loop(k, v, f) {
+        const l = loops[k];
+        if (!l || (Math.abs(l.v - v) < .006 && !(v === 0 && l.v))) return;
+        l.v = v; l.g.gain.setTargetAtTime(v, ac.currentTime, .06);
+        if (f) l.f.frequency.setTargetAtTime(f, ac.currentTime, .06);
+      },
+      stone(deep) { hit('lowpass', rnd(700, 1100), .8, .1, .8); hit('bandpass', rnd(2600, 3800), 2, .05, .4); tone(rnd(150, 190), .09, .5, 0, 80); if (deep) hit('bandpass', rnd(1100, 1500), 3, .16, .5, .02); },
+      clank() { hit('highpass', 3000, 1, .04, .4); for (const k of [1, 1.6, 2.7]) tone(980 * k * rnd(.98, 1.02), .28 / k, .16); },
+      crumble() { hit('lowpass', 420, .7, .35, .9); for (let i = 0; i < 5; i++) hit('bandpass', rnd(700, 2200), 3, .05, .28, .04 + i * rnd(.03, .07)); },
+      nugget(n) { const f = SCALE[n % SCALE.length]; tone(f, .5, .22); tone(f * 2.76, .22, .07); hit('bandpass', 2400, 4, .05, .25); },
+      crackle() { hit('bandpass', rnd(1500, 4200), 6, rnd(.01, .035), rnd(.05, .22)); },
+      blub() { tone(rnd(120, 180), .12, .12, 0, rnd(240, 320)); },
+      wood() { hit('lowpass', 500, 2, .06, .45); tone(130, .07, .22, 0, 90); },
+      anvil(T) { // горячий металл глушит удар, холодный звенит
+        const cold = 1 - smooth(.35, .65, T), f = rnd(610, 650) * (1 + cold * .25);
+        tone(120, .1, .7, 0, 55); hit('lowpass', 1300, .7, .05, .7);
+        [1, 1.51, 2.43, 3.36, 4.82].forEach((k, i) => tone(f * k, (.5 + cold * .7) / (1 + i * .5), (.14 + cold * .06) / (1 + i * .45)));
+      },
+      steam() { hit('highpass', 1800, .5, 1.1, .7); },
+      good() { [0, 2, 4, 5].forEach((n, i) => { tone(SCALE[n], .7, .16, i * .09); tone(SCALE[n] / 2, .8, .08, i * .09); }); },
+      dull() { hit('lowpass', 300, 1, .12, .5); }
+    };
+  })();
+
+  // ---------- экран: логические точки, начало координат — середина рабочего поля (390 × 500) ----------
+  const cv = $('#cv'), g = cv.getContext('2d');
+  const V = { s: 1, w: 390, h: 500, top: -250, bot: 250, cx: 0, cy: 0, W: 0, H: 0, dpr: 1, land: 250 };
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const nightMq = matchMedia('(prefers-color-scheme: dark)');
+  const isNight = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : nightMq.matches; };
+  let bg = {}; // готовые задники, перерисовываются при смене размера и света
+  function resize() {
+    const W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const t = $('#bSet').getBoundingClientRect().bottom + 6, b = $('#nav').offsetHeight;
+    V.W = W; V.H = H; V.dpr = dpr;
+    V.s = Math.min(W / 390, (H - t - b) / 500, 1.9);
+    V.cx = W / 2; V.cy = (t + H - b) / 2;
+    V.w = W / V.s; V.top = -V.cy / V.s; V.bot = (H - V.cy) / V.s; V.h = H / V.s; V.land = (H - b - V.cy) / V.s;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    $('#acts').style.bottom = b + 14 + 'px';
+    bg = {};
+  }
+  function backdrop(id, paint) {
+    if (!bg[id]) {
+      const c = document.createElement('canvas'), k = V.s * V.dpr;
+      c.width = cv.width; c.height = cv.height;
+      const q = c.getContext('2d');
+      q.setTransform(k, 0, 0, k, V.cx * V.dpr, V.cy * V.dpr);
+      paint(q, isNight(), seeded(11));
+      bg[id] = c;
+    }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bg[id], 0, 0); g.restore();
+  }
+  const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+  const poly = (q, pts) => { q.beginPath(); pts.forEach((p, i) => i ? q.lineTo(p[0], p[1]) : q.moveTo(p[0], p[1])); q.closePath(); };
+  const box = (q, x, y, w, h, r) => { q.beginPath(); q.roundRect ? q.roundRect(x, y, w, h, r) : q.rect(x, y, w, h); };
+  const grad = (q, x0, y0, x1, y1, ...st) => { const l = q.createLinearGradient(x0, y0, x1, y1); st.forEach((c, i) => l.addColorStop(i / (st.length - 1), c)); return l; };
+
+  // цвет металла по жару: холодный серый → тёмно-красный → оранжевый → жёлтый → белый
+  const HEAT = [[0, 74, 74, 82], [.2, 78, 60, 62], [.32, 112, 32, 24], [.45, 182, 40, 18], [.58, 238, 92, 22], [.71, 255, 162, 44], [.85, 255, 222, 118], [1, 255, 250, 226], [1.3, 255, 255, 255]];
+  function heat(T) {
+    let i = 1;
+    while (i < HEAT.length - 1 && HEAT[i][0] < T) i++;
+    const a = HEAT[i - 1], b = HEAT[i], k = clamp((T - a[0]) / (b[0] - a[0]));
+    return [lerp(a[1], b[1], k), lerp(a[2], b[2], k), lerp(a[3], b[3], k)];
+  }
+
+  // ---------- частицы ----------
+  const sprite = (r, gr, b) => { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'), l = q.createRadialGradient(32, 32, 0, 32, 32, 32); l.addColorStop(0, rgb([r, gr, b])); l.addColorStop(.4, rgb([r, gr, b], .45)); l.addColorStop(1, rgb([r, gr, b], 0)); q.fillStyle = l; q.fillRect(0, 0, 64, 64); return c; };
+  const GLOW = { warm: sprite(255, 120, 30), hot: sprite(255, 214, 130), fog: sprite(226, 232, 238), dust: sprite(150, 146, 142), gold: sprite(255, 226, 150) };
+  const glow = (k, x, y, r, a) => { if (a <= .004) return; g.globalAlpha = Math.min(1, a); g.drawImage(GLOW[k], x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
+  let parts = [], shake = 0;
+  const add = (p) => { if (parts.length < 420) parts.push(Object.assign({ vx: 0, vy: 0, g: 0, r: 2, life: .6, t: 0, a: 0, va: 0 }, p)); };
+  function sparks(x, y, n, pow = 1, T = .9) {
+    const c = heat(T);
+    for (let i = 0; i < n; i++) { const a = rnd(TAU), v = rnd(60, 330) * pow; add({ k: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90 * pow, g: 620, r: rnd(1, 2.4), life: rnd(.25, .75), c }); }
+  }
+  function chips(x, y, n, c, pow = 1) {
+    for (let i = 0; i < n; i++) { const a = rnd(TAU), v = rnd(40, 220) * pow; add({ k: 'chip', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 110 * pow, g: 900, r: rnd(1.5, 4.5), life: rnd(.4, .9), c, a: rnd(TAU), va: rnd(-12, 12) }); }
+  }
+  function puff(kind, x, y, n, spread, r = 22, life = .9) {
+    for (let i = 0; i < n; i++) add({ k: 'puff', s: kind, x: x + rnd(-spread, spread), y: y + rnd(-spread, spread) * .4, vx: rnd(-26, 26), vy: rnd(-60, -14), r: rnd(r * .6, r * 1.3), life: rnd(life * .6, life * 1.3), al: rnd(.25, .5) });
+  }
+  function stepParts(dt) {
+    shake = Math.max(0, shake - dt * 30);
+    parts = parts.filter((p) => {
+      p.t += dt; if (p.t >= p.life) return false;
+      p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt;
+      return true;
+    });
+  }
+  function drawParts() {
+    for (const p of parts) {
+      const k = 1 - p.t / p.life;
+      if (p.k === 'spark') {
+        g.globalCompositeOperation = 'lighter'; g.strokeStyle = rgb(p.c, k); g.lineWidth = p.r * k + .4;
+        g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * .028, p.y - p.vy * .028); g.stroke(); g.globalCompositeOperation = 'source-over';
+      } else if (p.k === 'chip') {
+        g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillStyle = rgb(p.c, Math.min(1, k * 2)); g.fillRect(-p.r, -p.r * .7, p.r * 2, p.r * 1.4); g.restore();
+      } else if (p.k === 'puff') glow(p.s, p.x, p.y, p.r * (1.6 - k * .6), p.al * k);
+      else if (p.k === 'flame') { g.globalCompositeOperation = 'lighter'; glow(k > .6 ? 'hot' : 'warm', p.x, p.y, p.r * (.4 + k * .8), k * .55); g.globalCompositeOperation = 'source-over'; }
+      else if (p.k === 'rock') {
+        g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.globalAlpha = Math.min(1, k * 3);
+        poly(g, p.pts); g.fillStyle = p.c; g.fill(); g.strokeStyle = 'rgba(20,22,30,.5)'; g.lineWidth = 1; g.stroke(); g.restore();
+      }
+    }
+  }
+  // где сейчас коснуться — мягкое кольцо, пока человек не начал
+  function ring(x, y, r = 34) {
+    const k = still.matches ? .5 : (now * .8) % 1;
+    g.lineWidth = 3; g.strokeStyle = `rgba(255,240,210,${.85 * (1 - k)})`; g.beginPath(); g.arc(x, y, r * (.5 + k * .8), 0, TAU); g.stroke();
+    g.strokeStyle = 'rgba(255,240,210,.55)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r * .5, 0, TAU); g.stroke();
+  }
+  const flick = (n) => still.matches ? 0 : Math.sin(now * 7.3 + n * 2.1) * .5 + Math.sin(now * 13.7 + n * 5.3) * .3 + Math.sin(now * 3.1 + n) * .2;
+
+  // ---------- задники ----------
+  function sky(q, night, r, x, y, w, h) {
+    q.fillStyle = night ? grad(q, 0, y, 0, y + h, '#070d1c', '#13243d', '#33506a') : grad(q, 0, y, 0, y + h, '#8fa9bd', '#c0cfd8', '#ecdccb');
+    q.fillRect(x, y, w, h);
+    if (night) {
+      for (let i = 0; i < w * h / 2600; i++) { q.fillStyle = `rgba(255,255,255,${.2 + r() * .6})`; const z = .5 + r(); q.fillRect(x + r() * w, y + r() * h * .7, z, z); }
+      q.save(); q.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 46; i++) { const u = i / 45, X = x + u * w, Y = y + h * (.2 + .09 * Math.sin(u * 7) + .05 * Math.sin(u * 17)); q.fillStyle = grad(q, 0, Y - h * .14, 0, Y + h * .1, 'rgba(60,200,150,0)', 'rgba(70,220,160,.13)', 'rgba(60,150,190,0)'); q.fillRect(X, Y - h * .14, w / 34, h * .24); }
+      q.restore();
+    }
+  }
+  function ridge(q, r, x, w, y, amp, base, col, snow) {
+    const pts = [[x, base]]; let n = Math.max(5, Math.round(w / 70));
+    for (let i = 0; i <= n; i++) pts.push([x + w * i / n, y - (i % 2 ? amp * (.55 + r() * .45) : amp * r() * .3)]);
+    pts.push([x + w, base]); poly(q, pts); q.fillStyle = col; q.fill();
+    if (snow) for (let i = 2; i < pts.length - 2; i++) if (pts[i][1] < pts[i - 1][1] && pts[i][1] < pts[i + 1][1]) {
+      const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]], m = (p, k) => [lerp(b[0], p[0], k), lerp(b[1], p[1], k)];
+      poly(q, [b, m(a, .5), [m(a, .38)[0] + 3, m(a, .3)[1]], [b[0] - 3, m(a, .5)[1]], [b[0] + 5, m(c, .32)[1]], m(c, .46)]); q.fillStyle = snow; q.fill();
+    }
+  }
+  function pine(q, x, y, h, col, snow) {
+    for (let i = 0; i < 4; i++) { const t = y - h + i * h * .2, w = h * (.12 + i * .065); poly(q, [[x, t], [x + w, t + h * .34], [x - w, t + h * .34]]); q.fillStyle = col; q.fill(); poly(q, [[x, t], [x + w * .5, t + h * .17], [x, t + h * .12], [x - w * .55, t + h * .19]]); q.fillStyle = snow; q.fill(); }
+  }
+  function bgMine(q, night, r) {
+    const x = -V.w / 2, w = V.w;
+    sky(q, night, r, x, V.top, w, V.h);
+    ridge(q, r, x, w, -40, 170, 260, night ? '#1d2f45' : '#8b9fb0', night ? '#5d7690' : '#e9eef2');
+    ridge(q, r, x, w, 50, 120, 260, night ? '#16263a' : '#6f8596', night ? '#466078' : '#dbe4ea');
+    for (let i = 0; i < w / 26; i++) pine(q, x + r() * w, 130 + r() * 40, 60 + r() * 60, night ? '#0e1b28' : '#3f5560', night ? '#3f586f' : '#dfe8ed');
+    q.beginPath(); q.moveTo(x, 150); q.quadraticCurveTo(-60, 110, 40, 140); q.quadraticCurveTo(w / 4, 165, w / 2, 128); q.lineTo(w / 2, V.bot); q.lineTo(x, V.bot); q.closePath();
+    q.fillStyle = night ? grad(q, 0, 120, 0, 300, '#5b7690', '#2c435b') : grad(q, 0, 120, 0, 300, '#f4f6f7', '#c4d1db'); q.fill();
+  }
+  function stones(q, r, x, y, w, h, cols) {
+    q.fillStyle = cols[0]; q.fillRect(x, y, w, h);
+    for (let Y = y, row = 0; Y < y + h; Y += 34, row++) for (let X = x - (row % 2) * 30; X < x + w;) {
+      const bw = 44 + r() * 34, c = cols[1 + (r() * (cols.length - 1) | 0)];
+      box(q, X + 1.5, Y + 1.5, bw - 3, 31, 6); q.fillStyle = c; q.fill();
+      q.fillStyle = 'rgba(255,255,255,.05)'; q.fillRect(X + 5, Y + 3, bw - 12, 2); X += bw;
+    }
+  }
+  function planks(q, r, x, y, w, h, cols) {
+    for (let Y = y; Y < y + h; Y += 26) { q.fillStyle = cols[r() * cols.length | 0]; q.fillRect(x, Y, w, 25); q.fillStyle = 'rgba(0,0,0,.35)'; q.fillRect(x, Y + 25, w, 1.5); for (let i = 0; i < w / 60; i++) { q.fillStyle = 'rgba(0,0,0,.12)'; q.fillRect(x + r() * w, Y + 4 + r() * 16, 20 + r() * 50, 1); } }
+  }
+  function room(q, night, r) {
+    const x = -V.w / 2;
+    stones(q, r, x, V.top, V.w, V.h, night ? ['#0f0d0f', '#231f21', '#282325', '#1f1c1f'] : ['#2a2626', '#4a4442', '#524b48', '#443e3d']);
+    if (V.w > 620) for (const s of [-1, 1]) { // на широком экране — окна по бокам
+      const X = s * (V.w / 4 + 95) - 45; q.save(); box(q, X, -170, 90, 120, 8); q.clip(); sky(q, night, r, X, -170, 90, 120); ridge(q, r, X, 90, -70, 50, -50, night ? '#1d2f45' : '#8b9fb0', '#dfe8ee'); q.restore();
+      q.strokeStyle = '#4d3420'; q.lineWidth = 9; box(q, X, -170, 90, 120, 6); q.stroke(); q.lineWidth = 5; q.beginPath(); q.moveTo(X + 45, -170); q.lineTo(X + 45, -50); q.moveTo(X, -110); q.lineTo(X + 90, -110); q.stroke();
+    }
+    const v = q.createRadialGradient(0, 0, 120, 0, 0, Math.max(V.w, V.h) * .7); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.65)'); q.fillStyle = v; q.fillRect(x, V.top, V.w, V.h);
+  }
+  // образец цвета: такой жар и нужен
+  function sample(x, y, r, T, main) {
+    const c = heat(T);
+    if (main) { g.globalCompositeOperation = 'lighter'; glow('warm', x, y, r * 2.2, .5); g.globalCompositeOperation = 'source-over'; }
+    g.fillStyle = '#17120f'; g.beginPath(); g.arc(x, y, r + 5, 0, TAU); g.fill();
+    g.fillStyle = rgb(c); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+    g.lineWidth = main ? 3 : 1.5; g.strokeStyle = main ? '#fff0d0' : 'rgba(255,240,210,.35)'; g.beginPath(); g.arc(x, y, r + 5, 0, TAU); g.stroke();
+    if (main) { g.lineWidth = 3.5; g.lineCap = 'round'; g.strokeStyle = 'rgba(60,20,0,.8)'; g.beginPath(); g.moveTo(x - r * .4, y); g.lineTo(x - r * .08, y + r * .34); g.lineTo(x + r * .45, y - r * .36); g.stroke(); }
+  }
+
+  // ---------- станции ----------
+  // Каждое ремесло — объект с одинаковым набором: load/save (незаконченное дело), hint, acts, step(dt), draw,
+  // down/up (касание). Новое ремесло: такой же объект в ST и кнопка в #nav.
+  const ST = {};
+  let now = 0, press = null; // press — палец на экране: { x, y, t }
+
+  // ===== 1. Добыча =====
+  ST.mine = (() => {
+    const CX = 0, CY = -40, BASK = 196;
+    let M, C; // M — что сохраняется, C — ячейки глыбы (собираются из зерна)
+    let swing = null, warn = 0, fly = [], fall = 0, rise = 0, hits = 0;
+
+    function clip(P, nx, ny, d, tag) {
+      const o = [];
+      for (let i = 0; i < P.length; i++) {
+        const a = P[i], b = P[(i + 1) % P.length], da = a.x * nx + a.y * ny - d, db = b.x * nx + b.y * ny - d;
+        if (da <= 0) o.push(a);
+        if ((da <= 0) !== (db <= 0)) { const k = da / (da - db); o.push({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), t: da <= 0 ? tag : a.t }); }
+      }
+      return o;
+    }
+    function build(seed) {
+      const r = seeded(seed), pts = [], planes = [];
+      const n = 13 + (r() * 4 | 0), wx = 1 + r() * .12;
+      for (let i = 0; i < n; i++) { const a = (i + r() * .6) / n * TAU; planes.push([Math.cos(a), Math.sin(a), 132 + r() * 44 + Math.abs(Math.cos(a)) * 8 * wx]); }
+      for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
+        const p = { x: (x + (y & 1) * .5) * 41 + (r() - .5) * 27, y: y * 38 + (r() - .5) * 25 };
+        if (planes.every((q) => p.x * q[0] + p.y * q[1] < q[2] - 6)) pts.push(p);
+      }
+      const cells = pts.map((p, i) => {
+        let P = [{ x: -260, y: -260, t: -1 }, { x: 260, y: -260, t: -1 }, { x: 260, y: 260, t: -1 }, { x: -260, y: 260, t: -1 }];
+        for (const q of planes) P = clip(P, q[0], q[1], q[2], -1);
+        pts.forEach((q, j) => { if (j !== i && P.length) { const nx = q.x - p.x, ny = q.y - p.y; P = clip(P, nx, ny, (q.x * q.x + q.y * q.y - p.x * p.x - p.y * p.y) / 2, j); } });
+        return { i, x: p.x, y: p.y, P, nb: [...new Set(P.map((v) => v.t).filter((t) => t >= 0))], max: 2.7 + r() * 2.1, l: r(), ore: false, gone: false, dmg: 0, rim: P.some((v) => v.t < 0), start() { return .78 + this.l * .22; } };
+      });
+      cells.forEach((c) => {
+        c.path = c.P.map((v) => [v.x, v.y]);
+        c.edges = c.P.map((v, k) => { const w = c.P[(k + 1) % c.P.length], nx = w.y - v.y, ny = v.x - w.x, L = Math.hypot(nx, ny) || 1, e = v.t < 0 ? 15 : 9, a = (r() - .5) * e / L, b = (r() - .5) * e / L; return { t: v.t, p: [[v.x, v.y], [lerp(v.x, w.x, .33) + nx * a, lerp(v.y, w.y, .33) + ny * a], [lerp(v.x, w.x, .68) + nx * b, lerp(v.y, w.y, .68) + ny * b], [w.x, w.y]] }; });
+        if (c.rim) c.path = c.edges.flatMap((e) => e.t < 0 ? e.p.slice(0, 3) : [e.p[0]]); // край глыбы рваный
+        c.specks = Array.from({ length: 5 }, () => [c.x + (r() - .5) * 26, c.y + (r() - .5) * 24, .6 + r() * 1.6]);
+      });
+      // жилы: две-три цепочки кусков руды внутри глыбы
+      const inner = cells.filter((c) => !c.rim), want = Math.min(inner.length, 4 + (r() * 3 | 0));
+      let have = 0, guard = 0;
+      while (have < want && guard++ < 60) {
+        let c = inner[r() * inner.length | 0], len = 1 + (r() * 3 | 0), from = null;
+        while (c && len-- && have < want) {
+          if (!c.ore) { c.ore = true; have++; c.from = from; c.size = .74 + r() * .2; }
+          from = c.i;
+          const nx = c.nb.map((k) => cells[k]).filter((k) => !k.rim && !k.ore); c = nx[r() * nx.length | 0];
+        }
+      }
+      return cells;
+    }
+    function fresh() { M = { seed: Math.random() * 1e9 | 0, dmg: null, gone: [], pure: {}, done: false, got: 0 }; C = build(M.seed); rise = 1; fall = 0; }
+    const alive = () => C.filter((c) => !c.gone);
+    const open = (c) => c.nb.filter((k) => C[k].gone).length / Math.max(1, c.nb.length);
+
+    function breakCell(c, quiet) {
+      if (c.gone) return;
+      c.gone = true;
+      const col = [128 - c.l * 22, 134 - c.l * 22, 146 - c.l * 20];
+      const pts = c.path.map((p) => [p[0] - c.x, p[1] - c.y]);
+      add({ k: 'rock', x: CX + c.x, y: CY + c.y, vx: c.x * .6 + rnd(-50, 50), vy: rnd(-150, -40), g: 980, a: 0, va: rnd(-4, 4), life: .85, pts, c: rgb(col) });
+      chips(CX + c.x, CY + c.y, quiet ? 3 : 8, col, .9);
+      puff('dust', CX + c.x, CY + c.y, quiet ? 1 : 4, 14, 26);
+    }
+    function settle() { // выпавшие куски руды и повисшие осколки
+      let again = true;
+      while (again) {
+        again = false;
+        for (const c of C) {
+          if (c.gone) continue;
+          if (c.ore && open(c) >= .58) { loose(c); again = true; }
+          else if (!c.ore && c.nb.every((k) => C[k].gone)) { breakCell(c, true); again = true; }
+        }
+      }
+    }
+    function loose(c) {
+      c.gone = true;
+      const q = clamp((M.pure[c.i] === undefined ? c.start() : M.pure[c.i]), .2, 1);
+      const n = fly.length + G.ore.length;
+      fly.push({ x: CX + c.x, y: CY + c.y, vx: rnd(-20, 20) - c.x * .5, vy: rnd(-230, -170), a: 0, va: rnd(-6, 6), path: c.path.map((p) => [(p[0] - c.x) * c.size, (p[1] - c.y) * c.size]), n, t: 0 });
+      G.ore.push({ m: 'iron', q: +q.toFixed(3) }); M.got++;
+      puff('gold', CX + c.x, CY + c.y, 5, 10, 24); sparks(CX + c.x, CY + c.y, 8, .5);
+      counts();
+      if (!C.some((k) => k.ore && !k.gone)) { M.done = true; fall = .5; }
+      save();
+    }
+    function strike(x, y) {
+      const lx = x - CX, ly = y - CY;
+      swing = { x, y, t: 0 };
+      if (M.done || rise > .3) { Snd.dull(); return; }
+      let best = null, bd = 1e9;
+      for (const c of C) if (!c.gone) { const d = Math.hypot(c.x - lx, c.y - ly); if (d < bd) { bd = d; best = c; } }
+      const hole = C.some((c) => c.gone && Math.hypot(c.x - lx, c.y - ly) < bd);
+      if (!best || bd > (hole ? 34 : 60)) { Snd.dull(); puff('dust', x, y, 2, 6); return; }
+      hits++; G.seen.mine = 1; shake = 3.5;
+      if (best.ore) { // по самой руде: искры, звон и потеря чистоты
+        M.pure[best.i] = Math.max(.2, (M.pure[best.i] === undefined ? best.start() : M.pure[best.i]) - .13);
+        Snd.clank(); sparks(x, y, 14, .8); chips(x, y, 4, METALS.iron.ore); warn = 1.8;
+        best.nb.forEach((k) => { C[k].dmg += .35; });
+      } else {
+        const crack = best.dmg > .3; // удар по треснувшему месту сильнее
+        best.dmg += crack ? 1.3 : 1;
+        best.nb.forEach((k) => { C[k].dmg += .22; });
+        let c = best; // трещина бежит дальше, охотнее — к руде
+        for (const p of [.6, .4, .28]) {
+          const to = c.nb.map((k) => C[k]).filter((k) => !k.gone && !k.ore);
+          if (!to.length) break;
+          to.sort((a, b) => (b.nb.some((k) => C[k].ore && !C[k].gone) ? .5 : 0) - (a.nb.some((k) => C[k].ore && !C[k].gone) ? .5 : 0) + rnd(-.6, .6));
+          c = to[0]; c.dmg += p;
+        }
+        Snd.stone(crack); chips(x, y, 9, [142, 148, 160]); puff('dust', x, y, 2, 6, 18, .6);
+        if (Math.random() < .5) sparks(x, y, 4, .5);
+      }
+      const dead = C.filter((k) => !k.gone && !k.ore && k.dmg >= k.max);
+      if (dead.length) { dead.forEach((k) => breakCell(k)); Snd.crumble(); shake = 7; }
+      settle(); save();
+    }
+    function nugget(path, x, y, a, dim) {
+      g.save(); g.translate(x, y); g.rotate(a);
+      const o = METALS.iron.ore, s = METALS.iron.shine;
+      poly(g, path); g.fillStyle = rgb(o); g.fill();
+      path.forEach((p, i) => { const q = path[(i + 1) % path.length], up = -(p[1] + q[1]) - (p[0] + q[0]) * .6, k = clamp(.5 + up / 70); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.lineTo(q[0] * .35, q[1] * .35); g.lineTo(p[0] * .35, p[1] * .35); g.closePath(); g.fillStyle = k > .5 ? rgb(s, (k - .5) * 1.3) : `rgba(50,18,6,${(.5 - k) * 1.1})`; g.fill(); });
+      if (dim) { poly(g, path); g.fillStyle = `rgba(112,117,130,${dim})`; g.fill(); }
+      g.restore();
+    }
+    return {
+      load(w) {
+        if (!w || !Number.isFinite(w.seed) || !Array.isArray(w.gone)) { fresh(); rise = 0; }
+        else {
+          M = { seed: w.seed, gone: [], pure: w.pure && typeof w.pure === 'object' ? w.pure : {}, done: !!w.done, got: num(w.got, 0) };
+          C = build(M.seed);
+          w.gone.forEach((i) => { if (C[i]) C[i].gone = true; });
+          if (Array.isArray(w.dmg)) w.dmg.forEach((d, i) => { if (C[i]) C[i].dmg = num(d, 0); });
+          if (M.done) C.forEach((c) => { c.gone = true; });
+          rise = 0;
+        }
+      },
+      save: () => ({ seed: M.seed, done: M.done, got: M.got, pure: M.pure, gone: C.filter((c) => c.gone).map((c) => c.i), dmg: C.map((c) => +c.dmg.toFixed(2)) }),
+      hint() {
+        if (M.done) return G.ore.length >= ORE_NEED ? 'Руда добыта — пора плавить' : 'Глыба пуста. Нужна ещё руда';
+        if (warn > 0) return 'Бейте рядом: удар по руде её портит';
+        return G.seen.mine && (hits || G.ore.length) ? '' : 'Бейте по камню вокруг руды';
+      },
+      acts() {
+        if (!M.done || fall > 0) return [];
+        const a = [{ label: 'Новая глыба', fn: () => { fresh(); Snd.crumble(); save(); } }];
+        if (G.ore.length >= ORE_NEED) a.unshift({ label: 'Плавить', fn: () => go('smelt') });
+        a[0].main = true; return a;
+      },
+      down: strike, up() {},
+      step(dt) {
+        warn -= dt; rise = Math.max(0, rise - dt * 2);
+        if (swing) { swing.t += dt; if (swing.t > .32) swing = null; }
+        if (fall > 0) { fall -= dt; const a = alive(); if (fall <= 0 && a.length) { a.forEach((c) => breakCell(c, true)); Snd.crumble(); shake = 9; puff('dust', CX, CY + 60, 14, 120, 50, 1.4); } }
+        fly = fly.filter((f) => {
+          f.t += dt; f.vy += 900 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.a += f.va * dt;
+          f.vx += (-f.x * 5 - f.vx * 2) * dt;
+          if (f.y > BASK - 14 && f.vy > 0) { Snd.nugget(f.n); sparks(f.x, BASK - 14, 5, .4); return false; }
+          return true;
+        });
+      },
+      draw() {
+        backdrop('mine', bgMine);
+        const oy = CY + rise * rise * 330;
+        // тень и нутро глыбы
+        g.save(); g.translate(CX, oy);
+        if (!M.done || fall > 0) {
+          g.lineJoin = 'round';
+          for (const c of C) { poly(g, c.path); g.fillStyle = g.strokeStyle = c.rim ? '#3c414d' : '#2c303a'; g.lineWidth = 1.2; g.fill(); g.stroke(); }
+          for (const c of C) if (c.gone) for (const s of c.specks) { g.fillStyle = 'rgba(120,130,150,.18)'; g.fillRect(s[0], s[1], s[2] * 3, s[2]); }
+          const live = alive();
+          g.fillStyle = 'rgba(0,0,0,.4)';
+          for (const c of live) { g.save(); g.translate(5, 8); poly(g, c.path); g.fill(); g.restore(); }
+          for (const c of live) {
+            const lit = clamp(.52 - c.y / 420 - c.x / 640) + c.l * .1;
+            poly(g, c.path); g.fillStyle = g.strokeStyle = rgb([lerp(74, 158, lit), lerp(80, 165, lit), lerp(94, 178, lit)]); g.lineWidth = 1.2; g.fill(); g.stroke();
+            for (const s of c.specks) { g.fillStyle = s[2] > 1.2 ? 'rgba(255,255,255,.13)' : 'rgba(0,0,0,.16)'; g.fillRect(s[0], s[1], s[2] * 2.4, s[2]); }
+          }
+          for (const c of live) if (c.ore) { // жила и кусок руды; чем больше открыт, тем ярче
+            if (c.from !== null && c.from !== undefined && !C[c.from].gone) { const o = C[c.from]; g.strokeStyle = 'rgba(190,112,66,.55)'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(c.x, c.y); g.quadraticCurveTo((c.x + o.x) / 2 + 7, (c.y + o.y) / 2 - 6, o.x, o.y); g.stroke(); }
+            nugget(c.path.map((p) => [(p[0] - c.x) * c.size, (p[1] - c.y) * c.size]), c.x, c.y, 0, .42 * (1 - open(c) * 1.7));
+            const tw = still.matches ? .3 : Math.max(0, Math.sin(now * 1.7 + c.i * 2.3)) ** 8;
+            g.globalCompositeOperation = 'lighter'; glow('gold', c.x - 5, c.y - 6, 15 + tw * 9, .25 + tw * .6); g.globalCompositeOperation = 'source-over';
+          }
+          for (const c of live) for (const e of c.edges) { // трещины и сколы
+            const o = e.t >= 0 ? C[e.t] : null;
+            if (!o || o.gone) { const up = e.p[0][1] + e.p[3][1] < c.y * 2; g.strokeStyle = up ? 'rgba(235,242,250,.6)' : 'rgba(10,14,22,.45)'; g.lineWidth = up ? 2.2 : 1.5; g.beginPath(); (o ? [e.p[0], e.p[3]] : e.p).forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); continue; }
+            if (o.i < c.i) continue;
+            const k = clamp(Math.max(c.ore ? 0 : c.dmg / c.max, o.ore ? 0 : o.dmg / o.max)); if (k < .08) continue;
+            for (const [d, col, w] of [[1.3, `rgba(240,246,255,${.35 * k})`, 1 + k * 1.6], [0, `rgba(12,14,20,${.35 + k * .6})`, .6 + k * 3.2]]) {
+              g.strokeStyle = col; g.lineWidth = w; g.beginPath(); e.p.forEach((p, i) => i ? g.lineTo(p[0] + d, p[1] + d) : g.moveTo(p[0] + d, p[1] + d)); g.stroke();
+            }
+          }
+          // снег на макушке
+          g.strokeStyle = isNight() ? '#a9bfd4' : '#ffffff'; g.lineCap = 'round'; g.lineWidth = 9;
+          for (const c of live) if (c.rim) for (const e of c.edges) if (e.t < 0 && e.p[0][1] < -70 && e.p[3][1] < -70 && Math.abs(e.p[0][1] - e.p[3][1]) < Math.abs(e.p[0][0] - e.p[3][0])) { g.beginPath(); e.p.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); }
+        }
+        g.restore();
+        drift();
+        // корзина
+        const wet = Math.min(9, G.ore.length - fly.length);
+        g.fillStyle = '#2b1b10'; g.beginPath(); g.ellipse(0, BASK - 6, 62, 13, 0, 0, TAU); g.fill();
+        for (let i = 0; i < wet; i++) nugget([[-11, -5], [-2, -11], [10, -7], [12, 4], [1, 9], [-10, 5]], -38 + (i % 5) * 19 + (i > 4 ? 9 : 0), BASK - 9 - (i > 4 ? 9 : 0), i * 1.3, 0);
+        g.beginPath(); g.moveTo(-64, BASK - 6); g.quadraticCurveTo(0, BASK + 16, 64, BASK - 6); g.lineTo(50, BASK + 38); g.quadraticCurveTo(0, BASK + 52, -50, BASK + 38); g.closePath(); g.fillStyle = grad(g, -64, 0, 64, 0, '#8a5a32', '#6b4424', '#4a2d17'); g.fill();
+        g.strokeStyle = 'rgba(30,16,6,.45)'; g.lineWidth = 2; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(i * 17, BASK + 5 - i * i * .9); g.lineTo(i * 14, BASK + 46 - i * i * .8); g.stroke(); }
+        g.strokeStyle = 'rgba(230,180,120,.28)'; g.beginPath(); g.moveTo(-58, BASK + 14); g.quadraticCurveTo(0, BASK + 36, 58, BASK + 14); g.stroke();
+        for (const f of fly) { nugget(f.path, f.x, f.y, f.a, 0); g.globalCompositeOperation = 'lighter'; glow('gold', f.x, f.y, 34, .4); g.globalCompositeOperation = 'source-over'; }
+        if (!G.seen.mine && !swing) { const o = C.find((c) => c.ore && !c.gone), t = o && C[o.nb[0]]; if (t) ring(CX + t.x, CY + t.y); }
+        drawParts();
+        if (swing) { // кирка: удар мгновенный, дальше отскок
+          const k = swing.t / .32; g.save(); g.translate(swing.x, swing.y); g.rotate(.15 + Math.sin(Math.min(1, k * 1.4) * Math.PI / 2) * .9); g.globalAlpha = 1 - k ** 3;
+          g.translate(k * 14, -k * 26);
+          g.strokeStyle = '#6e4322'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(34, -26); g.lineTo(104, 74); g.stroke();
+          g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(12, -34, 44, -40); g.quadraticCurveTo(74, -42, 92, -22); g.quadraticCurveTo(66, -28, 46, -20); g.quadraticCurveTo(20, -14, 0, 0); g.closePath(); g.fillStyle = grad(g, 0, -40, 40, 0, '#d9e0e8', '#6d7784'); g.fill(); g.restore();
+        }
+        snow();
+      },
+      loops() { Snd.loop('wind', .07 + (still.matches ? 0 : Math.sin(now * .5) * .035), 420 + Math.sin(now * .3) * 160); },
+      get dbg() { return { M, C, CX, CY }; }
+    };
+  })();
+
+  function drift() { // сугроб, в котором стоит глыба
+    g.beginPath(); g.moveTo(-V.w / 2, 104); g.quadraticCurveTo(-150, 92, -90, 106); g.quadraticCurveTo(-10, 122, 70, 102); g.quadraticCurveTo(140, 88, V.w / 2, 108); g.lineTo(V.w / 2, 170); g.quadraticCurveTo(0, 210, -V.w / 2, 170); g.closePath();
+    g.fillStyle = isNight() ? grad(g, 0, 96, 0, 175, '#7d98b2', '#547089') : grad(g, 0, 96, 0, 175, '#ffffff', '#eef2f5'); g.fill();
+  }
+
+  // снегопад перед глыбой
+  const flakes = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), z: .4 + Math.random(), p: rnd(TAU) }));
+  function snow() {
+    g.fillStyle = 'rgba(255,255,255,.8)';
+    for (const f of flakes) {
+      const t = still.matches ? 0 : now;
+      const y = V.top + ((f.y + t * .035 * f.z) % 1) * V.h, x = -V.w / 2 + ((f.x + t * .012 * f.z + Math.sin(t * .7 + f.p) * .012 + 1) % 1) * V.w;
+      g.beginPath(); g.arc(x, y, f.z * 1.9, 0, TAU); g.fill();
+    }
+  }
+
+  // ===== 2. Плавка =====
+  ST.smelt = (() => {
+    const MOLD = { x: 42, y: 118, w: 212, h: 62 }, CAP = 1.25; // металла с запасом: лить до краёв и остановиться
+    let W, bel = 1, move = 0, gust = 0, quiet = 0, ping = 0, flow = 0;
+    const blank = () => ({ ph: 'melt', on: false, m: 'iron', q: 1, T: .22, melt: 0, good: 0, bad: 0, pumps: 0, tilt: 0, rem: 1, fill: 0, spill: 0, cool: 0, wind: rnd(4, 9), sz: Array.from({ length: ORE_NEED }, () => rnd(.8, 1.15)) });
+    const metal = () => METALS[W.m];
+    const zone = () => W.T >= metal().lo && W.T <= metal().hi;
+    function begin() { // руда ложится в тигель с первым нажатием на мехи
+      const t = G.ore.splice(0, ORE_NEED); W.on = true; W.m = METALS[t[0].m] ? t[0].m : 'iron';
+      W.q = t.reduce((s, o) => s + num(o.q, .7), 0) / t.length; counts(); save();
+    }
+    function finish() {
+      const melt = clamp(1 - W.bad * .13), pour = clamp(1 - W.spill * 3.2 - Math.max(0, .92 - W.fill) * 2);
+      const q = clamp(W.q * .4 + melt * .3 + pour * .3);
+      G.ing.push({ m: W.m, q: +q.toFixed(3) }); W.ph = 'done'; W.out = q; counts(); saveNow();
+      Snd.anvil(.2); Snd.good(); puff('fog', MOLD.x, MOLD.y, 8, 60, 30); sparks(MOLD.x, MOLD.y, 16, .8); shake = 5;
+    }
+    const lump = (x, y, r, k, T) => {
+      const c = heat(T * .92), o = METALS.iron.ore, m = clamp(T * 1.7);
+      const p = Array.from({ length: 7 }, (_, i) => { const a = i / 7 * TAU + k, R = r * (.86 + .2 * Math.sin(i * 2.4 + k * 3)); return [x + Math.cos(a) * R, y + Math.sin(a) * R * .86]; });
+      poly(g, p); g.fillStyle = rgb([lerp(o[0], c[0], m), lerp(o[1], c[1], m), lerp(o[2], c[2], m)]); g.fill();
+      g.strokeStyle = 'rgba(40,10,0,.35)'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = 'rgba(255,240,210,.22)'; g.beginPath(); g.ellipse(x - r * .25, y - r * .35, r * .4, r * .2, -.4, 0, TAU); g.fill();
+    };
+    // тигель в разрезе; (lx, ly) — носик, вокруг него тигель и наклоняется
+    const SH = [[-146, 0], [-122, 82], [-98, 104], [-48, 104], [-24, 82], [0, 0]];
+    function crucible(lx, ly, a, level, T) {
+      const c = Math.cos(a), s = Math.sin(a), wy = SH.map((p) => p[0] * s + p[1] * c), lo = Math.max(...wy), hi = Math.min(...wy);
+      const raw = lo - level * .8 * (lo - hi), y = Math.max(raw, 0);
+      g.save(); g.translate(lx, ly); g.rotate(a);
+      g.beginPath(); g.moveTo(-158, -8); g.lineTo(-134, 90); g.quadraticCurveTo(-126, 118, -98, 119); g.lineTo(-48, 119); g.quadraticCurveTo(-20, 118, -12, 90); g.lineTo(9, -7); g.lineTo(0, 0); SH.slice(0, -1).reverse().forEach((p) => g.lineTo(p[0], p[1])); g.closePath();
+      const w = heat(.2 + T * .42); g.fillStyle = grad(g, -158, 0, 9, 0, '#4a4040', rgb([w[0] * .55 + 40, w[1] * .5 + 34, w[2] * .4 + 32]), '#3b3234'); g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.stroke();
+      poly(g, SH); g.fillStyle = '#1d1210'; g.fill(); g.clip(); g.rotate(-a);
+      return { y, raw, done() { g.restore(); } };
+    }
+    function liquid(y, T, wave) {
+      const c = heat(T), d = heat(T - .14);
+      g.beginPath(); g.moveTo(-220, y);
+      for (let x = -220; x <= 120; x += 12) g.lineTo(x, y + (still.matches ? 0 : Math.sin(x * .07 + now * 3) * wave + Math.sin(x * .13 - now * 4.3) * wave * .6));
+      g.lineTo(120, 220); g.lineTo(-220, 220); g.closePath(); g.fillStyle = grad(g, 0, y, 0, y + 110, rgb(c), rgb(d)); g.fill();
+      g.strokeStyle = 'rgba(255,250,220,.5)'; g.lineWidth = 2.5; g.stroke();
+    }
+    function coals(cx, y, w, rows, T) {
+      for (let r = 0; r < rows; r++) for (let i = 0; i < w / 17; i++) {
+        const x = cx - w / 2 + i * 17 + (r % 2) * 8, h = clamp(T * .8 + .06 + flick(i * 3 + r * 7) * .07, 0, 1), c = heat(h);
+        g.fillStyle = rgb([c[0] * .9, c[1] * .85, c[2] * .8]); g.beginPath(); g.ellipse(x, y + r * 11 + Math.sin(i * 5 + r) * 3, 11, 8.5, i, 0, TAU); g.fill(); g.strokeStyle = 'rgba(15,6,4,.55)'; g.lineWidth = 2; g.stroke();
+      }
+    }
+    function bgSmelt(q, night, r) {
+      room(q, night, r);
+      planks(q, r, -V.w / 2, 226, V.w, V.bot - 226, ['#3a2617', '#432c1a', '#35220f']);
+      // тело горна
+      q.beginPath(); q.moveTo(-160, 230); q.lineTo(-150, -60); q.quadraticCurveTo(-140, -176, -70, -196); q.lineTo(-62, V.top); q.lineTo(62, V.top); q.lineTo(70, -196); q.quadraticCurveTo(140, -176, 150, -60); q.lineTo(160, 230); q.closePath();
+      q.save(); q.clip(); stones(q, r, -170, V.top, 340, 230 - V.top, ['#1c1513', '#6b574b', '#5d4a40', '#755f51', '#634f45']); q.fillStyle = grad(q, -160, 0, 160, 0, 'rgba(0,0,0,.4)', 'rgba(0,0,0,0)', 'rgba(0,0,0,.5)'); q.fillRect(-170, V.top, 340, 700); q.restore();
+      q.beginPath(); q.moveTo(-120, 84); q.lineTo(-120, -40); q.arc(0, -40, 120, Math.PI, 0); q.lineTo(120, 84); q.closePath(); q.fillStyle = '#120a08'; q.fill(); q.lineWidth = 14; q.strokeStyle = '#8a7060'; q.stroke(); q.lineWidth = 2; q.strokeStyle = 'rgba(0,0,0,.4)'; q.stroke();
+    }
+    const flameT = () => W.ph === 'melt' ? W.T : .35;
+    return {
+      load(w) {
+        W = blank();
+        if (w && ['melt', 'pour', 'cool', 'done'].includes(w.ph) && w.on) { for (const k in W) if (typeof w[k] === typeof W[k]) W[k] = w[k]; for (const k of ['T', 'melt', 'fill', 'rem', 'q', 'bad', 'spill']) W[k] = num(W[k], .5); if (!METALS[W.m]) W.m = 'iron'; if (Array.isArray(w.sz) && w.sz.length === ORE_NEED) W.sz = w.sz.map((v) => num(v, 1)); W.tilt = 0; W.out = num(w.out, W.q); }
+        move = W.ph === 'melt' ? 0 : 1; bel = 1;
+      },
+      save: () => W,
+      hint() {
+        if (W.ph === 'melt') {
+          if (!W.on) return G.ore.length < ORE_NEED ? `Нужно ${ORE_NEED} куска руды` : 'Качайте мехи: жмите и отпускайте';
+          if (W.T > metal().hi) return 'Жарко, металл горит — подождите';
+          if (zone()) return quiet < 5 ? 'Вот он, нужный цвет. Держите' : '';
+          return W.T < metal().lo && W.pumps > 3 ? (W.melt > 0 ? 'Остывает — качайте' : 'Доведите до цвета с галочкой') : '';
+        }
+        if (W.ph === 'pour') return W.spill > .02 && W.fill >= .9 ? 'Через край! Отпустите' : W.fill > .7 ? 'Плавнее, до черты' : W.fill > 0 ? '' : 'Держите палец — металл польётся';
+        if (W.ph === 'done') return 'Слиток готов: ' + (W.out > .85 ? 'чистый' : W.out > .65 ? 'хороший' : 'с примесями');
+        return '';
+      },
+      acts() {
+        if (W.ph === 'done') return [{ label: 'Ковать', main: true, fn: () => { W = blank(); move = 0; go('forge'); } }, { label: 'Ещё плавка', fn: () => { W = blank(); move = 0; save(); } }];
+        return !W.on && G.ore.length < ORE_NEED ? [{ label: 'За рудой', main: true, fn: () => go('mine') }] : [];
+      },
+      down() {
+        if (W.ph === 'melt') {
+          if (!W.on) { if (G.ore.length < ORE_NEED) { Snd.dull(); return; } begin(); }
+          W.pumps++; Snd.wood();
+        } else if (W.ph === 'cool') W.cool = Math.max(W.cool, 1.6);
+      },
+      up() { if (W.ph === 'melt' && bel < .5) Snd.wood(); save(); },
+      step(dt) {
+        const held = !!press; let air = 0;
+        if (W.ph === 'melt') {
+          const b = bel; bel = held && W.on ? Math.max(0, bel - dt * 3.2) : Math.min(1, bel + dt * 2.6);
+          air = Math.max(0, b - bel);
+          if (W.on) {
+            W.T = clamp(W.T + air * .115 - (W.T - .16) * .115 * dt, .1, 1.1);
+            W.wind -= dt; if (W.wind < 0) { W.wind = rnd(6, 12); gust = 1; } // сквозняк
+            if (gust > 0) { gust -= dt; W.T -= dt * .05; }
+            if (air && Math.random() < .7) add({ k: 'flame', x: rnd(-90, 90), y: 60, vx: rnd(-20, 20), vy: rnd(-190, -90), r: rnd(20, 42), life: rnd(.3, .6) });
+            const k = W.T > metal().lo - .16 ? W.T >= metal().lo ? 1 : .4 : 0;
+            W.melt = Math.min(1, W.melt + dt * k / 13);
+            if (zone()) { W.good += dt; quiet += dt; ping -= dt; if (Math.random() < dt * 9) add({ k: 'puff', s: 'gold', x: rnd(-60, 60), y: -40, vy: rnd(-70, -30), r: rnd(3, 7), life: 1.2, al: .9 }); if (ping < 0) { ping = 1.1; Snd.blub(); } }
+            if (W.T > metal().hi) { W.bad += dt * (W.T - metal().hi) * 12; if (Math.random() < dt * 26) sparks(rnd(-50, 50), -40, 3, .9, 1); }
+            if (W.melt >= 1 && !held) { W.ph = 'pour'; W.T = Math.max(W.T, .7); move = 0; Snd.good(); save(); }
+          }
+          if (Math.random() < dt * (2 + W.T * 12)) { Snd.crackle(); if (Math.random() < .4) sparks(rnd(-90, 90), 55, 2, .5, .8); }
+        } else if (W.ph === 'pour') {
+          move = Math.min(1, move + dt * 1.5); flow = 0;
+          if (move >= 1) {
+            const c = Math.cos(W.tilt), s = Math.sin(W.tilt), wy = SH.map((p) => p[0] * s + p[1] * c), lo = Math.max(...wy), hi = Math.min(...wy);
+            const over = -(lo - W.rem * .8 * (lo - hi));
+            if (W.rem > 0 && over > 0) flow = clamp(over / 34, .12, 1);
+            W.tilt = clamp(W.tilt + (held ? (flow ? .26 : .75) : -1.15) * dt, 0, 1.75);
+            if (flow) {
+              const v = Math.min(W.rem * CAP, flow * .3 * dt); W.rem = Math.max(0, W.rem - v / CAP);
+              const sp = Math.max(0, W.fill + v - 1); W.fill = Math.min(1, W.fill + v); W.spill += sp;
+              if (Math.random() < dt * 30) sparks(MOLD.x - 10, MOLD.y + 28 - W.fill * 56, 1, .45);
+              if (sp && Math.random() < dt * 40) sparks(MOLD.x + (Math.random() < .5 ? -1 : 1) * MOLD.w / 2, MOLD.y - 28, 2, .5);
+              if (W.rem < .004) W.rem = 0;
+            }
+            if (!flow && !held && (W.fill >= .9 || W.rem <= 0)) { W.ph = 'cool'; W.cool = 0; save(); }
+          }
+        } else if (W.ph === 'cool') { W.cool += dt; if (Math.random() < dt * 10) puff('fog', MOLD.x, MOLD.y - 30, 1, 80, 20); if (W.cool > 2.4) finish(); }
+        Snd.loop('air', air ? Math.min(.5, air / dt * .11) : 0, 500 + (1 - bel) * 700);
+        Snd.loop('pour', flow * .3, 900 + W.fill * 1500);
+      },
+      loops() { Snd.loop('fire', .16 + flameT() * .3); },
+      draw() {
+        backdrop('smelt', bgSmelt);
+        const T = flameT(), away = W.ph === 'melt' ? 0 : W.ph === 'pour' ? smooth(0, 1, move) : 1;
+        g.save(); g.beginPath(); g.moveTo(-120, 84); g.lineTo(-120, -40); g.arc(0, -40, 120, Math.PI, 0); g.lineTo(120, 84); g.closePath(); g.clip();
+        g.globalCompositeOperation = 'lighter'; glow('warm', 0, 40, 190, T * 1.1); glow('hot', 0, 60, 130, T * T * .9); g.globalCompositeOperation = 'source-over';
+        coals(0, 50, 250, 4, T);
+        g.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 9; i++) { const h = (30 + T * 95) * (1 + flick(i * 3.7) * .35), x = -100 + i * 25 + (gust > 0 ? 18 : 0); glow('warm', x, 46 - h * .35, h * .55, T * .7); }
+        g.globalCompositeOperation = 'source-over';
+        if (away < .5) {
+          const c = crucible(73, -62, 0, W.melt, W.on ? W.T : .1); // до середины плавки куски сидят в расплаве
+          if (W.on || G.ore.length >= ORE_NEED) {
+            const n = W.sz.length, t = W.on ? W.T : .1;
+            if (W.melt > .02) liquid(c.y, W.T, 1.6);
+            for (let i = 0; i < n; i++) { const m = clamp(W.melt * (n * .55 + 1) - i * .55); if (m >= 1) continue; lump(-104 + i % 2 * 56 + (i > 1 ? 14 : 0), 78 - (i > 1 ? 40 : 0) + m * 14 - (W.melt > .3 ? 10 : 0), 27 * W.sz[i] * (1 - m) ** .5, i * 1.7, t); }
+          }
+          c.done();
+          g.globalCompositeOperation = 'lighter'; glow('warm', 0, -30, 120, W.on ? smooth(.3, .9, W.T) * .5 : 0); g.globalCompositeOperation = 'source-over';
+        }
+        g.restore();
+        // отсвет на стенах
+        g.globalCompositeOperation = 'lighter'; glow('warm', 0, 20, 330, T * .24 * (1 + flick(1) * .15)); g.globalCompositeOperation = 'source-over';
+        if (W.ph === 'melt') {
+          const m = metal();
+          sample(-166, -118, 12, m.hi + .2); sample(-166, -62, 21, (m.lo + m.hi) / 2, true); sample(-166, -6, 12, m.lo - .17);
+          // мехи
+          const top = 212 - 22 - bel * 66;
+          g.fillStyle = '#2a1a10'; box(g, -14, 84, 28, top - 84 > 6 ? top - 84 : 6, 5); g.fill(); g.fillStyle = '#4b4642'; box(g, -10, 82, 20, 26, 4); g.fill();
+          g.beginPath(); g.moveTo(-84, top); const nn = 5;
+          for (let i = 1; i <= nn * 2; i++) g.lineTo(-84 + (i % 2 ? 13 : 0), lerp(top, 214, i / (nn * 2)));
+          for (let i = nn * 2; i >= 0; i--) g.lineTo(84 - (i % 2 ? 13 : 0), lerp(top, 214, i / (nn * 2)));
+          g.closePath(); g.fillStyle = grad(g, -84, 0, 84, 0, '#7a3f22', '#a55a32', '#5b2c16'); g.fill(); g.strokeStyle = 'rgba(30,10,0,.5)'; g.lineWidth = 2;
+          for (let i = 1; i < nn * 2; i++) { const y = lerp(top, 214, i / (nn * 2)), d = i % 2 ? 71 : 84; g.beginPath(); g.moveTo(-d, y); g.lineTo(d, y); g.stroke(); }
+          for (const y of [top - 14, 212]) { box(g, -96, y, 192, 17, 7); g.fillStyle = grad(g, 0, y, 0, y + 17, '#b17a45', '#6e4522'); g.fill(); g.strokeStyle = 'rgba(30,14,4,.6)'; g.lineWidth = 1.5; g.stroke(); }
+          box(g, -26, top - 24, 52, 13, 6); g.fillStyle = '#d09a5c'; g.fill();
+          if (!W.on && G.ore.length >= ORE_NEED) ring(0, top - 12, 40);
+        } else {
+          const k = smooth(0, 1, move), out = W.ph === 'done';
+          g.fillStyle = `rgba(8,5,4,${.45 * k})`; g.fillRect(-V.w / 2, V.top, V.w, V.h);
+          const my = MOLD.y + (1 - k) * 200, hw = MOLD.w / 2, hh = MOLD.h / 2;
+          const Tm = W.ph === 'pour' ? .86 : W.ph === 'cool' ? lerp(.86, .4, W.cool / 2.4) : .1;
+          g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(MOLD.x, my + 58, 150, 16, 0, 0, TAU); g.fill();
+          if (!out) {
+            box(g, MOLD.x - hw - 26, my - hh - 4, MOLD.w + 52, MOLD.h + 34, 10); g.fillStyle = grad(g, 0, my - 40, 0, my + 60, '#8d7763', '#54443a'); g.fill();
+            poly(g, [[MOLD.x - hw, my - hh - 4], [MOLD.x + hw, my - hh - 4], [MOLD.x + hw - 14, my + hh], [MOLD.x - hw + 14, my + hh]]); g.save(); g.fillStyle = '#1b1210'; g.fill(); g.clip();
+            if (W.fill > 0) { const y = my + hh - W.fill * (MOLD.h - 2); g.fillStyle = grad(g, 0, y, 0, my + hh, rgb(heat(Tm)), rgb(heat(Tm - .14))); g.fillRect(MOLD.x - hw, y + (flow && !still.matches ? Math.sin(now * 20) : 0), MOLD.w, 90); g.fillStyle = 'rgba(255,250,220,.6)'; g.fillRect(MOLD.x - hw, y, MOLD.w, 2.5); }
+            g.restore();
+            g.strokeStyle = '#ffe9bd'; g.lineWidth = 3; g.setLineDash([10, 7]); g.beginPath(); g.moveTo(MOLD.x - hw + 2, my - hh + 5); g.lineTo(MOLD.x + hw - 2, my - hh + 5); g.stroke(); g.setLineDash([]);
+            if (W.spill > .004) for (const s of [-1, 1]) { const L = Math.min(56, 10 + W.spill * 300); g.strokeStyle = rgb(heat(Tm - .05)); g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(MOLD.x + s * (hw - 4), my - hh - 4); g.lineTo(MOLD.x + s * (hw + 14), my - hh - 4); g.lineTo(MOLD.x + s * (hw + 20), my - hh + L); g.stroke(); }
+            g.globalCompositeOperation = 'lighter'; glow('warm', MOLD.x, my, 190, W.fill * smooth(.3, .9, Tm) * .55); g.globalCompositeOperation = 'source-over';
+          } else {
+            box(g, -150, my + 34, 300, 20, 5); g.fillStyle = grad(g, 0, my + 34, 0, my + 54, '#9a6a3c', '#6e4522'); g.fill(); for (const x of [-126, 108]) { box(g, x, my + 54, 18, 60, 3); g.fillStyle = '#4f311a'; g.fill(); }
+            ingot(8, my + 8, 1.1);
+          }
+          if (W.ph === 'pour') {
+            const lx = lerp(73, 4, k), ly = lerp(-62, -92, k), T = .9;
+            if (flow) { const y1 = my + hh - W.fill * MOLD.h, x1 = lx + 18 + flow * 26; g.lineCap = 'round';
+              for (const [w, a, tt] of [[22, .25, .6], [9, 1, .8], [4, 1, 1]]) { g.strokeStyle = rgb(heat(tt), a); g.lineWidth = w * (.45 + flow * .75); g.beginPath(); g.moveTo(lx - 5, ly + 1); g.quadraticCurveTo(x1, ly + 6, x1, Math.max(ly + 20, y1)); g.stroke(); } }
+            const c = crucible(lx, ly, W.tilt, W.rem, T); if (W.rem > 0) liquid(c.y, T, flow ? 1.4 : .8); c.done();
+            g.strokeStyle = '#2b2624'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(-V.w / 2 - 10, ly - 26); g.lineTo(lx - 73 * Math.cos(W.tilt) - 80 * Math.sin(W.tilt) * .2, ly + 50 * Math.cos(W.tilt) - 73 * Math.sin(W.tilt)); g.stroke();
+            g.globalCompositeOperation = 'lighter'; glow('warm', lx - 60, ly + 20, 150, .4 * W.rem); g.globalCompositeOperation = 'source-over';
+            if (move >= 1 && !W.fill && !press) ring(MOLD.x, 0, 40);
+          }
+        }
+        drawParts();
+      },
+      get dbg() { return { W, zone: zone(), get flow() { return flow; } }; }
+    };
+  })();
+  function ingot(x, y, k) {
+    g.save(); g.translate(x, y); g.scale(k, k);
+    poly(g, [[-96, -16], [78, -16], [96, 26], [-112, 26]]); g.fillStyle = grad(g, 0, -16, 0, 26, '#8f97a3', '#565c68'); g.fill();
+    poly(g, [[-96, -16], [-82, -34], [90, -34], [78, -16]]); g.fillStyle = grad(g, -90, 0, 90, 0, '#c3cad4', '#e8edf3', '#a4acb8'); g.fill();
+    poly(g, [[78, -16], [90, -34], [108, 4], [96, 26]]); g.fillStyle = '#454b57'; g.fill(); g.restore();
+  }
+
+  // ===== 3. Ковка =====
+  // Металл — сетка толщин GW × GH, ячейка 3 точки. Удар выдавливает толщину из-под молота к соседям; объём сохраняется.
+  const GW = 112, GH = 64, CELL = 3, N = GW * GH, PX = GW * 3, PY = GH * 3;
+  const metalLut = (() => { const a = new Uint8ClampedArray(301 * 3); for (let i = 0; i <= 300; i++) { const c = heat(i / 200); a.set(c, i * 3); } return a; })();
+  function painter() { // рисует сетку толщин как кусок металла: свет по рельефу, цвет по жару
+    const c = document.createElement('canvas'); c.width = PX; c.height = PY;
+    const q = c.getContext('2d'), im = q.createImageData(PX, PY), H = new Float32Array(PX * PY);
+    return {
+      c,
+      relief(t) {
+        for (let y = 0; y < PY; y++) {
+          const v = Math.max(0, Math.min(GH - 1.001, (y + .5) / 3 - .5)), y0 = v | 0, fy = v - y0;
+          for (let x = 0; x < PX; x++) {
+            const u = Math.max(0, Math.min(GW - 1.001, (x + .5) / 3 - .5)), x0 = u | 0, fx = u - x0, i = y0 * GW + x0;
+            H[y * PX + x] = (t[i] * (1 - fx) + t[i + 1] * fx) * (1 - fy) + (t[i + GW] * (1 - fx) + t[i + GW + 1] * fx) * fy;
+          }
+        }
+      },
+      paint(T, polish) {
+        const d = im.data, hotK = smooth(.24, .6, T), base = polish ? 1.22 : .8;
+        for (let y = 1; y < PY - 1; y++) for (let x = 1; x < PX - 1; x++) {
+          const p = y * PX + x, h = H[p], o = p * 4;
+          if (h < .16) { d[o + 3] = 0; continue; }
+          const nx = H[p - 1] - H[p + 1], ny = H[p - PX] - H[p + PX];
+          let l = .62 - (nx * .55 + ny * .85) * (polish ? 1.5 : 1.15);
+          l = l < .16 ? .16 : l > 1.25 ? 1.25 : l;
+          const tt = T + (h > 2 ? 2 : h) * .035 - .05, i = Math.max(0, Math.min(300, tt * 200 | 0)) * 3, k = .52 + l * .76, b = l * base, e = h < .5 ? .8 : 1;
+          d[o] = (metalLut[i] * k * hotK + 178 * b * (1 - hotK)) * e;
+          d[o + 1] = (metalLut[i + 1] * k * hotK + 186 * b * (1 - hotK)) * e;
+          d[o + 2] = (metalLut[i + 2] * k * hotK + 200 * b * (1 - hotK)) * e;
+          d[o + 3] = h > .34 ? 255 : (h - .16) * 1416;
+        }
+        q.putImageData(im, 0, 0);
+      }
+    };
+  }
+  const contour = (kind, sx, sy) => { const p = new Path2D(); p.addPath(new Path2D(THINGS[kind].d), new DOMMatrix([sx, 0, 0, sy, 0, 0])); return p; };
+  function maskOf(path) {
+    const c = document.createElement('canvas'); c.width = GW; c.height = GH; const q = c.getContext('2d', { willReadFrequently: true });
+    q.setTransform(1 / CELL, 0, 0, 1 / CELL, GW / 2, GH / 2); q.fill(path);
+    const d = q.getImageData(0, 0, GW, GH).data, m = new Float32Array(N); for (let i = 0; i < N; i++) m[i] = d[i * 4 + 3] / 255; return m;
+  }
+  // рукояти: часть под металлом и часть поверх
+  function handle(q, kind, over) {
+    const wood = grad(q, 0, -14, 0, 18, '#a4703f', '#7b4d27', '#4b2c14');
+    const grip = (x0, x1, r) => { box(q, x0, -r, x1 - x0, r * 2, r * .7); q.fillStyle = wood; q.fill(); q.strokeStyle = 'rgba(30,14,4,.6)'; q.lineWidth = 1.5; q.stroke(); };
+    if (kind === 'axe') { if (!over) { box(q, -72, -92, 26, 190, 10); q.fillStyle = grad(q, -72, 0, -46, 0, '#a4703f', '#7b4d27', '#4b2c14'); q.fill(); } }
+    else if (kind === 'spear') { if (over) { grip(-172, -100, 11); q.fillStyle = '#c9a25a'; box(q, -108, -14, 13, 28, 4); q.fill(); } }
+    else if (over) { grip(-154, -64, 16); q.fillStyle = '#c9a25a'; box(q, -72, -18, 11, 36, 4); q.fill(); for (const x of [-132, -92]) { q.beginPath(); q.arc(x, 0, 3.4, 0, TAU); q.fill(); } }
+  }
+  // форма вещи для полки: сетка вдвое реже, по знаку на ячейку
+  const pack = (t) => { let s = ''; for (let y = 0; y < GH; y += 2) for (let x = 0; x < GW; x += 2) { const i = y * GW + x; s += String.fromCharCode(40 + Math.min(80, Math.round((t[i] + t[i + 1] + t[i + GW] + t[i + GW + 1]) * 8))); } return s; };
+  const unpack = (s) => { // растягиваем плавно и шлифуем: бугры ниже, чем были под молотом
+    const w = GW / 2, h = GH / 2, v = (x, y) => Math.max(0, num(s.charCodeAt(clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1)), 40) - 40) / 32, t = new Float32Array(N);
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const a = (x - .5) / 2, b = (y - .5) / 2, i = Math.floor(a), j = Math.floor(b), p = a - i, q = b - j, z = lerp(lerp(v(i, j), v(i + 1, j), p), lerp(v(i, j + 1), v(i + 1, j + 1), p), q); t[y * GW + x] = z > .8 ? .8 + (z - .8) * .4 : z; }
+    return t;
+  };
+  let thumbPaint = null;
+  function drawThing(canvas, th) {
+    canvas.width = 680; canvas.height = 400;
+    const q = canvas.getContext('2d'); q.setTransform(1.9, 0, 0, 1.9, 340, 200);
+    if (!THINGS[th.k]) return;
+    thumbPaint = thumbPaint || painter(); thumbPaint.relief(unpack(String(th.s || ''))); thumbPaint.paint(0, true);
+    handle(q, th.k, false); q.drawImage(thumbPaint.c, -PX / 2, -PY / 2); handle(q, th.k, true);
+  }
+
+  ST.forge = (() => {
+    const R = 27, FIRE = -128, TUB = 126;
+    let F, t = new Float32Array(N), d = new Float32Array(N), mask = new Float32Array(N), path = null, area = 1;
+    let P = null, dirty = true, paintedT = -1, pos = 0, ham = null, cover = 0, over = 0, coldWarn = 0, early = 0, marks = [], wasReady = false, inWater = 0;
+    const blank = () => ({ ph: 'none', k: '', sx: 1, sy: 1, T: .2, iq: .7, m: 'iron', hits: 0, cold: 0, burn: 0, qT: -1 });
+    const metal = () => METALS[F.m] || METALS.iron;
+    function shape() { path = contour(F.k, F.sx, F.sy); mask = maskOf(path); area = mask.reduce((a, b) => a + b, 0); }
+    function setup(avoid) { // новая заготовка: брусок того же объёма, что и вещь
+      const ks = Object.keys(THINGS).filter((k) => k !== avoid);
+      F.k = ks[rnd(ks.length) | 0]; F.sx = rnd(.92, 1.06); F.sy = rnd(.92, 1.08); shape();
+      let cx = 0, cy = 0; for (let i = 0; i < N; i++) { cx += (i % GW) * mask[i]; cy += (i / GW | 0) * mask[i]; } cx /= area; cy /= area;
+      const TH = 2.1, ratio = rnd(2.3, 3), hh = Math.sqrt(area * 1.03 / TH / ratio) / 2, hw = hh * ratio;
+      for (let i = 0; i < N; i++) { const x = Math.abs((i % GW) - cx) - hw, y = Math.abs((i / GW | 0) - cy) - hh; t[i] = TH * clamp(.5 - Math.max(x, y) / 1.6); }
+      d.set(t); dirty = true; marks = []; measure();
+    }
+    function take() {
+      const g0 = G.ing.shift(); if (!g0) return;
+      const kind = F.k, keep = { k: F.k, sx: F.sx, sy: F.sy }; F = Object.assign(blank(), keep, { ph: 'work', iq: num(g0.q, .7), m: METALS[g0.m] ? g0.m : 'iron' });
+      if (!kind) setup(); counts(); save();
+    }
+    function measure() {
+      let c = 0, o = 0;
+      for (let i = 0; i < N; i++) { c += mask[i] * smooth(.25, .6, t[i]); o += (1 - mask[i]) * smooth(.3, .6, t[i]); }
+      cover = c / area; over = o / area;
+    }
+    const ready = () => cover >= .9;
+    function strike(x, y) {
+      const T = F.T, soft = smooth(.36, .68, T), give = THINGS[F.k].pow || 1, cx = x / CELL + GW / 2 - .5, cy = y / CELL + GH / 2 - .5, r = R / CELL;
+      ham = { x, y, t: 0 }; shake = 4;
+      let near = 0; const x0 = Math.max(1, cx - r * 2.3 | 0), x1 = Math.min(GW - 2, cx + r * 2.3 | 0), y0 = Math.max(1, cy - r * 2.3 | 0), y1 = Math.min(GH - 2, cy + r * 2.3 | 0);
+      let vol = 0;
+      for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+        const k = j * GW + i, D = Math.hypot(i - cx, j - cy) / r; if (D >= 1 || t[k] < .02) continue;
+        near++;
+        const f = (1 - D * D * .75) * soft, m = mask[k], extra = Math.max(0, t[k] - lerp(0, .92, m)), v = extra * f * (m > .5 ? .68 * give : .8) + Math.min(t[k], 1) * f * .035;
+        t[k] -= v; vol += v;
+      }
+      if (near < 6) { Snd.dull(); chips(x, y, 3, [90, 94, 104], .5); return; }
+      if (T < .42) { F.cold++; coldWarn = 1.6; Snd.anvil(T); sparks(x, y, 3, .5, .6); shake = 6; save(); return; }
+      // куда металлу течь: расстояние по контуру до ближайшего пустого места
+      const far = new Int16Array(N).fill(999), qu = []; for (let k = 0; k < N; k++) if (mask[k] > .5 && t[k] < .5) { far[k] = 0; qu.push(k); }
+      for (let a = 0; a < qu.length; a++) { const k = qu[a]; for (const n of [k - 1, k + 1, k - GW, k + GW]) if (far[n] === 999 && mask[n] > .3) { far[n] = far[k] + 1; qu.push(n); } }
+      F.hits++; F.T -= .007; Snd.anvil(T);
+      // выдавленное уходит кольцом вокруг молота, охотнее туда, где контур ещё пуст
+      const steps = 7;
+      for (let s = 0; s < steps && vol > 1e-4; s++) {
+        const part = vol / (steps - s), to = []; let sum = 0;
+        for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+          const k = j * GW + i, D = Math.hypot(i - cx, j - cy) / r; if (D > 2.2) continue;
+          const nb = Math.max(t[k], t[k - 1], t[k + 1], t[k - GW], t[k + GW]); if (nb < .3) continue;
+          const m = mask[k], need = Math.max(0, 1.08 - t[k]), pull = Math.exp(-Math.min(far[k], 60) / 7);
+          const w = (m * need * 5 * (.12 + pull) + (t[k] < 2.3 ? m * .8 * pull : 0) + (1 - m) * need * .03) * (D < .55 ? .15 : 1) * (1 - D / 2.4);
+          if (w > 0) { to.push(k, w); sum += w; }
+        }
+        if (!sum) break;
+        for (let a = 0; a < to.length; a += 2) t[to[a]] += part * to[a + 1] / sum;
+        vol -= part;
+      }
+      if (vol > 1e-4) for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const k = j * GW + i; if (t[k] > .3 && Math.hypot(i - cx, j - cy) < r) t[k] += vol / near; }
+      // лёгкое сглаживание, чтобы края были кованые, а не рваные
+      const c = t.slice();
+      for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const k = j * GW + i; const e = (c[k - 1] + c[k + 1] + c[k - GW] + c[k + GW]) / 4 - c[k]; t[k] += e * .16 * soft; }
+      dirty = true; measure();
+      sparks(x, y, 10 + T * 14 | 0, .75 + T * .3, T); if (Math.random() < .7) chips(x, y, 3, [58, 46, 44], .7);
+      if (ready() && !wasReady) { wasReady = true; Snd.good(); }
+      save();
+    }
+    function finish() {
+      const mt = metal(), [a, b] = mt.quench, T = F.qT;
+      const form = clamp(smooth(.76, .985, cover) - over * 1.3), fire = clamp(1 - F.burn * .22 - F.cold * .035);
+      const quench = clamp(1 - Math.max(0, a - T, T - b) * 3.4);
+      const q = clamp(F.iq * .25 + form * .4 + fire * .15 + quench * .2);
+      const th = { k: F.k, m: F.m, q: +q.toFixed(3), s: pack(t) };
+      G.things.unshift(th); if (G.things.length > 30) G.things.length = 30; // на полке — последние тридцать, счёт общий
+      G.made++; const last = F.k; F = blank(); wasReady = false; pos = 0; setup(last); counts(); saveNow();
+      result(th, [['Форма', form], ['Жар', fire], ['Закалка', quench], ['Слиток', num(G.lastIq, .7)]]);
+    }
+    return {
+      load(w) {
+        F = blank();
+        if (w && THINGS[w.k] && typeof w.t === 'string' && w.t.length === N) {
+          for (const k in F) if (typeof w[k] === typeof F[k]) F[k] = w[k];
+          for (const k of ['T', 'iq', 'sx', 'sy']) F[k] = num(F[k], k === 'T' ? .2 : 1);
+          if (F.ph === 'quench') F.ph = 'work';
+          shape(); for (let i = 0; i < N; i++) t[i] = Math.max(0, (w.t.charCodeAt(i) - 40) / 24); d.set(t); measure(); wasReady = ready(); dirty = true;
+        } else setup();
+      },
+      save() { let s = ''; for (let i = 0; i < N; i++) s += String.fromCharCode(40 + Math.min(80, Math.round(t[i] * 24))); return Object.assign({}, F, { t: s }); },
+      hint() {
+        if (F.ph === 'none') return G.ing.length ? THINGS[F.k].name + '. Положите заготовку в угли' : 'Нужен слиток';
+        if (F.ph === 'quench') return 'Держите в воде';
+        if (F.T > 1.02) return 'Перегрев! Вынимайте';
+        if (early > 0) return 'Рано: контур ещё не заполнен';
+        if (pos < -.5) return F.T > .86 ? 'Горячо — отпускайте' : '';
+        if (coldWarn > 0 || F.T < .44) return F.hits ? 'Остыла — подержите в углях' : 'Держите палец на углях';
+        if (F.hits < 3) return 'Бейте: заполните контур';
+        if (ready()) { const [a, b] = metal().quench; return F.T > b ? 'Форма готова. Пусть чуть остынет' : F.T >= a ? 'Самое время — в воду!' : 'Для закалки подогрейте'; }
+        return '';
+      },
+      acts() {
+        if (F.ph !== 'none') return [];
+        return G.ing.length ? [{ label: 'Другая вещь', fn: () => { setup(F.k); save(); } }] : [{ label: G.ore.length >= ORE_NEED ? 'Плавить' : 'За рудой', main: true, fn: () => go(G.ore.length >= ORE_NEED ? 'smelt' : 'mine') }];
+      },
+      down(x, y) {
+        if (F.ph === 'quench') return;
+        if (y < FIRE) { if (F.ph === 'none') { if (!G.ing.length) { Snd.dull(); return; } take(); } Snd.wood(); return; }
+        if (F.ph === 'none') { Snd.dull(); return; }
+        if (y > TUB) { if (cover < .8) { early = 1.6; Snd.dull(); puff('fog', x, y, 3, 14, 14); } return; }
+        if (Math.abs(pos) < .3) strike(x, y);
+      },
+      up() { save(); },
+      step(dt) {
+        coldWarn -= dt; early -= dt;
+        if (ham) { ham.t += dt; if (ham.t > .26) ham = null; }
+        const fire = press && press.y0 < FIRE && F.ph === 'work', tub = F.ph === 'quench' || (press && press.y0 > TUB && F.ph === 'work' && cover >= .8);
+        pos += ((fire ? -1 : tub ? 1 : 0) - pos) * Math.min(1, dt * 11);
+        if (F.ph === 'work') {
+          if (fire && pos < -.7) {
+            F.T = Math.min(1.16, F.T + dt * (.5 - F.T * .16)); if (Math.random() < dt * 14) add({ k: 'flame', x: rnd(-110, 110), y: -170, vx: rnd(-10, 10), vy: rnd(-130, -60), r: rnd(16, 34), life: rnd(.3, .6) });
+            if (F.T > 1.02) { F.burn += dt; if (Math.random() < dt * 40) sparks(rnd(-90, 90), -188, 3, 1, 1); }
+          } else F.T = Math.max(.12, F.T - dt * (.02 + F.T * .042));
+          if (tub && pos > .75) { F.ph = 'quench'; F.qT = F.T; inWater = 0; Snd.steam(); puff('fog', 0, 170, 26, 130, 50, 1.6); shake = 3; }
+        } else if (F.ph === 'quench') {
+          inWater += dt; F.T = Math.max(.08, F.T - dt * .62); if (Math.random() < dt * 40 * F.T) puff('fog', rnd(-120, 120), 168, 1, 16, 38, 1.4);
+          if (inWater > 1.7) { G.lastIq = F.iq; finish(); }
+        }
+        let mv = 0; for (let i = 0; i < N; i++) { const e = t[i] - d[i]; if (e > .002 || e < -.002) { d[i] += e * Math.min(1, dt * 26); mv = 1; } }
+        if (mv) dirty = true;
+        if (Math.random() < dt * 5) Snd.crackle();
+        Snd.loop('hiss', F.ph === 'quench' ? clamp(F.T) * .4 : 0); Snd.loop('air', fire ? .1 : 0, 420);
+      },
+      loops() { Snd.loop('fire', .2 + (pos < -.5 ? .14 : 0)); },
+      draw() {
+        backdrop('forge', bgForge);
+        const hot = .74 + (pos < -.5 ? .12 : 0);
+        g.save(); box(g, -176, -244, 352, 106, 14); g.clip();
+        g.globalCompositeOperation = 'lighter'; glow('warm', 0, -190, 230, .8); g.globalCompositeOperation = 'source-over';
+        const bed = (from, to) => { for (let r = from; r < to; r++) for (let i = 0; i < 22; i++) { const c = heat(clamp(hot - .1 + flick(i * 3 + r * 5) * .1 - Math.abs(i - 10.5) * .018, 0, 1)); g.fillStyle = rgb([c[0] * .92, c[1] * .86, c[2] * .8]); g.beginPath(); g.ellipse(-172 + i * 17 + (r % 2) * 8, -226 + r * 16 + Math.sin(i * 4 + r) * 4, 11.5, 9, i + r, 0, TAU); g.fill(); g.strokeStyle = 'rgba(15,6,4,.55)'; g.lineWidth = 2; g.stroke(); } };
+        bed(0, 6); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 8; i++) glow('warm', -120 + i * 34, -190 + flick(i * 5) * 9, 44 + flick(i) * 12, .42); g.globalCompositeOperation = 'source-over'; g.restore();
+        // вода
+        g.save(); box(g, -150, 146, 300, 82, 12); g.clip(); g.fillStyle = grad(g, 0, 140, 0, 230, '#27455a', '#0f222f'); g.fillRect(-150, 140, 300, 100);
+        for (let i = 0; i < 5; i++) { g.strokeStyle = 'rgba(170,215,235,.22)'; g.lineWidth = 2; g.beginPath(); for (let x = -150; x <= 150; x += 15) g.lineTo(x, 156 + i * 16 + (still.matches ? 0 : Math.sin(x * .05 + now * 2 + i) * (F.ph === 'quench' ? 4 : 1.6))); g.stroke(); }
+        g.restore();
+        const [qa, qb] = metal().quench, okNow = F.ph === 'work' && ready();
+        sample(-172, 186, 15, (qa + qb) / 2, true);
+        if (okNow && F.T >= qa && F.T <= qb && pos > -.3) ring(0, 186, 46);
+        if (P === null) P = painter();
+        const has = F.ph !== 'none' || G.ing.length > 0;
+        if (dirty) { P.relief(d); dirty = false; paintedT = -9; }
+        if (Math.abs(paintedT - F.T) > .004) { P.paint(F.T, false); paintedT = F.T; }
+        const dy = pos * (pos < 0 ? 188 : 184), glowT = smooth(.3, .95, F.T);
+        if (has) {
+          g.strokeStyle = '#26282d'; g.lineCap = 'round'; g.lineWidth = 7; // клещи
+          const bx = THINGS[F.k].d.startsWith('M-88') ? -58 : -44; g.globalAlpha = .95;
+          for (const s of [-1, 1]) { g.beginPath(); g.moveTo(-V.w / 2 - 10, dy + 74 + s * 13); g.quadraticCurveTo(-150, dy + 40 + s * 9, bx, dy + s * 9); g.stroke(); } g.globalAlpha = 1;
+          g.globalCompositeOperation = 'lighter'; glow('warm', 0, dy, 215, glowT * .55); g.globalCompositeOperation = 'source-over';
+         
+          g.drawImage(P.c, -PX / 2, dy - PY / 2, PX, PY);
+          if (pos < -.4) { g.save(); box(g, -176, -244, 352, 106, 14); g.clip(); g.globalAlpha = .85; bed(4, 6); g.globalAlpha = 1; g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) glow('warm', -100 + i * 40, -176 + flick(i * 4) * 9, 46, .45); g.globalCompositeOperation = 'source-over'; g.restore(); }
+          if (pos > .3) { g.fillStyle = `rgba(30,70,95,${.6 * pos})`; box(g, -150, 146, 300, 82, 12); g.fill(); }
+        }
+        // контур мелом
+        if (F.ph !== 'quench') { g.lineJoin = 'round'; g.setLineDash([9, 6]); g.lineWidth = 4.5; g.strokeStyle = `rgba(20,14,10,${.35})`; g.stroke(path); g.lineWidth = 2.4; g.strokeStyle = okNow ? '#b9f0a8' : 'rgba(255,248,230,.92)'; g.stroke(path); g.setLineDash([]); }
+        if ((F.ph === 'none' && G.ing.length) || (F.ph === 'work' && F.T < .44 && !press)) ring(0, -190, 44);
+        drawParts();
+        if (ham) { // молот: удар мгновенный, дальше отскок в сторону
+          const k = ham.t / .26; g.save(); g.translate(ham.x + k * 46, ham.y - k * 64); g.rotate(-.5 + k * .5); g.globalAlpha = 1 - k * k;
+          g.strokeStyle = '#7b4d27'; g.lineWidth = 11; g.lineCap = 'round'; g.beginPath(); g.moveTo(8, 8); g.lineTo(96, 96); g.stroke();
+          g.rotate(Math.PI / 4); box(g, -21, -30, 42, 60, 7); g.fillStyle = grad(g, -21, 0, 21, 0, '#8d96a3', '#5a616d', '#343943'); g.fill(); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(-16, -26, 5, 52); g.restore();
+        }
+      },
+      get dbg() { return { F, t, mask, cover, over, pos, CELL, GW, GH, ready: ready() }; }
+    };
+    function bgForge(q, night, r) {
+      room(q, night, r);
+      // горн
+      box(q, -196, -262, 392, 138, 20); q.save(); q.clip(); stones(q, r, -200, -264, 400, 144, ['#171210', '#6f5a4d', '#5f4b40', '#7a6455']); q.restore(); box(q, -176, -244, 352, 106, 14); q.fillStyle = '#140b08'; q.fill(); q.lineWidth = 4; q.strokeStyle = 'rgba(0,0,0,.5)'; q.stroke();
+      // наковальня сверху
+      q.fillStyle = 'rgba(0,0,0,.45)'; box(q, -186, -108, 378, 232, 22); q.fill();
+      box(q, -190, -116, 380, 230, 20); q.fillStyle = grad(q, -190, -116, 190, 114, '#535963', '#3e434c', '#2c3037'); q.fill(); q.lineWidth = 3; q.strokeStyle = 'rgba(210,220,235,.28)'; q.stroke();
+      for (let i = 0; i < 60; i++) { q.fillStyle = `rgba(${r() < .5 ? '255,255,255' : '0,0,0'},.06)`; q.beginPath(); q.ellipse(-180 + r() * 360, -106 + r() * 210, 4 + r() * 14, 3 + r() * 8, r() * 3, 0, TAU); q.fill(); }
+      // кадка
+      box(q, -168, 128, 336, 116, 18); q.fillStyle = grad(q, 0, 128, 0, 244, '#8a5a32', '#4a2d17'); q.fill(); q.strokeStyle = 'rgba(0,0,0,.4)'; q.lineWidth = 2; q.stroke(); q.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 1; i < 9; i++) q.fillRect(-168 + i * 37, 130, 2, 112);
+    }
+  })();
+
+  // ---------- окна ----------
+  function result(th, bars) {
+    const el = $('#res'); el.innerHTML = '<canvas></canvas><h2></h2><p class="muted"></p><div class="bars"></div><button type="button" class="btn main wide"></button><button type="button" class="btn wide">Посмотреть полку</button>';
+    drawThing(el.querySelector('canvas'), th);
+    el.querySelector('h2').textContent = THINGS[th.k].name; el.querySelector('p').textContent = 'Это ' + grade(th.q);
+    bars.forEach(([n, v]) => { const s = document.createElement('span'), i = document.createElement('i'); s.textContent = n; i.style.setProperty('--v', Math.round(clamp(v) * 100) + '%'); el.querySelector('.bars').append(s, i); });
+    const [next, shelf] = el.querySelectorAll('.btn'), to = G.ing.length ? 'forge' : G.ore.length >= ORE_NEED ? 'smelt' : 'mine';
+    next.textContent = { forge: 'Ковать ещё', smelt: 'К плавке', mine: 'За рудой' }[to];
+    next.onclick = () => { $('#dRes').close(); go(to); }; shelf.onclick = () => { $('#dRes').close(); openShelf(); };
+    press = null; $('#dRes').showModal(); Snd.good();
+  }
+  function openShelf() {
+    const box_ = $('#things'); box_.textContent = '';
+    if (!G.things.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Пока пусто: первая вещь ещё впереди.'; box_.append(p); }
+    for (const th of G.things) { if (!THINGS[th.k]) continue; const d = document.createElement('div'), c = document.createElement('canvas'), s = document.createElement('div'); d.className = 'thing'; drawThing(c, th); s.textContent = THINGS[th.k].name + ', ' + grade(num(th.q, 0)); d.append(c, s); box_.append(d); }
+    $('#dShelf').showModal();
+  }
+  $('#bShelf').addEventListener('click', openShelf);
+  $('#bSet').addEventListener('click', () => $('#dSet').showModal());
+  document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+  const sndBtns = () => document.querySelectorAll('[data-snd]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.snd === '1') === Snd.on)));
+  document.querySelectorAll('[data-snd]').forEach((b) => b.addEventListener('click', () => { Snd.set(b.dataset.snd === '1'); sndBtns(); }));
+  sndBtns();
   function applyTheme(t) {
-    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
-    else delete document.documentElement.dataset.theme;
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
     document.querySelectorAll('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === (t || 'auto'))));
+    bg = {};
   }
   applyTheme(store.get('theme', 'auto'));
-  document.querySelectorAll('[data-theme-set]').forEach((b) => b.addEventListener('click', () => {
-    store.set('theme', b.dataset.themeSet);
-    applyTheme(b.dataset.themeSet);
-  }));
+  document.querySelectorAll('[data-theme-set]').forEach((b) => b.addEventListener('click', () => { store.set('theme', b.dataset.themeSet); applyTheme(b.dataset.themeSet); }));
+  nightMq.addEventListener('change', () => { bg = {}; });
 
-  // ---------- пример: счётчик ----------
-  let count = store.get('count', 0);
-  const showCount = () => { $('#count').textContent = count; store.set('count', count); };
-  $('#plus').addEventListener('click', () => { count++; showCount(); });
-  $('#minus').addEventListener('click', () => { count--; showCount(); });
-  $('#reset').addEventListener('click', () => { count = 0; showCount(); });
-  showCount();
+  // ---------- переходы, касания, кадры ----------
+  function go(st) {
+    if (!ST[st]) return;
+    G.st = st; press = null; parts = []; shake = 0;
+    for (const k of ['wind', 'fire', 'air', 'pour', 'hiss']) Snd.loop(k, 0);
+    document.querySelectorAll('[data-st]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.st === st)));
+    counts(); hud(); save();
+  }
+  document.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', () => { Snd.start(); if (b.dataset.st !== G.st) go(b.dataset.st); }));
+  let hintNow = null, actsNow = null;
+  function hud() {
+    const h = ST[G.st].hint();
+    if (h !== hintNow) { hintNow = h; if (h) $('#hint').textContent = h; $('#hint').classList.toggle('on', !!h); }
+    const a = ST[G.st].acts(), key = G.st + a.map((x) => x.label).join('|');
+    if (key !== actsNow) { actsNow = key; const el = $('#acts'); el.textContent = ''; for (const x of a) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (x.main ? ' main' : ''); b.textContent = x.label; b.onclick = () => { Snd.start(); x.fn(); }; el.append(b); } }
+  }
+  let finger = null;
+  cv.addEventListener('pointerdown', (e) => {
+    Snd.start(); idle = 0;
+    // второй палец во время удержания не мешает, а в добыче и ковке можно бить двумя руками
+    const x = (e.clientX - V.cx) / V.s, y = (e.clientY - V.cy) / V.s;
+    if (finger === null || !press) { finger = e.pointerId; press = { x, y, y0: y }; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* не страшно */ } }
+    ST[G.st].down(x, y);
+  });
+  const lift = (e) => { if (e.pointerId !== finger) return; finger = null; press = null; ST[G.st].up(); };
+  cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
+  cv.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // без лупы и увеличения по двойному касанию
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // ---------- пример: заметка (сохраняется при каждом вводе) ----------
-  const note = $('#note');
-  note.value = store.get('note', '');
-  note.addEventListener('input', () => store.set('note', note.value));
+  let last = 0, idle = 0, odd = 0;
+  function step(dt) { now += dt; ST[G.st].step(dt); ST[G.st].loops(); stepParts(dt); }
+  function draw() {
+    const k = V.s * V.dpr, sh = still.matches ? 0 : shake;
+    g.setTransform(k, 0, 0, k, V.cx * V.dpr, V.cy * V.dpr);
+    if (sh > .2) g.translate(rnd(-sh, sh) * .5, rnd(-sh, sh) * .5);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.lineCap = 'round';
+    ST[G.st].draw();
+  }
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(.05, (ts - last) / 1000);
+    if (idle > 6 && (odd ^= 1)) return; // долго не трогают — рисуем вдвое реже, бережём батарею
+    last = ts;
+    if (dt <= 0 || document.querySelector('dialog[open]')) return;
+    idle += dt; if (press) idle = 0;
+    step(dt); hud(); draw();
+  }
+  const saved = store.get('work', null) || {};
+  for (const k in ST) { try { ST[k].load(saved[k]); } catch (e) { ST[k].load(null); } }
+  window.addEventListener('resize', resize);
+  go(G.st); resize(); draw();
+  requestAnimationFrame((ts) => { last = ts; requestAnimationFrame(frame); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Snd.wake(); else { finger = null; press = null; saveNow(); Snd.sleep(); } });
+  window.addEventListener('pagehide', saveNow);
 
   // ---------- что приложение сообщает обновлению ----------
-  // Обе настройки — до блока «обновление в фоне» и после того, как первый экран нарисован.
-
-  // Обновляться сейчас нельзя? Вернуть true, пока идёт заставка или тест, открыто окно, играет звук, не сохранена форма…
-  // Курсор в поле ввода учитывается и без этого.
-  window.appBusy = window.appBusy || (() => false);
-
-  // Свой экран: save — что запомнить перед обновлением, restore — вернуть это в новой версии.
-  // Прокрутка страницы, адрес и всё из store сохраняются и без этого. Пример для приложения со вкладками:
-  //   window.appScreen = { save: () => ({ tab }), restore: (s) => { if (TABS.includes(s.tab)) showTab(s.tab); } };
-  window.appScreen = window.appScreen || { save: () => null, restore: () => {} };
+  // палец на экране или открыто окно — не обновляться; незаконченное дело сохраняется целиком и продолжится в новой версии
+  window.appBusy = window.appBusy || (() => !!press || !!document.querySelector('dialog[open]'));
+  window.appScreen = window.appScreen || { save: () => { saveNow(); return { st: G.st }; }, restore: (s) => { if (s && ST[s.st]) go(s.st); } };
+  window.__game = { G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
 
   // ---------- обновление в фоне ----------
   // Новую версию скачивает sw.js, пока приложением пользуются: ничего не показываем и не перезагружаем под пальцами.

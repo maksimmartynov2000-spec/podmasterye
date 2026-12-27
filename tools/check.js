@@ -109,7 +109,7 @@ const ok = (cond, what) => { console.log((cond ? '  ✓ ' : '  ✗ ') + what); i
   // ---------- обновление: приложение само по себе, без опоры на его содержимое ----------
   // busy и экран подменяем, чтобы проверка подходила любому приложению; страницу удлиняем, чтобы было что прокручивать
   const phone = async () => {
-    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 } });
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, reducedMotion: 'reduce' }); // без снега и мерцания: снимки до и после сравниваются
     await ctx.addInitScript(() => {
       window.__busy = false; window.__screen = { tab: 'первая' }; window.__restored = null;
       const fix = (k, v) => Object.defineProperty(window, k, { get: () => v, set() {} });
@@ -257,7 +257,8 @@ const ok = (cond, what) => { console.log((cond ? '  ✓ ' : '  ✗ ') + what); i
   let fix = await open(ctx, '/fix/');
   const FIX = 'app:/fix/:' + V(1);
   const inCopy = (p) => p.evaluate(async (n) => (await (await caches.open(n)).keys()).map((r) => new URL(r.url).pathname).sort(), FIX);
-  const filled = async (p) => { for (let i = 0; i < 30; i++) { if (eq(await inCopy(p), ['/fix/', '/fix/img/a.txt'])) return true; await p.waitForTimeout(200); } return false; };
+  const BASE_COPY = FILES.map((f) => new URL(f, origin + '/fix/').pathname).sort(), FULL_COPY = [...BASE_COPY, '/fix/img/a.txt'].sort(); // что должно лежать в копии
+  const filled = async (p) => { for (let i = 0; i < 30; i++) { if (eq(await inCopy(p), FULL_COPY)) return true; await p.waitForTimeout(200); } return false; };
   const reopen = async (p) => { await p.close(); return open(ctx, '/fix/'); };
   const foreign = (await caches_(fix)).filter((k) => k !== FIX);
   const offline = async (on) => { down = on; await ctx.setOffline(on); };
@@ -284,7 +285,7 @@ const ok = (cond, what) => { console.log((cond ? '  ✓ ' : '  ✗ ') + what); i
   await fix.evaluate(async (n) => (await caches.open(n)).delete('img/a.txt'), FIX);
   putPage('/fix/', 2); site.set('/fix/img/a.txt', 'картинка новой версии'); // страница на сайте уже другая, sw.js — ещё прежний
   fix = await reopen(fix); await fix.waitForTimeout(1000);
-  ok(await build(fix) === V(1) && eq(await inCopy(fix), ['/fix/']), 'на сайте другая версия — её файлы в копию не попадают');
+  ok(await build(fix) === V(1) && eq(await inCopy(fix), BASE_COPY), 'на сайте другая версия — её файлы в копию не попадают');
   put('/fix/', 2, ['img/a.txt']);
   await check(fix); await till(fix, 'found', V(2)); await vis(fix, 'hidden');
   ok(await till(fix, 'build', V(2)) && eq((await caches_(fix)).filter((k) => k.startsWith('app:/fix/')), ['app:/fix/:' + V(2)]), 'выкладка закончилась — обновилось как обычно');
