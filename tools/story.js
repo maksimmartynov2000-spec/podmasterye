@@ -97,7 +97,7 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     // начать с начала: из настроек, с подтверждением
     await page.evaluate(() => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.querySelector('[data-theme-set=dark]').click(); }); await page.click('#bSet'); await page.click('#bAnew'); await page.screenshot({ path: path.join(WORK, 's-anew.png') });
     await page.click('text=Оставить как есть'); out.push([await page.evaluate(() => __game.G.things.length === 46), 'передумали — всё на месте']);
-    await page.click('#bSet'); await page.click('#bAnew'); await page.click('text=Стереть и начать'); await page.waitForTimeout(80);
+    await page.click('#bSet'); await page.click('#bAnew'); await page.click('#pIn .btn:text-is("Начать с начала")'); await page.waitForTimeout(80);
     const clean = () => page.evaluate(() => { const { G, ST } = __game; return ![G.ore, G.ing, G.things, G.read, G.orders, G.band].some((x) => x.length) && !G.money && !G.coal && !G.cruc && !G.made && !G.step && !Object.keys(G.up).length && ST.forge.idle() && !ST.smelt.dbg.W.on && G.talk.id === 'meet' && document.documentElement.dataset.theme === 'dark'; });
     out.push([await clean(), 'начали с начала: пусто всё, знакомство с Браной, свет остался как был']); await page.reload(); await page.waitForTimeout(200); out.push([await clean(), 'и после перезапуска так же']);
     await ctx.close(); return { out };

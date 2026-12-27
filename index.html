@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-28·b535c582">
-<meta name="app-version" content="17">
+<meta name="app-build" content="2026-12-28·54a3bf49">
+<meta name="app-version" content="18">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#a9bccb" media="(prefers-color-scheme: light)">
@@ -133,6 +133,15 @@
   dialog::backdrop { background: rgba(8, 6, 5, .6); }
   dialog h2 { font-size: 26px; line-height: 1.2; margin: 0 0 16px; }
   dialog p { margin: 0 0 14px; }
+  h2.sp { margin-top: 26px; } .gcard { text-align: left; display: flex; flex-direction: column; gap: 3px; line-height: 1.3; font-weight: 400; } .gcard b { font-size: 20px; } .gcard .muted { font-size: 17px; }
+  .entry { display: block; width: 100%; min-height: 48px; color: var(--muted); font-size: 17px; text-decoration: underline; text-underline-offset: 4px; }
+  .cl h4 { margin: 0 0 6px; font-size: 20px; } .cl-f { display: flex; gap: 10px; margin: 0; } .cl-f .btn { flex: none; } .cl-f.ask { flex-wrap: wrap; } .cl-f.ask .cl-in, .cl-f.ask .btn { flex: 1 0 100%; }
+  .cl-in { flex: 1 1 auto; min-width: 0; min-height: 54px; border-radius: 14px; border: 1px solid var(--muted); background: var(--bg); background: color-mix(in srgb, var(--card) 80%, #fff 20%); color: var(--text); padding: 8px 14px; font: 600 20px/1.3 inherit; font-family: inherit; font-size: 20px; text-transform: uppercase; letter-spacing: .06em; -webkit-user-select: text; user-select: text; }
+  .cl-in:focus { outline: 2px solid var(--accent); } .cl-in::placeholder { color: var(--muted); opacity: .8; } :root[data-theme="dark"] .cl-in { background: #15100d; } @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cl-in { background: #15100d; } }
+  .cl .cl-msg { margin: 10px 0; } .cl .cl-msg:empty { display: none; } .cl .cl-msg.bad { color: var(--accent); font-weight: 600; }
+  .cl-st { display: flex; align-items: center; gap: 12px; font-weight: 600; } .cl-st svg { flex: none; width: 30px; height: 30px; color: var(--muted); } .cl-st.ok svg { color: #3f9a56; } .cl-st.bad svg { color: var(--accent); }
+  .cl-c { white-space: nowrap; letter-spacing: .05em; -webkit-user-select: text; user-select: text; } .cl p.cl-c.big { font-size: 30px; font-weight: 700; text-align: center; margin: 4px 0; }
+  .cl-b { display: flex; flex-wrap: wrap; gap: 10px; } .cl-s { display: flex; flex-wrap: wrap; gap: 0 18px; } .cl-s button { min-height: 46px; color: var(--muted); font-size: 17px; text-decoration: underline; text-underline-offset: 4px; }
   dialog .btn { box-shadow: none; border: 1px solid var(--line); }
   dialog .btn.main { border: 0; }
   .wide { width: 100%; margin-top: 12px; }
@@ -317,6 +326,7 @@
   <div class="line"><span>Голоса</span><div class="seg"><button type="button" data-vo="1">Есть</button><button type="button" data-vo="0">Нет</button></div></div>
   <div class="line"><span>Свет</span><div class="seg"><button type="button" data-theme-set="auto">Сам</button><button type="button" data-theme-set="light">День</button><button type="button" data-theme-set="dark">Ночь</button></div></div>
   <div class="line"><span>Версия <span id="ver"></span></span><button type="button" class="btn" id="checkupd" style="font-size:17px;padding:8px 14px;min-height:44px">Проверить</button></div>
+  <button type="button" class="btn wide" id="bCloud">Облако и запас</button>
   <button type="button" class="btn wide" id="bAnew">Начать главу с начала</button>
   <button type="button" class="btn main wide" data-close>Закрыть</button>
 </dialog>
@@ -473,7 +483,7 @@
     open: old.v ? num(old.open, old.asked8 === undefined ? 1 : 0) : 0, // игра до версии 8: добыча и плавка открыты сразу
     asked8: old.v ? num(old.asked8, 0) : 1 // предложили ли начать главу с начала тем, у кого остался запас из пробы (версия 8)
   });
-  const G = fresh(old);
+  const G = fresh(old); let newGame = !old.v, cloud = null, afterSave = null;
   if (old.v && old.step === undefined) { // игра до версии 5: выкованное остаётся на полке навсегда, на первое время — уголь и тигель
     G.things.forEach((t) => { t.keep = 1; }); G.coal = 2; G.cruc = 1;
   }
@@ -483,7 +493,7 @@
     store.set('game', G);
     const w = {};
     for (const k in ST) w[k] = ST[k].save();
-    store.set('work', w);
+    store.set('work', w); if (afterSave) afterSave();
   }
   const save = () => { if (!saveTm) saveTm = setTimeout(saveNow, 700); };
   // добыча и плавка открываются, когда Брана расскажет про руду, уголь и тигель; у кого они уже были — не прячем
@@ -2662,7 +2672,8 @@
     const add_ = (t, fn, main) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (main ? ' main' : ''); b.textContent = t; b.onclick = (e) => { e.stopPropagation(); Snd.start(); fn(); }; el.append(b); };
     if (T.ask) T.ask.forEach((a, i) => { if (test(a.if)) add_(a.t, () => choose(i)); });
     else if (!T.q.length) add_('Идти', endTalk, true);
-    $('#tMore').hidden = !!el.children.length;
+    if (T.id === 'meet' && T.log.length < 4 && cloud && !cloud.on()) { const b = document.createElement('button'); b.type = 'button'; b.className = 'entry nomove'; b.textContent = 'Играли на другом устройстве? Войти по коду'; b.onclick = (e) => { e.stopPropagation(); cloudSheet(); }; el.append(b); }
+    $('#tMore').hidden = !!el.querySelector('.btn');
   }
   function choose(i) {
     const T = G.talk, a = T.ask[i]; if (!a) return;
@@ -2847,15 +2858,17 @@
   }
 
   // ---------- начать главу с начала: только по кнопке и после подтверждения ----------
-  function anew() {
+  function anew() { // прежняя игра уходит в запас; с личным кодом глава начнётся заново на всех устройствах
+    if (!keep(Object.assign(here(), { at: pt().at }), 'anew')) { toast('Не хватило места для запаса. Ничего не изменилось.', 4000); return; }
+    pend = null; setPt({ moved: 1, reset: 1, sig: '', at: Date.now() });
     for (const k in G) delete G[k]; Object.assign(G, fresh({})); // настройки (звук, свет) лежат отдельно и остаются
-    for (const k in ST) ST[k].load(null); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); $('#talk').hidden = true; go('village'); saveNow(); say('meet');
+    for (const k in ST) ST[k].load(null); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); $('#talk').hidden = true; go('village'); saveNow(); say('meet'); cloud.touch(); cloud.sync({});
   }
   function askAnew() {
     if ($('#dSet').open) $('#dSet').close();
-    const el = place('Начать с начала?', '', 'Ивор снова постучит к Бране с одним отцовским молотом. Сотрётся всё:');
+    const el = place('Начать с начала?', '', 'Ивор снова постучит к Бране с одним отцовским молотом. Начнутся с нуля:');
     for (const x of ['вещи на полке, особенные тоже', 'находки', 'руда, слитки, уголь, тигли', 'деньги и долг', 'задания, разговоры и заказы', 'инструменты и покупки']) el.append(mk('p', 'muted', '• ' + x));
-    el.append(mk('p', '', 'Вернуть будет нельзя. Звук и свет останутся как были.'), btn('Стереть и начать', anew), btn('Оставить как есть', () => $('#dPlace').close(), true));
+    el.append(mk('p', '', 'Прежняя игра останется в запасе: Настройки → «Облако и запас». Звук и свет не изменятся.' + (cloud.on() ? ' Глава начнётся заново на всех устройствах с вашим кодом.' : '')), btn('Начать с начала', anew), btn('Оставить как есть', () => $('#dPlace').close(), true));
   }
   function offerAnew() { // один раз, по первому касанию в деревне, ничего не стирая
     if (G.asked8) return false; G.asked8 = 1; save();
@@ -3419,18 +3432,367 @@
   function begin(tap) { // сразу или после заставки; касание заставки включает звук — первая реплика звучит вслух
     if (tap) { Snd.start(); Snd.anvil(.75); }
     if (G.talk) showTalk(); // закрыли игру посреди разговора — продолжаем с той же реплики
-    else if (!old.v) say('meet'); // новая игра начинается с разговора; у кого игра уже шла, тех ждёт «!» в деревне
+    else if (newGame) { newGame = false; say('meet'); } // новая игра начинается с разговора; у кого игра уже шла, тех ждёт «!» в деревне
   }
   if (window.__splash) window.__splash.load(begin); else begin();
   requestAnimationFrame((ts) => { last = ts; requestAnimationFrame(frame); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { Snd.wake(); sized(); } else { finger = null; press = null; fingers.clear(); saveNow(); Voice.stop(); Snd.sleep(); } });
   window.addEventListener('pagehide', saveNow);
 
+// ===================== Облако: прогресс по личному коду (общий файл игр владельца, взят из alchemist: src/js/57-cloud.js; поменяны только четыре подписи) =====================
+// Своё у каждой игры — объект own (в Sandbox — 78a-cloud-own.js): что хранить и как объединять. Здесь — связь, очередь, состояния и окно.
+// Сервер: POST, тело — JSON строкой (text/plain).
+//   Прочитать: { code, app, device } → { ok, rev, data, part, parts }; большая запись — частями: ещё запросы с part: 1, 2…; у частей разный rev — читать заново.
+//   Записать:  { code, app, device, rev, data } → { ok, rev }; запись успела измениться — ошибка rev: прочитать, объединить, записать снова.
+//   data — упакованный текст (deflate и base64url), до CLOUD_MAX знаков.
+// Правило: в облако уходит не «то, что на устройстве», а объединение «запись + устройство» (own.join). Поэтому два устройства,
+// обрыв связи, повторный вход ничего не стирают и не удваивают: повтор даёт ту же запись, и писать её незачем.
+//
+// own = {
+//   app       — имя игры на сервере
+//   max       — предел записи в знаках, если он не CLOUD_MAX
+//   get(k), set(k, v), del(k) — хранилище игры; облако держит в нём ключи cloud (код и состояние) и dev (номер устройства)
+//   parse(s)  — текст записи → объект; 'new' — запись сделала более новая версия игры; null — не читается
+//   text(d)   — объект → текст; одинаковые записи — одинаковый текст
+//   join(d)   — новая запись: d (может быть null) плюс всё, что есть на устройстве
+//   take(d)   — добавить из записи на устройство: { any: что-то прибавилось, full: не хватило места }
+//   count(d), less(d, n) — сколько в записи того, чем можно пожертвовать, и запись, где этого только n (когда всё не помещается)
+//   busy()    — сейчас нельзя занимать процессор: идёт заезд
+//   empty()   — на устройстве прогресса нет
+//   fresh()   — на устройстве появилось новое из облака: перерисовать экран
+// }
+// В хранилище cloud: { code — код, was — подпись последнего кода, w — когда писали, d — есть несохранённое, e — ошибка, cut — сколько не поместилось }.
+const CLOUD_URL = 'https://trainer-sync.math-trainers.workers.dev/v1/sync';
+const CLOUD_MAX = 100000;       // знаков в записи
+const CLOUD_GAP = 60000;        // пока игра на экране, пишем не чаще
+const CLOUD_GAP_HIDE = 0;       // игру сворачивают — сразу
+const CLOUD_WAIT = 15000;       // сколько ждём ответа
+// тексты — одни на все приложения владельца; не помещается, не читается и прочее редкое — свои
+const CLOUD_TXT = {
+  ok: 'Сохранено в облаке', go: 'Сохраняю в облаке…', offline: 'Сохранится, когда будет интернет',
+  net: 'Нет связи с облаком. Прогресс сохранён на устройстве и отправится сам.', busy: 'Облако сейчас не отвечает. Прогресс сохранён на устройстве и отправится сам.',
+  code: 'Такого личного кода нет. Проверьте код.', off: 'Этот личный код отключён.',
+  app: 'Облако пока не знает эту игру. Прогресс остался на устройстве.', data: 'Облако не приняло запись. Прогресс остался на устройстве.',
+  size: 'Прогресс не помещается в облако. Он остался на устройстве — сохраните его в файл.', bad: 'Запись в облаке не читается. Прогресс остался на устройстве.',
+  new: 'В облаке прогресс из новой версии игры. Обновите игру.', full: 'На устройстве не хватило места для прогресса из облака.'
+};
+const CLOUD_IN = {   // при входе: код ещё не подключён, поэтому «отправится сам» здесь было бы неправдой
+  form: 'В личном коде 8 букв и цифр, например ABCD-2345. Букв O, I, L и цифр 0, 1 в нём не бывает.', code: CLOUD_TXT.code, off: CLOUD_TXT.off,
+  net: 'Нет связи с облаком. Попробуйте ещё раз, когда будет интернет.', often: 'Облако сейчас не отвечает. Попробуйте через минуту.', busy: 'Облако сейчас не отвечает. Попробуйте чуть позже.',
+  data: 'Облако сейчас не отвечает. Попробуйте чуть позже.', app: 'Облако пока не знает эту игру.', bad: 'Запись в облаке не читается.', new: 'В облаке прогресс из новой версии игры. Сначала обновите игру.',
+  full: 'Браузер не даёт сохранять данные на этом устройстве.', old: 'Этот браузер слишком старый для облака. Сохраняйте прогресс в файл.'
+};
+const CLOUD_ADD = 'Если под этим кодом уже есть игра, спрошу, какую продолжить.';
+const cloudErr = (key) => Object.assign(new Error('cloud ' + key), { key });
+const cloudNap = (ms) => new Promise((r) => setTimeout(r, ms));
+// код: 8 букв и цифр без 0, O, 1, I, L; строчные, пробелы, тире и русские двойники букв — не ошибка. Не код — ''
+function cloudCode(s) {
+  const t = String(s).toUpperCase().replace(/[АВСЕНКМРТХУ]/g, (c) => 'ABCEHKMPTXY'['АВСЕНКМРТХУ'.indexOf(c)]).replace(/[\s\-‐-―−_.]/g, '');
+  return /^[A-HJKMNP-Z2-9]{8}$/.test(t) ? t.slice(0, 4) + '-' + t.slice(4) : '';
+}
+const cloudSig = (s) => { let h = 5381; for (let k = 0; k < s.length; k++) h = (h * 33 + s.charCodeAt(k)) % 4294967296; return h.toString(36); };
+const cloudCan = () => typeof CompressionStream === 'function' && typeof DecompressionStream === 'function' && typeof AbortController === 'function';
+async function cloudPack(text) {
+  const b = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  let s = ''; for (let k = 0; k < b.length; k += 32768) s += String.fromCharCode.apply(null, b.subarray(k, k + 32768));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function cloudUnpack(data) {
+  const s = atob(data.replace(/-/g, '+').replace(/_/g, '/')), b = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) b[k] = s.charCodeAt(k);
+  const rd = new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(), dec = new TextDecoder(); let out = '';
+  for (;;) { const x = await rd.read(); if (x.done) return out + dec.decode(); out += dec.decode(x.value, { stream: true }); if (out.length > 2e7) { rd.cancel(); throw new Error('too big'); } }
+}
+
+function cloudMake(own) {
+  // base — последняя известная запись: { code, rev, doc, text }; gen — номер входа: ответы, пришедшие после отключения или другого входа, не нужны
+  let base = null, gen = 0, run = null, more = null, tm = 0, back = 0, seen = 0, edits = 0, act = '';
+  const waits = new Set(), wake = () => { for (const f of [...waits]) f(); };
+  const st = () => own.get('cloud', null) || {}, on = () => !!st().code;
+  const put = (o) => { own.set('cloud', Object.assign(st(), o)); C.changed(); };
+  const device = () => {
+    let d = own.get('dev', null); if (typeof d === 'string' && /^[a-z0-9]{8,32}$/.test(d)) return d;
+    d = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => (x % 36).toString(36)).join(''); own.set('dev', d); return d;
+  };
+
+  async function ask(code, body) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), CLOUD_WAIT), text = JSON.stringify(Object.assign({ code, app: own.app, device: device() }, body));
+    let r = null, j = null;
+    try {
+      // игру сворачивают — запрос должен дойти и без неё (keepalive; браузеры разрешают его до 64 КБ)
+      r = await fetch(CLOUD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: text, cache: 'no-store', credentials: 'omit', keepalive: document.hidden && text.length < 60000, signal: ctl.signal });
+      j = await r.json();
+    } catch (e) { if (!r || ctl.signal.aborted) throw cloudErr('net'); } finally { clearTimeout(t); }
+    if (j && j.ok) return j;
+    const e = (j && j.error) || { 403: 'off', 404: 'code', 409: 'rev', 413: 'size', 429: 'often' }[r.status] || 'busy';
+    throw cloudErr(e === 'rev' || e === 'part' || e === 'often' || CLOUD_TXT[e] ? e : 'data');
+  }
+  // вся запись целиком: { rev, data }
+  async function read(code) {
+    for (let k = 0; k < 4; k++) {
+      const a = await ask(code, {}), n = a.parts || 1; if (a.data === null || a.data === undefined) return { rev: a.rev || 0, data: null };
+      let data = a.data, ok = true;
+      for (let p = 1; p < n && ok; p++) {
+        let b = null; try { b = await ask(code, { part: p }); } catch (e) { if (e.key !== 'part') throw e; }
+        if (b && b.rev === a.rev && typeof b.data === 'string') data += b.data; else ok = false;   // запись поменялась, пока читали
+      }
+      if (ok) return { rev: a.rev, data };
+    }
+    throw cloudErr('busy');
+  }
+  async function open(r, code) {
+    if (r.data === null) return { code, rev: r.rev, doc: null, text: '' };
+    let d = null; try { d = own.parse(await cloudUnpack(r.data)); } catch (e) { /* не распаковалась */ }
+    if (!d || d === 'new') throw cloudErr(d || 'bad');
+    return { code, rev: r.rev, doc: d, text: own.text(d) };
+  }
+  // упаковать; не помещается — убрать часть того, чем можно пожертвовать (шагами по 25)
+  async function fit(doc, max) {
+    const all = await cloudPack(own.text(doc)); if (all.length <= max) return { doc, data: all, cut: 0 };
+    const n = own.count(doc); let lo = 0, hi = Math.ceil(n / 25), best = null;
+    while (lo < hi) { const m = (lo + hi) >> 1, d = own.less(doc, m * 25), s = await cloudPack(own.text(d)); if (s.length <= max) { best = { doc: d, data: s, cut: n - m * 25 }; lo = m + 1; } else hi = m; }
+    if (!best) throw cloudErr('size');
+    return best;
+  }
+  // идёт заезд — подождать; игру свернули — уже можно
+  const calm = () => new Promise((res) => {
+    const free = () => document.hidden || !own.busy(); if (free()) { res(); return; }
+    const look = () => { if (free()) { clearInterval(t); waits.delete(look); res(); } }, t = setInterval(look, 700); waits.add(look);
+  });
+  const left = () => { const x = (st().w || 0) + (document.hidden ? CLOUD_GAP_HIDE : CLOUD_GAP) - Date.now(); return x > 0 && x <= CLOUD_GAP ? x : 0; };   // часы перевели назад — не ждём
+  function later(ms) { clearTimeout(tm); tm = setTimeout(() => sync({}), ms); }
+
+  async function pass(o, my) {
+    const code = st().code, live = () => my === gen; let fresh = o.read || !base || base.code !== code, max = own.max || CLOUD_MAX, tries = 0;
+    try {
+      for (;;) {
+        if (fresh) { const r = await read(code); if (!live()) return; seen = Date.now(); if (!base || base.code !== code || base.rev !== r.rev) { const b = await open(r, code); if (!live()) return; base = b; } fresh = false; }
+        await calm(); if (!live()) return;
+        const got = own.take(base.doc), was = edits, doc = own.join(base.doc); let n = { doc, data: '', cut: 0 }, text = own.text(doc);
+        if (got.any) { C.got = got; own.fresh(); }
+        if (text !== base.text) { n = await fit(doc, max); if (!live()) return; if (n.cut) text = own.text(n.doc); }
+        const done = () => { back = 0; put({ d: edits === was ? 0 : 1, e: got.full ? 'full' : '', cut: n.cut }); };
+        if (text === base.text) { done(); return; }
+        const ms = o.now ? 0 : left(); if (ms) { put({ d: 1, e: '' }); later(ms + 50); return; }
+        act = 'go'; put({ d: 1 });   // сохранено — только когда сервер ответил: закроют игру раньше — отправит при следующем запуске
+        try { const r = await ask(code, { rev: base.rev, data: n.data }); if (!live()) return; base = { code, rev: r.rev, doc: n.doc, text }; act = ''; put({ w: Date.now() }); done(); return; } catch (e) {
+          if (!live()) return; act = '';
+          if (++tries > 5) throw e.key === 'rev' ? cloudErr('busy') : e;
+          if (e.key === 'rev') { fresh = true; await cloudNap(150 + Math.random() * 600 * tries); if (!live()) return; } else if (e.key === 'size' && max > 20000) max = Math.floor(max * 0.7); else throw e;
+        }
+      }
+    } catch (e) {
+      if (!live()) return; act = '';
+      const k = CLOUD_TXT[e.key] || e.key === 'often' ? e.key : 'busy';
+      put({ e: k });
+      if (k === 'often') later(60000); else if (k === 'net' || k === 'busy') { back = Math.min(600000, Math.max(60000, back * 2)); later(back); }   // остальное само не пройдёт: пробуем при возвращении в игру
+    }
+  }
+  // o.read — сначала прочитать запись заново, o.now — запуск игры: что не ушло в прошлый раз, отправить не дожидаясь минуты. Одновременно идёт один проход; просьбы за это время — ещё один после него
+  function sync(o) {
+    if (!on() || !cloudCan()) return Promise.resolve();
+    if (run) { more = { read: !!(o.read || (more && more.read)) }; return run; }
+    clearTimeout(tm);
+    const my = gen, p = pass(o, my).then(() => { if (run !== p) return; run = null; act = ''; const m = more; more = null; C.changed(); if (m && my === gen) sync(m); });
+    run = p; return p;
+  }
+  function reset() { gen++; base = null; run = null; more = null; back = 0; act = ''; clearTimeout(tm); wake(); }
+
+  const C = {
+    on, sync, empty: own.empty, got: null, changed: () => { /* окно закрыто */ },
+    get code() { return st().code || ''; },
+    get cut() { return st().cut || 0; },
+    // ключ в CLOUD_TXT и вид: ok, wait (сделается само) или bad (нужно внимание); слишком часто (often) — молча ждём минуту
+    get state() { const s = st(), e = s.e; if (e && !['net', 'often', 'busy'].includes(e)) return [e, 'bad']; if (act) return [act, 'wait']; if (!s.d) return ['ok', 'ok']; return [e === 'busy' ? e : e === 'net' ? (navigator.onLine === false ? 'offline' : 'net') : 'go', 'wait']; },
+    // что-то на устройстве поменялось (сама запись уйдёт при сворачивании или по save)
+    touch() { edits++; const s = st(); if (s.code && !s.d) put({ d: 1 }); },
+    again() { put({ d: 1, e: '' }); sync({ read: 1 }); },
+    save() { if (on() && !run) { const ms = left(); if (ms) later(ms + 50); else later(1500); } else if (on()) sync({}); },
+    // войти: '' — готово, 'other' — на устройстве прогресс другого кода (спросить и повторить с sure), иначе — ключ в CLOUD_IN
+    async login(text, sure) {
+      const code = cloudCode(text); if (!code) return 'form'; if (!cloudCan()) return 'old';
+      reset(); const my = gen, s = st(); let b;
+      const stay = (r) => { if (on()) later(1000); return r; };   // не вошли — прежний код, если был, остаётся
+      try { b = await open(await read(code), code); } catch (e) { return my !== gen ? null : stay(CLOUD_IN[e.key] ? e.key : 'busy'); }
+      if (my !== gen) return null;
+      if (!sure && s.was && s.was !== cloudSig(code) && !own.empty()) return stay('other');
+      own.set('cloud', { code, was: cloudSig(code), d: 1 }); if (!on()) return 'full';
+      base = b; C.got = null; seen = Date.now(); await sync({}); return '';
+    },
+    // отключить: прогресс остаётся и на устройстве, и в облаке
+    out() { reset(); own.set('cloud', { was: st().was }); C.changed(); },
+    start() {
+      if (on()) sync({ read: 1, now: 1 });
+      const hide = () => { wake(); const s = st(); if (s.code && s.d) sync({}); }, show = () => { if (on() && Date.now() - seen > 5000) sync({ read: 1 }); };
+      document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); else show(); });
+      window.addEventListener('pageshow', (e) => { if (e.persisted) show(); });
+      window.addEventListener('online', () => { const s = st(); if (s.code && (s.d || s.e)) sync({ read: 1 }); });
+    }
+  };
+  return C;
+}
+
+// ---------- окно: вход по коду, состояние, «Показать код», «Ввести другой код», «Отключить код» ----------
+// el — пустой блок; o.done(вошли) — вошли или отключили (перерисовать всё окно), o.ico — значок облака. Классы — .cl-… в style.css
+function cloudBox(el, C, o) {
+  let sure = '', view = '';   // view: '' — состояние, 'code' — показан код, 'form' — ввод другого кода, 'out' — «Отключить?»
+  const say = (t, bad) => { const m = el.querySelector('.cl-msg'); if (m) { m.textContent = t; m.classList.toggle('bad', !!bad); } };
+  const link = (k, t) => `<button type="button" data-cl="${k}">${t}</button>`;
+  function form() {
+    el.innerHTML = `<h4>Личный код</h4><p class="muted">С ним прогресс сохраняется и виден на всех ваших устройствах.</p>
+      <form class="cl-f"><input type="text" class="cl-in" placeholder="ABCD-2345" aria-label="Личный код" maxlength="14" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="submit" class="btn">Войти</button></form>
+      <p class="cl-msg" role="status"></p>${C.on() ? `<div class="cl-s">${link('back', 'Назад')}</div>` : ''}`;
+    const f = el.querySelector('form'), i = el.querySelector('input'), b = f.querySelector('button'), hint = () => say(C.empty() ? '' : CLOUD_ADD);
+    hint();
+    i.addEventListener('input', () => { sure = ''; b.textContent = 'Войти'; f.classList.remove('ask'); hint(); });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); if (b.disabled) return;
+      const v = i.value; b.disabled = i.readOnly = true; say('Проверяю…');
+      const r = await C.login(v, sure && sure === cloudCode(v)); if (r === null) return;
+      if (r === '') { if (o.done) o.done(true); return; }
+      b.disabled = i.readOnly = false;
+      if (r === 'other') { sure = cloudCode(v); b.textContent = 'Всё равно войти'; f.classList.add('ask'); say('На этом устройстве игра с другого личного кода. Если войти, спрошу, какую игру продолжить, вторая останется в запасе.', true); } else say(CLOUD_IN[r], true);
+    });
+  }
+  function draw() {
+    if (!C.on() || view === 'form') { form(); return; }
+    const [k, tone] = C.state, cut = k === 'ok' && C.cut;
+    el.innerHTML = `<h4>Личный код</h4><p class="cl-st ${tone}" role="status">${o.ico || ''}<span>${CLOUD_TXT[k]}${cut ? `<small>Не поместилось машинок: ${cut}. Они остались на этом устройстве.</small>` : ''}</span></p>${
+      view === 'out' ? `<p>Подключиться снова можно тем же кодом: <b class="cl-c">${C.code}</b>. Запишите его, если он нигде не сохранён.</p><div class="cl-b"><button type="button" class="btn ghost sm danger" data-cl="yes">Отключить</button><button type="button" class="btn ghost sm" data-cl="back">Не отключать</button></div>`
+        : `${view === 'code' ? `<p class="cl-c big">${C.code}</p><p class="muted">Введите этот код на другом устройстве — там появится та же игра.</p>` : ''}
+      <div class="cl-s">${tone === 'bad' ? link('again', 'Повторить') : ''}${view === 'code' ? '' : link('code', 'Показать код')}${link('form', 'Ввести другой код')}${link('out', 'Отключить код')}</div>`}`;
+  }
+  el.onclick = (e) => {
+    const b = e.target.closest('[data-cl]'), a = b && b.dataset.cl; if (!a) return;
+    if (a === 'again') C.again(); else if (a === 'yes') { C.out(); if (o.done) o.done(false); } else { view = a === 'back' ? '' : a; draw(); if (a === 'form') el.querySelector('input').focus(); }
+  };
+  C.changed = () => { if (!el.isConnected) C.changed = () => { /* окно закрыто */ }; else if (C.on() && !el.querySelector('form')) draw(); };
+  draw(); if (C.on() && C.state[1] === 'wait') C.save();   // окно открыли, а новое ещё не ушло — отправить, как только можно
+}
+
+  // ---------- облако «Подмастерья»: что хранить и как не потерять ни одной игры (версия 18) ----------
+  // Запись — JSON { v, id, par, at, r, game, work }: игра целиком и незаконченное дело; звука, голосов, света и запаса в ней нет.
+  // Игру не складывают из двух: id — номер состояния, par — все прежние. По ним видно, продолжение это или другая ветка:
+  //   в записи продолжение нашего, а здесь с тех пор не играли — берём молча; здесь продолжение записи — отправляем; иначе — вопрос.
+  // На устройстве: pt { id, par, sig, at, moved — играли после этого id, reset — начали с начала }, bak — запас.
+  // Партию под руками не меняем: после первого касания — только вопрос. SAVE_V поднимать, когда в game или work появляется новое поле:
+  // прежняя версия игры такую запись не возьмёт и не испортит, а попросит обновиться.
+  const SAVE_V = 1, BAK_MAX = 30;
+  CLOUD_TXT.size = 'Игра не помещается в облако. Она осталась на устройстве.';
+  CLOUD_TXT.pick = 'Играли и здесь, и на другом устройстве. Выберите, что продолжить.';
+  const obj_ = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  const pt = () => { const p = store.get('pt', null); return obj_(p) ? Object.assign({ id: '', par: [], sig: '', at: 0, moved: 0, reset: 0 }, p, { par: Array.isArray(p.par) ? p.par : [] }) : { id: '', par: [], sig: '', at: 0, moved: store.get('game', null) ? 1 : 0, reset: 0 }; };
+  const setPt = (o) => store.set('pt', Object.assign(pt(), o));
+  const here = () => { saveNow(); return { game: store.get('game', null) || {}, work: store.get('work', null) || {} }; };
+  const sigOf = (d) => cloudSig(JSON.stringify([Object.assign({}, d.game, { st: '' }), d.work])); // открытая вкладка — не ход
+  const blank = (x) => !x || !(x.step || x.open || x.made || list(x.things).length || list(x.ore).length || list(x.ing).length || list(x.read).length || x.money); // Ивор ещё не вошёл в кузницу
+  const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => (x % 36).toString(36)).join('');
+  const onSplash = () => !!(window.__splash && window.__splash.on);
+  let pend = null, hands = false, touched = 0, askTm = 0, told = 0;
+
+  function clParse(text) {
+    const d = JSON.parse(text); if (!obj_(d) || !(d.v >= 1)) return null; if (d.v > SAVE_V) return 'new';
+    if (!obj_(d.game) || typeof d.id !== 'string') return null;
+    d.par = (Array.isArray(d.par) ? d.par : []).filter((x) => typeof x === 'string'); d.at = num(d.at, 0); d.work = obj_(d.work) ? d.work : {}; return d;
+  }
+  const chain = (...a) => [...new Set(a.flat())].filter(Boolean).slice(-300);
+  // что делать с записью: same, take (взять), push (отправить), ask (спросить)
+  function judge(d) {
+    const p = pt(), l = here(), still_ = !p.moved || (p.sig && p.sig === sigOf(l));
+    if (!d) return 'push';
+    if (d.id === p.id || p.par.includes(d.id)) return d.id === p.id && still_ ? 'same' : 'push';
+    if (p.id && d.par.includes(p.id) && still_) return hands ? 'ask' : 'take';
+    if (blank(l.game) && !p.reset) return 'take'; // здесь ещё не играли
+    if (blank(d.game) && !d.r) return 'push';     // в облаке ещё не играли
+    return 'ask';
+  }
+  // чужая партия в запас: не легла в память — ничего не меняем
+  function keep(d, why) {
+    if (blank(d.game)) return true; const l = list(store.get('bak', [])), s = sigOf(d); if (l.some((x) => x.sig === s)) return true;
+    l.push({ sig: s, at: d.at || 0, put: Date.now(), why, i: { step: d.game.step, money: d.game.money, n: list(d.game.things).length }, game: d.game, work: d.work }); while (l.length > BAK_MAX) l.shift();
+    store.set('bak', l); const ok = list(store.get('bak', [])).some((x) => x.sig === s); if (ok) squeeze(); return ok;
+  }
+  // запас сжимаем в фоне: память браузера у всех приложений владельца общая
+  async function squeeze() {
+    if (!cloudCan()) return; for (const x of list(store.get('bak', []))) if (x.game) { try { const z = await cloudPack(JSON.stringify([x.game, x.work])), l = list(store.get('bak', [])), y = l.find((e) => e.sig === x.sig); if (y && y.game) { delete y.game; delete y.work; y.z = z; store.set('bak', l); } } catch (e) { return; } }
+  }
+  const unbak = async (x) => { if (x.game) return x; const [game, work] = JSON.parse(await cloudUnpack(x.z)); return Object.assign({}, x, { game, work }); };
+  // открыть другую партию вместо этой
+  function putGame(d) {
+    const o = d.game; for (const k in G) delete G[k]; Object.assign(G, fresh(o));
+    if (o.v && o.step === undefined) { G.things.forEach((t) => { t.keep = 1; }); G.coal = 2; G.cruc = 1; }
+    if (G.up.coal && G.up.stone === undefined) G.up.stone = 1; if (G.up.pots && G.up.cup === undefined) G.up.cup = 1;
+    for (const k in ST) { try { ST[k].load((d.work || {})[k]); } catch (e) { ST[k].load(null); } }
+    Voice.stop(); document.querySelectorAll('dialog[open]').forEach((x) => x.close()); $('#talk').hidden = true; newGame = !o.v; go(G.st); saveNow();
+    if (!onSplash()) { if (G.talk) showTalk(); else if (newGame) { newGame = false; say('meet'); } }
+  }
+  const takeRec = (d) => { putGame(d); setPt({ id: d.id, par: chain(d.par, d.id), sig: sigOf(here()), at: d.at, moved: 0, reset: 0 }); };
+  function clJoin(was) {
+    if (pend || judge(was) === 'same') return was; const p = pt(), l = here(), s = sigOf(l);
+    if (!p.id || (p.moved && s !== p.sig)) setPt({ id: p.id = newId(), par: p.par = chain(p.par, p.id), sig: s, moved: 0 }); else if (p.moved) setPt({ moved: 0 });
+    return { v: SAVE_V, id: p.id, par: p.par.filter((x) => x !== p.id), at: p.at, r: p.reset ? 1 : 0, game: l.game, work: l.work };
+  }
+  function clTake(d) {
+    pend = null; const j = judge(d); if (j === 'push' || j === 'same') { if (j === 'same') setPt({ reset: 0 }); /* «с начала» дошло до облака */ return { any: false, full: false }; }
+    if (j === 'ask') { pend = d; askSoon(200); return { any: false, full: false }; }
+    const l = here(); if (blank(d.game) && !keep(Object.assign(l, { at: pt().at }), 'reset')) return { any: false, full: true }; // на другом устройстве начали с начала
+    takeRec(d); return { any: !blank(d.game) || !blank(l.game), full: false };
+  }
+
+  // ---------- вопрос «что продолжить» ----------
+  function askSoon(ms) { clearTimeout(askTm); askTm = setTimeout(askGame, ms); }
+  const free_ = () => !onSplash() && !document.hidden && !fingers.size && !G.talk && G.st !== 'fight' && (!document.querySelector('dialog[open]') || !!$('#clBox')) && (!hands || performance.now() - touched > 3000);
+  const when_ = (at) => { if (!at) return 'когда играли, неизвестно'; const d = new Date(at), n = new Date(), day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), k = Math.round((day(n) - day(d)) / 864e5), t = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); return (k <= 0 ? 'сегодня' : k === 1 ? 'вчера' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })) + ', ' + t; };
+  const about = (x) => { const s = STEPS[clamp(num(x.step, 0) | 0, 0, STEPS.length - 1)] || {}, n = x.n === undefined ? list(x.things).length : x.n; return [s.task || 'Глава 1', `${coins(num(x.money, 0))} · ${n ? 'вещей на полке: ' + n : 'полка пуста'}`]; };
+  const card = (name, d, fn) => { const b = mk('button', 'btn wide gcard'), a = about(d.i || d.game); b.type = 'button'; b.append(mk('b', '', name), mk('span', '', a[0]), mk('span', 'muted', a[1]), mk('span', 'muted', 'Играли: ' + when_(d.at))); b.onclick = () => { Snd.start(); fn(); }; return b; };
+  function askGame() {
+    if (!pend) return; if (!free_()) { askSoon(700); return; }
+    const d = pend, l = Object.assign(here(), { at: pt().at }), el = place('Что продолжить?', '', 'Вы играли и здесь, и на другом устройстве. Одну игру продолжим, вторая останется в запасе: Настройки → «Облако и запас».');
+    const full = () => { $('#dPlace').close(); toast('На устройстве не хватило места для запаса. Обе игры остались как были.', 4500); };
+    el.append(card('На этом устройстве', l, () => { if (!keep(d, 'pick')) return full(); pend = null; setPt({ par: chain(d.par, d.id, pt().par), id: '', at: pt().at || Date.now(), moved: 1 }); $('#dPlace').close(); cloud.touch(); cloud.sync({}); }),
+      card('На другом устройстве', d, () => { if (!keep(Object.assign(here(), { at: pt().at }), 'pick')) return full(); pend = null; $('#dPlace').close(); takeRec(d); setPt({ par: chain(pt().par, d.id) }); cloud.sync({ read: 1 }); }));
+  }
+
+  cloud = cloudMake({
+    app: 'pdm', max: CLOUD_MAX, get: (k, def) => store.get(k, def), set: (k, v) => store.set(k, v), del: (k) => { try { localStorage.removeItem(APP_KEY + ':' + k); } catch (e) { /* нет хранилища */ } },
+    parse: clParse, text: (d) => JSON.stringify(d), join: clJoin, take: clTake, count: () => 0, less: (d) => d, // жертвовать нечем: самая большая игра занимает малую часть места
+    busy: () => fingers.size > 0, empty: () => blank(store.get('game', null)), fresh: () => { if (Date.now() - told > 4000) { told = Date.now(); setTimeout(() => toast('Продолжаем с того места, где вы остановились на другом устройстве', 3500), onSplash() ? 0 : 200); } }
+  });
+  const state_ = Object.getOwnPropertyDescriptor(cloud, 'state').get; Object.defineProperty(cloud, 'state', { get: () => pend ? ['pick', 'bad'] : state_.call(cloud) });
+  // «играли» — это касание поля, разговора, кнопок и покупок; настройки, полка, вкладки и заставка не считаются
+  function played(e) {
+    if (onSplash() || !e.target.closest || !e.target.closest('#cv, #talk, #acts, #dPlace, #dRes, [data-f]') || e.target.closest('.nomove, .gcard')) return;
+    hands = true; touched = performance.now(); const p = pt(); if (!p.moved || Date.now() - p.at > 20000) setPt({ moved: 1, at: Date.now() }); cloud.touch();
+  }
+  document.addEventListener('pointerdown', played, true); document.addEventListener('click', played, true);
+  // важное событие — отправить, не дожидаясь, пока игру свернут (не чаще раза в минуту)
+  let marks_ = ''; const milestone = () => [G.step, G.made, G.done, G.finds.length, G.read.length].join();
+  afterSave = () => { const m = milestone(); if (m !== marks_) { const was = marks_; marks_ = m; if (was && cloud.on() && pt().moved) { cloud.touch(); cloud.save(); } } };
+  marks_ = milestone();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { hands = false; if (pend) askSoon(400); } });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) hands = false; });
+
+  // ---------- окно «Облако и запас» ----------
+  function cloudSheet() {
+    if ($('#dSet').open) $('#dSet').close();
+    const el = place('Облако и запас', '', ''), c = mk('div', 'cl nomove'); c.id = 'clBox'; el.append(c);
+    cloudBox(c, cloud, { ico: '<svg class="ic" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></svg>', done: (in_) => { if (!in_) pend = null; if ($('#dPlace').open && $('#clBox')) cloudSheet(); } });
+    if (pend) el.append(btn('Выбрать, что продолжить', askGame, true));
+    const l = list(store.get('bak', [])).slice().reverse(); el.append(mk('h2', 'sp', 'Запас'), mk('p', 'muted', l.length ? 'Коснитесь игры, чтобы вернуться к ней. Нынешняя тогда сама ляжет в запас.' : 'Пусто. Сюда попадёт вторая игра, если вы играли на двух устройствах, и прежняя, если начнёте главу с начала.'));
+    for (const x of l) el.append(card('Из запаса', x, () => askBack(x)));
+    el.append(btn('Закрыть', () => $('#dPlace').close(), !pend)); el.querySelectorAll('.btn').forEach((b) => b.classList.add('nomove'));
+  }
+  function askBack(x) {
+    const el = place('Вернуться к этой игре?', '', 'Нынешняя игра ляжет в запас, её тоже можно будет вернуть.'); el.append(card('Из запаса', x, () => {}));
+    el.append(btn('Вернуться', async () => { try { x = await unbak(x); } catch (e) { toast('Эту игру из запаса прочитать не вышло. Ничего не изменилось.', 4000); return; } const p = pt(); if (!keep(Object.assign(here(), { at: p.at }), 'back')) { toast('На устройстве не хватило места. Ничего не изменилось.', 4000); return; } pend = null; store.set('bak', list(store.get('bak', [])).filter((y) => y.sig !== x.sig)); putGame(x); setPt({ moved: 1, sig: '', at: Date.now(), reset: 0 }); cloud.touch(); cloud.sync({}); toast('Игра из запаса вернулась', 3000); }, true), btn('Оставить как есть', cloudSheet)); el.querySelectorAll('.btn').forEach((b) => b.classList.add('nomove'));
+  }
+  $('#bCloud').addEventListener('click', cloudSheet);
+  cloud.start(); if (G.talk && !onSplash()) options(); // у нового игрока — строка «Войти по коду»
+
   // ---------- что приложение сообщает обновлению ----------
   // палец на экране или открыто окно — не обновляться; незаконченное дело сохраняется целиком и продолжится в новой версии
   window.appBusy = window.appBusy || (() => fingers.size > 0 || !!(window.__splash && window.__splash.on) || !!document.querySelector('dialog[open]'));
   window.appScreen = window.appScreen || { save: () => { saveNow(); return { st: G.st }; }, restore: (s) => { if (s && ST[s.st]) go(s.st); } };
-  window.__game = { STEPS, EXTRA, Voice, extra, step_, gives, left_, metalGo, bellWord, theEnd, FUEL, POTS, stock, showFind, FINDS, offer, Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
+  window.__game = { get cloud() { return cloud; }, get pend() { return pend; }, pt, blank, fresh, cloudSheet, cloudPack, anew, STEPS, EXTRA, Voice, extra, step_, gives, left_, metalGo, bellWord, theEnd, FUEL, POTS, stock, showFind, FINDS, offer, Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
 
   // ---------- обновление в фоне ----------
   // Новую версию скачивает sw.js, пока приложением пользуются: ничего не показываем и не перезагружаем под пальцами.

@@ -1925,5 +1925,142 @@
    }
   },
   "видно": {}
+ },
+ {
+  "что": "Версия 18: вошли по коду, одна игра в запасе",
+  "данные": {
+   "game": {
+    "v": 1,
+    "st": "village",
+    "ore": [],
+    "ing": [],
+    "things": [],
+    "made": 0,
+    "seen": {},
+    "step": 7,
+    "fl": {},
+    "talk": null,
+    "read": [],
+    "money": 20,
+    "debt": 0,
+    "coal": 0,
+    "cruc": 0,
+    "up": {},
+    "orders": [],
+    "lastOrder": -1,
+    "done": 0,
+    "sold": null,
+    "hm": 0,
+    "names": {},
+    "unl": -1,
+    "band": [],
+    "fight": null,
+    "fix": null,
+    "uid": 0,
+    "hunts": 0,
+    "cu": 0,
+    "tin": 0,
+    "bell": null,
+    "deeds": 0,
+    "unlD": 0,
+    "bag": {
+     "spruce": 0,
+     "stone": 0,
+     "thick": 0,
+     "thin": 0,
+     "sand": 0,
+     "lime": 0
+    },
+    "use": {
+     "coal": "birch",
+     "pot": "clay"
+    },
+    "finds": [],
+    "wedge": null,
+    "offer": [],
+    "open": 0,
+    "asked8": 1
+   },
+   "work": {
+    "village": null
+   },
+   "pt": {
+    "id": "abcd1234",
+    "par": [
+     "abcd1234"
+    ],
+    "sig": "x",
+    "at": 1798300000000,
+    "moved": 1,
+    "reset": 0
+   },
+   "bak": [
+    {
+     "sig": "q1",
+     "at": 1798200000000,
+     "put": 1798300000000,
+     "why": "pick",
+     "i": {
+      "step": 3,
+      "money": 5,
+      "n": 0
+     },
+     "game": {
+      "v": 1,
+      "st": "village",
+      "ore": [],
+      "ing": [],
+      "things": [],
+      "made": 0,
+      "seen": {},
+      "step": 3,
+      "fl": {},
+      "talk": null,
+      "read": [],
+      "money": 5,
+      "debt": 0,
+      "coal": 0,
+      "cruc": 0,
+      "up": {},
+      "orders": [],
+      "lastOrder": -1,
+      "done": 0,
+      "sold": null,
+      "hm": 0,
+      "names": {},
+      "unl": -1,
+      "band": [],
+      "fight": null,
+      "fix": null,
+      "uid": 0,
+      "hunts": 0,
+      "cu": 0,
+      "tin": 0,
+      "bell": null,
+      "deeds": 0,
+      "unlD": 0,
+      "bag": {
+       "spruce": 0,
+       "stone": 0,
+       "thick": 0,
+       "thin": 0,
+       "sand": 0,
+       "lime": 0
+      },
+      "use": {
+       "coal": "birch",
+       "pot": "clay"
+      },
+      "finds": [],
+      "wedge": null,
+      "offer": [],
+      "open": 0,
+      "asked8": 1
+     },
+     "work": {}
+    }
+   ]
+  },
+  "видно": {}
  }
 ]
