@@ -1727,5 +1727,73 @@
    }
   },
   "видно": {}
+ },
+ {
+  "что": "Версия 13: каменный уголь уже принесли, тонкий тигель ещё нет",
+  "данные": {
+   "game": {
+    "v": 1,
+    "st": "village",
+    "ore": [],
+    "ing": [],
+    "things": [],
+    "made": 9,
+    "seen": {},
+    "step": 13,
+    "fl": {
+     "tries": 3
+    },
+    "talk": null,
+    "read": [],
+    "money": 0,
+    "debt": 0,
+    "coal": 0,
+    "cruc": 0,
+    "up": {
+     "pots": 1,
+     "stone": 1,
+     "coal": 1,
+     "cup": 0
+    },
+    "orders": [],
+    "lastOrder": -1,
+    "done": 0,
+    "sold": null,
+    "hm": 0,
+    "names": {},
+    "unl": 9,
+    "band": [],
+    "fight": null,
+    "fix": null,
+    "uid": 0,
+    "hunts": 0,
+    "cu": 0,
+    "tin": 0,
+    "bell": null,
+    "deeds": 30,
+    "unlD": 29,
+    "bag": {
+     "spruce": 0,
+     "stone": 0,
+     "thick": 0,
+     "thin": 0,
+     "sand": 0,
+     "lime": 0
+    },
+    "use": {
+     "coal": "birch",
+     "pot": "clay"
+    },
+    "finds": [],
+    "wedge": null,
+    "offer": [],
+    "open": 0,
+    "asked8": 1
+   },
+   "work": {
+    "village": null
+   }
+  },
+  "видно": {}
  }
 ]
