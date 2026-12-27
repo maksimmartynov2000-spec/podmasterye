@@ -63,7 +63,7 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     await spot('b'); await talk('end'); log(await G('G.step === 8 && G.read.length === 8'), 'глава до конца, все восемь разговоров в дневнике');
     // новинки приносят по одной; следующая — после новой вещи
     await spot('o'); log(await page.isHidden('#talk'), 'масло — только после молота'); await close();
-    for (const [w, k] of [['b', 'ham'], ['o', 'oil'], ['z', 'snow']]) { await G('(G.made++, 1)'); await spot(w); await talk(k); log(await G(`G.up.${k} === 1`) && await page.isHidden('#talk'), 'новинка: ' + k); }
+    for (const [w, k] of [['b', 'ham'], ['z', 'slate'], ['o', 'oil'], ['o', 'thin'], ['z', 'snow']]) { await G('(G.made++, 1)'); await spot(w); await talk(k); log(await G(`G.up.${k} === 1`) && await page.isHidden('#talk'), 'новинка: ' + k); }
     // особенную вещь не отдать случайно, треснувшую не предлагают
     await make('knife', .97, { n: 'Стриж', h: .8, f: .4, w: .3 }); await make('knife', .3, { crack: 7 }); await spot('o'); await shot('sell');
     log(await page.evaluate(() => document.querySelectorAll('.pick .thing').length === 2), 'треснувшую Осип берёт'); await page.click('.pick .named'); log(await G('G.things.length === 2'), 'особенную с первого касания не продать'); await close(); await G('(G.things.length = 0, 1)');
