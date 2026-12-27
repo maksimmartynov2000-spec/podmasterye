@@ -1,0 +1,92 @@
+// Глава 1 касаниями: разговоры, память об ответах, деньги, лавка, долг, заказы, дневник; закрыть посреди разговора; прежнее сохранение.
+// Запуск: node tools/story.js   (снимки — в .work/)
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..'), WORK = path.join(ROOT, '.work');
+let fails = 0;
+const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails++; };
+(async () => {
+  fs.mkdirSync(WORK, { recursive: true });
+  const server = http.createServer((q, r) => { const f = q.url.split('?')[0].slice(1) || 'index.html', p = path.join(ROOT, f); if (!fs.existsSync(p)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': f.endsWith('.png') ? 'image/png' : 'text/html; charset=utf-8' }); r.end(fs.readFileSync(p)); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch();
+
+  async function play(name, answers, q, dark) {
+    const out = [], log = (c, w) => out.push([c, name + ': ' + w]);
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 720 }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block', colorScheme: dark ? 'dark' : 'light' });
+    const page = await ctx.newPage(), errs = []; page.on('pageerror', (e) => errs.push(String(e)));
+    const shot = (n) => page.screenshot({ path: path.join(WORK, `s-${name}-${n}.png`) });
+    await page.goto(url); await page.waitForTimeout(250);
+    const heard = [];
+    // слушать до конца: касание — реплика; в развилках — первый ответ из answers, который предложен
+    const talk = async (n) => {
+      const taps = { n: 0 };
+      for (let i = 0; i < 90; i++) {
+        const st = await page.evaluate(() => { const o = [...document.querySelectorAll('#tOpts .btn')].map((b) => b.textContent); return { hid: document.querySelector('#talk').hidden, o, text: document.querySelector('#tLog').innerText, bot: document.querySelector('#tBox').getBoundingClientRect().bottom - innerHeight, wide: document.querySelector('#tBox').scrollWidth - document.querySelector('#tBox').clientWidth, seen: (() => { const l = document.querySelector('#tLog'), e = l.lastElementChild; return !e || e.getBoundingClientRect().bottom <= l.getBoundingClientRect().bottom + 1; })() }; });
+        if (st.hid) break;
+        if (st.bot > 1 || st.wide > 1 || !st.seen) log(false, `разговор ${n}: реплика не помещается`);
+        if (st.o.length) {
+          if (st.o[0] === 'Идти') { heard.push(st.text); if (i > 3) await shot(n); await page.click('#tOpts .btn'); continue; }
+          const pick = answers.find((a) => st.o.includes(a)) || st.o[st.o.length - 1]; if (n === 'meet' && taps.n < 3) await shot('ask');
+          await page.click(`#tOpts .btn >> nth=${st.o.indexOf(pick)}`);
+        } else await page.click('#tFace');
+        taps.n++;
+        if (n === 'meet' && i === 6) { // закрыли игру посреди разговора
+          const a = await page.evaluate(() => { __game.saveNow(); return document.querySelector('#tLog').innerText; }); await page.reload(); await page.waitForTimeout(250);
+          log(a === await page.evaluate(() => document.querySelector('#tLog').innerText), 'закрыли посреди разговора — продолжается с той же реплики');
+        }
+      }
+    };
+    const spot = async (id) => { const p = await page.evaluate((id) => { const { V, ST, go } = __game; go('village'); const s = ST.village.dbg.SPOTS.find((k) => k.id === id); return [V.cx + s.x * V.s, V.cy + (s.y - 20) * V.s]; }, id); await page.waitForTimeout(60); await page.touchscreen.tap(...p); await page.waitForTimeout(60); };
+    const make = (k, quality) => page.evaluate(([k, q]) => { const m = __game.ST.forge.dbg; __game.G.things.unshift({ k, m: 'iron', q, p: q, s: 'P'.repeat(1792) }); }, [k, quality]);
+    const G = (f) => page.evaluate(`(({ G }) => ${f})(__game)`);
+    const close = () => page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+    await talk('meet');
+    log(await G('G.step === 1 && G.ing.length === 1') && await page.evaluate(() => __game.ST.forge.dbg.F.k) === 'knife', 'после знакомства — слиток и нож в работе');
+    await shot('village');
+    await spot('b'); log(await page.evaluate(() => /Ждёт: нож/.test(document.querySelector('#pIn').textContent)), 'без ножа Брана ждёт'); await close();
+    await make('knife', q); await spot('b'); await page.click('.pick .thing'); await talk('knife');
+    log(await G('G.step === 2 && G.coal === 3 && G.cruc === 1 && !G.things.length'), 'нож отдан, получены уголь и тигель');
+    await spot('z'); await talk('axe1'); await make('axe', q); await spot('z'); await shot('give'); await page.click('.pick .thing'); await talk('axe2');
+    const m1 = await G('G.money'); log(m1 === (q > .62 ? 20 : 10), `топор: ${m1} медяков`);
+    await spot('b'); await talk('after'); await spot('u'); await talk('clea1'); await make('cleaver', q); await spot('u'); await page.click('.pick .thing'); await talk('clea2');
+    const m2 = await G('G.money'); log(m2 - m1 === (q > .62 ? 24 : 12), `тесак: ${m2 - m1} медяков`);
+    await spot('b'); await talk('end'); log(await G('G.step === 8 && G.read.length === 8'), 'глава до конца, все восемь разговоров в дневнике');
+    // лавка: купить, не уйти в минус, продать
+    await spot('o'); await shot('shop'); await page.click('text=/^Мешок угля/'); log(await G(`G.money === ${m2 - 4} && G.coal === 4`), 'уголь куплен');
+    log(await page.isDisabled('text=/^Крепкий тигель/'), 'на что не хватает — не купить'); await close();
+    await make('knife', .8); await spot('o'); await page.click('.pick .thing'); log(await G(`G.money === ${m2 - 4 + Math.round(16 * .6)} && !G.things.length`), 'нож продан Осипу'); await close();
+    // пустой кошелёк: долг и возврат
+    await page.evaluate(() => { const { G } = __game; G.money = G.coal = G.cruc = 0; }); await spot('b'); await page.click('text=Мешок угля в долг'); await spot('b'); await page.click('text=Тигель в долг'); log(await G('G.debt === 14 && G.coal === 1 && G.cruc === 1'), 'без денег — уголь и тигель в долг');
+    // заказ
+    await spot('board'); await shot('board'); await close(); const o = await G('G.orders[0]'); await make(o.k, .95); await spot('board'); await page.click('.order .thing');
+    log(await G(`G.done === 1 && G.debt === ${Math.max(0, 14 - o.pay)} && G.money === ${Math.max(0, o.pay - 14)} && G.orders.length === 2`), `заказ сдан, ${o.pay} медяков, долг вычтен`); await close();
+    // дневник
+    await page.click('#acts .btn'); await shot('diary'); await page.click('#pIn .btn >> nth=0'); log((await page.textContent('#pIn')).includes('Дверь закрывай. Не лето.'), 'разговор можно перечитать'); await close();
+    log(!errs.length, 'без ошибок ' + errs.slice(0, 3).join('; '));
+    await ctx.close(); return { out, all: heard.join('\n') };
+  }
+
+  async function legacy() { // у владельца игра уже шла: вещи на полке, сюжет ещё не начинался
+    const out = [], ctx = await browser.newContext({ viewport: { width: 393, height: 720 }, serviceWorkers: 'block' });
+    const s = JSON.parse(fs.readFileSync(path.join(__dirname, 'saves.json'), 'utf8')).find((x) => /^версия 4/.test(x['что']))['данные'];
+    await ctx.addInitScript((d) => { if (!sessionStorage.x) { sessionStorage.x = 1; for (const k in d) localStorage.setItem('app-' + location.pathname.replace(/[^a-z0-9]+/gi, '-') + ':' + k, JSON.stringify(d[k])); } }, s);
+    const page = await ctx.newPage(); await page.goto(url); await page.waitForTimeout(250);
+    out.push([await page.evaluate((st) => __game.G.st === st && document.querySelector('#talk').hidden && document.querySelector('[data-st=village]').classList.contains('new'), s.game.st), 'прежняя игра: экран тот же, разговор сам не выскакивает, у деревни отметка']);
+    await page.evaluate(() => { const { G } = __game; G.step = 8; for (let i = 0; i < 45; i++) G.things.unshift({ k: 'axe', m: 'iron', q: .5, s: 'P'.repeat(1792) }); __game.saveNow(); }); await page.reload(); await page.waitForTimeout(200);
+    out.push([await page.evaluate(() => { const { G, ST } = __game; const k = G.things.filter((t) => t.keep).length; return k === 1 && G.coal === 2 && G.cruc === 1; }), 'прежняя вещь на полке, помечена как своя; уголь и тигель есть']);
+    const p = await page.evaluate(() => { const { V, ST, go } = __game; go('village'); const s = ST.village.dbg.SPOTS.find((k) => k.id === 'o'); return [V.cx + s.x * V.s, V.cy + (s.y - 20) * V.s]; }); await page.mouse.click(...p); await page.waitForTimeout(80);
+    out.push([await page.evaluate(() => document.querySelectorAll('.pick .thing').length === 45 && !/Нож/.test(document.querySelector('.pick').textContent)), 'прежние вещи Осипу не предлагаются']);
+    await ctx.close(); return { out };
+  }
+
+  const [a, b, c] = await Promise.all([
+    play('a', ['У вас свет горел. Я и зашёл.', 'Отцовский. Он был кузнецом.', 'А что у вас с рукой?', 'А вторая лежанка чья?', 'Я бы сделал ещё один, получше.', 'Сколько заплатите?', 'Сделаю хороший.', 'Вы Веслава хорошо знали?', 'Вы давно знаете Брану?', 'Что за столб на перевале?', 'Сделаю добрый тесак.', 'Я бы попробовал.'], .7),
+    play('b', ['Простите. Перевал замело, мне бы переночевать.', 'Теперь мой.', 'Я могу отработать ночлег.', 'Что дальше?', 'Сделаю, как получится. Я только учусь.', 'Пойду расскажу Бране.', 'А если выйдет плохой?', 'Я и ножи пока с трудом делаю.'], .3, true),
+    legacy()]);
+  for (const r of [a, b, c]) r.out.forEach(([k, w]) => ok(k, w));
+  const mem = { 'Отец твой посмотрел бы': [1, 0], '«Теперь мой». Это ты про молот': [0, 1], 'Обещал хороший. Хороший и есть': [1, 0], 'Не обманул': [0, 1], 'парень честный': [0, 1], 'ты ей сказал, что на свет': [1, 0], 'Про взгляд я предупреждала': [0, 1], 'Ты про колокол спрашивал': [1, 0], 'сказал, что зашёл на свет': [1, 0], 'Ты просился переночевать': [0, 1], 'Он сказал, вы не похвалите': [0, 1], 'Ты хотел второй нож': [1, 0] };
+  const low = (t) => t.toLowerCase(), miss = Object.entries(mem).filter(([t, [x, y]]) => low(a.all).includes(low(t)) !== !!x || low(b.all).includes(low(t)) !== !!y).map((e) => e[0]);
+  ok(!miss.length, 'сказанное вспоминают, и только то, что было сказано' + (miss.length ? ' — не так: ' + miss.join('; ') : ''));
+  await browser.close(); server.close(); console.log(fails ? `\nНе прошло: ${fails}` : '\nПройдено'); process.exit(fails ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
