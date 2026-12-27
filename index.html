@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-27·13e16e69">
-<meta name="app-version" content="7">
+<meta name="app-build" content="2026-12-27·550f2a7f">
+<meta name="app-version" content="8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#a9bccb" media="(prefers-color-scheme: light)">
@@ -76,7 +76,7 @@
   #nav > button svg { width: 28px; height: 28px; display: block; margin: 0 auto 2px; }
   #nav > button[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
   #nav { gap: 4px; }
-  #nav > [data-f], #nav.fight > [data-st] { display: none; } #nav.fight > [data-f] { display: block; } #nav.fight > button:disabled { opacity: .5; }
+  #nav > .off, #nav > [data-f], #nav.fight > [data-st] { display: none; } #nav.fight > [data-f] { display: block; } #nav.fight > button:disabled { opacity: .5; }
   #nav b { font-variant-numeric: tabular-nums; position: absolute; top: 5px; left: calc(50% + 13px); font-size: 15px; line-height: 1.2; }
   #nav .new::after { content: ""; position: absolute; top: 6px; right: calc(50% + 14px); width: 12px; height: 12px; border-radius: 50%; background: #ffb02e; box-shadow: 0 0 0 2px var(--card); }
 
@@ -169,6 +169,7 @@
   <div class="line"><span>Звук</span><div class="seg"><button type="button" data-snd="1">Есть</button><button type="button" data-snd="0">Нет</button></div></div>
   <div class="line"><span>Свет</span><div class="seg"><button type="button" data-theme-set="auto">Сам</button><button type="button" data-theme-set="light">День</button><button type="button" data-theme-set="dark">Ночь</button></div></div>
   <div class="line"><span>Версия <span id="ver"></span></span><button type="button" class="btn" id="checkupd" style="font-size:17px;padding:8px 14px;min-height:44px">Проверить</button></div>
+  <button type="button" class="btn wide" id="bAnew">Начать главу с начала</button>
   <button type="button" class="btn main wide" data-close>Закрыть</button>
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -251,7 +252,7 @@
   // game — что накоплено; work — на чём остановился каждый процесс (чтобы можно было свернуть игру посреди дела)
   const list = (a) => Array.isArray(a) ? a.filter((x) => x && typeof x === 'object') : [];
   const old = store.get('game', null) || {};
-  const G = {
+  const fresh = (old) => ({ // запас и ход главы из сохранения; fresh({}) — совсем новая игра: пусто всё
     v: 1,
     st: ['village', 'mine', 'smelt', 'forge'].includes(old.st) || (old.st === 'fight' && old.fight && old.fight.hp) ? old.st : 'village',
     ore: list(old.ore), ing: list(old.ing), things: list(old.things),
@@ -263,8 +264,11 @@
     // ковка (с версии 6): hm — молот в руке (0 лёгкий, 1 тяжёлый), names — выданные имена, unl — сколько было выковано, когда принесли последнюю новинку
     hm: old.hm === 1 ? 1 : 0, names: old.names && typeof old.names === 'object' ? old.names : {}, unl: num(old.unl, -1),
     // бой (с версии 7): band — наконечники охотников, fight — незаконченный бой, fix — вещь в починке, uid — номера вещей
-    band: list(old.band).slice(0, 3), fight: old.fight && old.fight.hp && Array.isArray(old.fight.wolves) ? old.fight : null, fix: old.fix && THINGS[old.fix.k] ? old.fix : null, uid: num(old.uid, 0), hunts: num(old.hunts, 0)
-  };
+    band: list(old.band).slice(0, 3), fight: old.fight && old.fight.hp && Array.isArray(old.fight.wolves) ? old.fight : null, fix: old.fix && THINGS[old.fix.k] ? old.fix : null, uid: num(old.uid, 0), hunts: num(old.hunts, 0),
+    open: old.v ? num(old.open, old.asked8 === undefined ? 1 : 0) : 0, // игра до версии 8: добыча и плавка открыты сразу
+    asked8: old.v ? num(old.asked8, 0) : 1 // предложили ли начать главу с начала тем, у кого остался запас из пробы (версия 8)
+  });
+  const G = fresh(old);
   if (old.v && old.step === undefined) { // игра до версии 5: выкованное остаётся на полке навсегда, на первое время — уголь и тигель
     G.things.forEach((t) => { t.keep = 1; }); G.coal = 2; G.cruc = 1;
   }
@@ -277,7 +281,10 @@
     store.set('work', w);
   }
   const save = () => { if (!saveTm) saveTm = setTimeout(saveNow, 700); };
-  function counts() { $('#cOre').textContent = G.ore.length; $('#cIng').textContent = G.ing.length; $('#cThing').textContent = G.made; $('#cMoney').textContent = G.money; }
+  // добыча и плавка открываются, когда Брана расскажет про руду, уголь и тигель; у кого они уже были — не прячем
+  const shut = (st) => (st === 'mine' || st === 'smelt') && G.step < 2 && !G.open;
+  const metalGo = () => G.ing.length ? 'forge' : G.ore.length >= ORE_NEED ? 'smelt' : shut('mine') ? 'village' : 'mine'; // куда идти за металлом
+  function counts() { document.querySelectorAll('[data-st]').forEach((b) => b.classList.toggle('off', shut(b.dataset.st))); $('#cOre').textContent = G.ore.length; $('#cIng').textContent = G.ing.length; $('#cThing').textContent = G.made; $('#cMoney').textContent = G.money; }
 
   // ---------- звук: всё синтезируется на месте ----------
   const Snd = (() => {
@@ -1246,6 +1253,7 @@
     }
     function take() {
       const g0 = G.ing.shift(); if (!g0) return;
+      if (shut('mine') && F.k !== 'knife') setup('', 'knife');
       const kind = F.k, keep = { k: F.k, sx: F.sx, sy: F.sy }; F = Object.assign(blank(), keep, { ph: 'work', iq: num(g0.q, .7), m: METALS[g0.m] ? g0.m : 'iron' });
       if (!kind) setup(); counts(); save();
     }
@@ -1340,7 +1348,7 @@
         h: +clamp(B_.h * (.5 + quench * .5) + clamp(at, -1.5, 1.5) * .06, .05, 1).toFixed(2), f: +clamp(B_.f - clamp(at, -1.5, 1.5) * .08 - F.burn * .1 - F.str * .25, .05, 1).toFixed(2), w: +(.24 + .58 * F.hv / Math.max(1, F.hits)).toFixed(2) };
       if (F.crack) { th.crack = F.crack; G.fl.cracked = 1; } if (F.miss) th.b = F.miss * .5;
       if (F.fx && G.fix) { // починили: вещь та же, имя то же, но закалка новая
-        const o = G.fix; G.fix = null; o.s = th.s; if (!F.crack) { delete o.broke; o.h = th.h; o.f = th.f; if (F.miss) o.b = th.b; else delete o.b; o.q = +clamp(num(o.q, .5) * (quench < .6 ? .93 : 1)).toFixed(3); } else delete G.fl.cracked;
+        const o = G.fix; G.fix = null; o.s = th.s; if (!F.crack) { delete o.broke; delete G.fl.broke; o.h = th.h; o.f = th.f; if (F.miss) o.b = th.b; else delete o.b; o.q = +clamp(num(o.q, .5) * (quench < .6 ? .93 : 1)).toFixed(3); } else delete G.fl.cracked;
         G.things.unshift(o); const bad = !!F.crack; F = blank(); wasReady = false; pos = 0; setup('', wanted()); counts(); saveNow(); result(o, [['закалка', quench]], [], bad ? 'Лопнул в воде по шву. Попробуйте ещё раз: не так ярко или в масле.' : 'Снова цел. Шов держит.'); return;
       }
       // особенная вещь: ни одной ошибки, случай ни при чём. Не хватило одного — говорим чего
@@ -1351,7 +1359,7 @@
       result(th, [['форма', form], ['жар', fire], ['закалка', quench]], lack);
     }
     return {
-      fix,
+      fix, idle: () => F.ph === 'none',
       want(k) { if (F.ph === 'none' && F.k !== k) { setup('', k); save(); } },
       load(w) {
         F = blank(); if (G.fix && !(w && w.fx)) { G.things.unshift(G.fix); G.fix = null; } if (w && w.fx && !G.fix) w = null;
@@ -1365,7 +1373,7 @@
       },
       save() { let s = ''; for (let i = 0; i < N; i++) s += String.fromCharCode(40 + Math.min(80, Math.round(t[i] * 24))); return Object.assign({}, F, { t: s }); },
       hint() {
-        if (F.ph === 'none') return G.ing.length ? `${THINGS[F.k].name}, слиток ${purity(G.ing[0].q).name}. Держите в углях` : 'Нужен слиток';
+        if (F.ph === 'none') return G.ing.length ? `${THINGS[F.k].name}, слиток ${purity(G.ing[0].q).name}. Держите в углях` : ST.village.ready() ? 'Вещь готова, её ждут' : 'Нужен слиток';
         if (F.ph === 'quench') return F.crack ? 'Треснула!' : F.bk === 'snow' ? (turnOpen() ? 'Поверните: коснитесь!' : 'Шипит…') : F.bk === 'oil' ? 'Остывает медленно…' : 'Шипит…';
         if (F.T > 1.02) return 'Перегрев! Вынимайте';
         if (early > 0) return F.fx ? 'Рано: излом ещё не заварен' : 'Рано: контур ещё не заполнен';
@@ -1387,7 +1395,8 @@
         if (F.ph !== 'none') return [];
         const lv = purity((G.ing[0] || {}).q), other = G.ing.findIndex((x) => purity(x.q) !== lv); // слитки разные — можно выбрать, какой взять
         const swap = other > 0 ? [{ label: 'Другой слиток', fn: () => { G.ing.push(...G.ing.splice(0, other)); dirty = true; hudReset(); save(); } }] : [];
-        return G.ing.length ? [{ label: 'Другая вещь', fn: () => { const ks = Object.keys(THINGS); setup('', ks[(ks.indexOf(F.k) + 1) % ks.length]); save(); } }, ...swap] : [{ label: G.ore.length >= ORE_NEED ? 'Плавить' : 'За рудой', main: true, fn: () => go(G.ore.length >= ORE_NEED ? 'smelt' : 'mine') }];
+        if (G.step < 2 && G.ing.length && shut('mine')) return []; // слиток Браны — только на нож
+        return G.ing.length ? [{ label: 'Другая вещь', fn: () => { const ks = Object.keys(THINGS); setup('', ks[(ks.indexOf(F.k) + 1) % ks.length]); save(); } }, ...swap] : [(() => { const to = ST.village.ready() ? 'village' : metalGo(); return { label: { village: 'В деревню', smelt: 'Плавить', mine: 'За рудой' }[to], main: true, fn: () => go(to) }; })()];
       },
       down(x, y) {
         if (F.ph === 'quench') { if (turnOpen()) { F.turns++; turnT = 0; Snd.snow(); puff('fog', bx(), 140, 8, 40, 20); } return; }
@@ -1493,7 +1502,7 @@
     const why = fixed ? fixed : th.n ? 'Всё точно, от первого удара до закалки. Имя останется за ним.' : th.crack ? 'Был слишком ярким или его били холодным. Можно продать дёшево или переплавить.' : lack.length === 1 && th.q >= .85 ? 'Почти особенный! Не хватило: ' + lack[0] + '.' : worst[1] < .85 ? 'Слабее всего: ' + worst[0] + '.' : '';
     if (why) add_('p', 'muted', why);
     const b_ = (text, fn, main) => { const b = add_('button', 'btn wide' + (main ? ' main' : ''), text); b.type = 'button'; b.onclick = () => { $('#dRes').close(); fn(); }; };
-    const to = ST.village.ready() ? 'village' : G.ing.length ? 'forge' : G.ore.length >= ORE_NEED ? 'smelt' : 'mine';
+    const to = ST.village.ready() ? 'village' : metalGo();
     if (th.crack) b_('Переплавить в слиток', () => { remelt(th); go('forge'); }, true);
     b_({ village: 'В деревню', forge: 'Ковать ещё', smelt: 'К плавке', mine: 'За рудой' }[to], () => go(to), !th.crack); b_('Посмотреть полку', openShelf);
     press = null; $('#dRes').showModal(); $('#dRes').scrollTop = 0; if (th.n) Snd.special(); else if (th.crack) Snd.dull(); else Snd.good();
@@ -1734,10 +1743,10 @@
   };
   // что говорят между делом: подходящие строки идут по кругу
   const IDLE = {
-    b: [['named', 'Вещь с именем видела. Такую дёшево не отдавай.'], ['cracked', 'Треснуло, значит, спешил. Вода не виновата.'], ['lend', 'Молот вернуть обещал. Не торопись. Мне нравится, как он у тебя звучит.'], ['', 'Огонь не торопи. Он всё равно быстрее тебя.'], ['arm', 'Про руку ты спрашивал. К погоде ноет. Завтра опять снег.'], ['!arm', 'Рука к погоде ноет. Завтра опять снег.'], ['hammer=father', 'Молот отцовский вытирай досуха. Он за тебя старше.'], ['hammer=mine', 'Твой молот стоит криво. Свои вещи ставят ровно.'], ['last>2', 'Последнюю вещь видела. Молчу. Это я так хвалю.'], ['', 'Чистый слиток полдела. Вторая половина у тебя в руках.']],
-    z: [['promise=good', 'Обещаешь ещё хорошее или уже делаешь?'], ['promise=honest', 'Как идёт? Как получается?'], ['', 'Петух, говорят, у Осипа живёт. Довольный.'], ['', 'Снег идёт. Ну и пусть идёт.']],
-    u: [['last>1', 'Тесак твой живёт на гвозде. На почётном!'], ['last<2', 'Капуста твоего тесака боится. Уже хорошо!'], ['', 'Суп будешь? Не будешь? Всё равно налью.'], ['door=light', 'Брана лампу до утра жжёт. Масло у меня берёт. Я ей в долг, а она молчит.'], ['', 'Волки ночью выли. Я им в ответ сковородкой постучала. Ушли.']],
-    o: [['', 'Застрял до весны, торгую тем, что вёз. Вёз немного.'], ['asked', 'Про Веслава помню. Дойду до Соляной Гавани, спрошу на причалах.'], ['', 'Петух? Какой петух? Это курица. Громкая.'], ['', 'Торговаться можно. Уступать не буду, но поговорим.']]
+    b: [['named', 'Вещь с именем видела. Такую дёшево не отдавай.'], ['cracked', 'Треснуло, значит, спешил. Вода не виновата.'], ['lend', 'Молот вернуть обещал. Не торопись. Мне нравится, как он у тебя звучит.'], ['', 'Огонь не торопи. Он всё равно быстрее тебя.'], ['arm', 'Про руку ты спрашивал. К погоде ноет. Завтра опять снег.'], ['!arm', 'Рука к погоде ноет. Завтра опять снег.'], ['hammer=father', 'Молот отцовский вытирай досуха. Он за тебя старше.'], ['hammer=mine', 'Твой молот стоит криво. Свои вещи ставят ровно.'], ['last>2', 'Последнюю вещь видела. Молчу. Это я так хвалю.'], ['step>1', 'Чистый слиток полдела. Вторая половина у тебя в руках.']],
+    z: [['promise=good', 'Обещаешь ещё хорошее или уже делаешь?'], ['promise=honest', 'Как идёт? Как получается?'], ['step>3', 'Петух, говорят, у Осипа живёт. Довольный.'], ['', 'Снег идёт. Ну и пусть идёт.']],
+    u: [['clea>1', 'Тесак твой живёт на гвозде. На почётном!'], ['clea<2', 'Капуста твоего тесака боится. Уже хорошо!'], ['', 'Суп будешь? Не будешь? Всё равно налью.'], ['door=light', 'Брана лампу до утра жжёт. Масло у меня берёт. Я ей в долг, а она молчит.'], ['', 'Волки ночью выли. Я им в ответ сковородкой постучала. Ушли.']],
+    o: [['', 'Застрял до весны, торгую тем, что вёз. Вёз немного.'], ['asked', 'Про Веслава помню. Дойду до Соляной Гавани, спрошу на причалах.'], ['step>3', 'Петух? Какой петух? Это курица. Громкая.'], ['', 'Торговаться можно. Уступать не буду, но поговорим.']]
   };
   const FIRE = [ // у костра охотников: условие, кто, что
     ['', 't', 'Садись! Гордей чай варит. Из чего, не говорит.'], ['', 's', 'Тихо сегодня.'], ['helped=s', 's', 'А, ты. Садись рядом.'], ['soika=name', 's', 'Перо на месте. День ничего.'], ['', 'g', 'Волк зверь честный. Сперва показывает, потом делает.'], ['fitT', 't', 'Мой до сих пор целый! Я считаю дни. Девять!'], ['!fitT', 't', 'Наконечник целый. Я его берегу. Сплю с ним.'],
@@ -1783,13 +1792,13 @@
   const saved_ = (t) => gives().includes(t) && gives().length <= left_(); // последняя вещь для задания — не продавать
   const wanted = () => { const s = step_(); if (s.give && gives().length < left_()) return s.give; const o = G.step > 4 && G.orders.find((x) => !fit(x.k).some((t) => suits(x, t))); return s.give ? null : o ? o.k : null; };
   const test = (c) => {
-    if (!c) return true;
+    if (!c) return true; if (c.includes('&')) return c.split('&').every(test);
     const m = /^(!?)(\w+)(?:([=<>])(\w+))?$/.exec(c); if (!m) return false;
-    const v = G.fl[m[2]], r = !m[3] ? !!v : m[3] === '=' ? String(v) === m[4] : m[3] === '>' ? num(v, -1) > +m[4] : v !== undefined && v < +m[4];
+    const v = m[2] === 'step' ? G.step : G.fl[m[2]], r = !m[3] ? !!v : m[3] === '=' ? String(v) === m[4] : m[3] === '>' ? num(v, -1) > +m[4] : v !== undefined && v < +m[4];
     return m[1] ? !r : r;
   };
   function earn(n) { const back = Math.min(G.debt, n); G.debt -= back; G.money += n - back; Snd.coin(); counts(); return back; }
-  function handOver(th) { G.things = G.things.filter((t) => t !== th); G.fl.last = level(th.q); G.fl.lastn = th.n ? 1 : 0; G.sold = { k: th.k, q: th.q, n: th.n || '' }; }
+  function handOver(th) { G.things = G.things.filter((t) => t !== th); G.fl.last = level(th.q); G.fl.lastn = th.n ? 1 : 0; if (th.k === 'cleaver') G.fl.clea = level(th.q); G.sold = { k: th.k, q: th.q, n: th.n || '' }; }
   const DO = {
     step(n) { G.step = n; const k = wanted(); if (k) ST.forge.want(k); },
     ingot() { G.ing.push({ m: 'iron', q: .76 }); return 'Брана даёт обычный слиток.'; },
@@ -1900,11 +1909,13 @@
     }
     const e = extra(); if (e && e.who === who) { say(e.id); return; }
     if (G.step === 0) { toast('Сначала к огню: в кузнице горит свет'); return; }
+    if (G.step < { b: 0, z: 2, u: 5, o: 2 }[who]) { toast(G.step < 2 ? 'Чужая дверь. Сначала нож для Браны' : 'К Умиле пока незачем. Ждан без топора'); return; }
     if (who === 'o') return shop();
     if (who === 's') return camp();
     const el = place(WHO[who], who, '«' + chat(who) + '»');
     if (s.who === who) el.append(mk('p', 'muted', 'Ждёт: ' + THINGS[s.give].name.toLowerCase() + (s.min ? ', мастерская работа. Помогут чистый слиток, ровный край и золотая рамка при закалке' : '') + '.'));
-    if (who === 'b' && G.step > 0) { // застрять нельзя: уголь и тигель в долг, когда не на что купить
+    if (who === 'b' && G.step === 1 && !G.ing.length && ST.forge.idle() && !gives().length) el.append(btn('Взять ещё слиток', () => { G.ing.push({ m: 'iron', q: .76 }); ST.forge.want('knife'); counts(); save(); $('#dPlace').close(); toast('Брана: «Этот береги»'); }, true)); // первый нож не вышел — без металла не останетесь
+    if (who === 'b' && G.step > 1) { // застрять нельзя: уголь и тигель в долг, когда не на что купить
       if (G.coal < 1 && G.money < COAL) el.append(btn('Мешок угля в долг', () => { G.coal++; G.debt += COAL; counts(); save(); toast('Брана записала: ' + coins(COAL)); $('#dPlace').close(); }, true));
       if (G.cruc < 1 && G.money < CRUC) el.append(btn('Тигель в долг', () => { G.cruc++; G.debt += CRUC; counts(); save(); toast('Брана записала: ' + coins(CRUC)); $('#dPlace').close(); }, true));
       if (G.debt) el.append(mk('p', 'muted', `Долг: ${coins(G.debt)}. Вернётся сам с первых же денег.`));
@@ -1947,7 +1958,7 @@
       const src = ORDERS[o.i] || ['Кто-то', o.k, o.min, 'Нужна вещь.'], c = mk('div', 'order'); c.append(mk('b', '', src[0]), mk('p', '', src[3]), mk('p', 'muted', `${THINGS[o.k].name}, ${o.min ? LEVELS[o.min] + ' работа или лучше' : 'любая работа'}. ${coins(o.pay)}`)); if (TRAIT[o.t]) c.append(mk('p', 'words', `Нужен ${TRAIT[o.t].word}: ${TRAIT[o.t].how}`));
       const l = fit(o.k).filter((t) => suits(o, t) && !saved_(t));
       if (l.length) pick(c, l, (t) => { G.things = G.things.filter((x) => x !== t); G.orders = G.orders.filter((x) => x !== o); G.lastOrder = o.i; G.done++; const back = earn(o.pay); save(); toast(`Заказ сдан: ${coins(o.pay)}` + (back ? `, долг −${back}` : '')); board(); }, () => 'отдать эту');
-      else c.append(btn('Ковать ' + THINGS[o.k].name.toLowerCase(), () => { $('#dPlace').close(); ST.forge.want(o.k); go(G.ing.length ? 'forge' : G.ore.length >= ORE_NEED ? 'smelt' : 'mine'); }));
+      else c.append(btn('Ковать ' + THINGS[o.k].name.toLowerCase(), () => { $('#dPlace').close(); ST.forge.want(o.k); go(metalGo()); }));
       const no = btn('Снять заказ', () => { G.orders = G.orders.filter((x) => x !== o); G.lastOrder = o.i; save(); board(); }); no.className = 'link'; c.append(no); el.append(c);
     });
     leave(el);
@@ -1955,10 +1966,28 @@
   function diary(i) {
     if (i !== undefined) { const r = G.read[i], el = place(r.title, '', ''); const l = mk('div', 'tlog'); r.log.forEach((x) => line(l, x)); el.append(l, btn('К дневнику', () => diary(), true)); return; }
     const el = place('Дневник Ивора', 'i', step_().task + '.');
-    el.append(mk('p', 'muted', `${coins(G.money)}. Уголь: ${G.coal}. Тигли: ${G.cruc}.` + (G.debt ? ` Долг Бране: ${G.debt}.` : '') + (G.done ? ` Заказов сдано: ${G.done}.` : '')));
+    el.append(mk('p', 'muted', (G.step < 2 && !G.money && !G.coal ? 'В карманах пусто. Есть отцовский молот.' : `${coins(G.money)}. Уголь: ${G.coal}. Тигли: ${G.cruc}.`) + (G.debt ? ` Долг Бране: ${G.debt}.` : '') + (G.done ? ` Заказов сдано: ${G.done}.` : '')));
     if (G.up.notes) el.append(btn('Записи о сплавах', () => { const e = place('Записи о сплавах', '', ''); for (const x of ['Медь мягкая, олово ещё мягче. Вместе твёрже обоих.', 'На четыре части меди одна олова. Тогда запоёт.', 'Олова мало, голос глухой. Много, голос чистый, а сам хрупкий, как лёд.', 'Плавится легче меди. Железного жара не давай.', 'Ниже, другой рукой, детской: «Мама, а можно я ударю первый?»']) e.append(mk('p', '', x)); e.append(btn('К дневнику', () => diary(), true)); }));
     if (G.read.length) el.append(mk('p', '', 'Разговоры, можно перечитать:')); G.read.forEach((r, k) => el.append(btn(r.title, () => diary(k)))); leave(el);
   }
+
+  // ---------- начать главу с начала: только по кнопке и после подтверждения ----------
+  function anew() {
+    for (const k in G) delete G[k]; Object.assign(G, fresh({})); // настройки (звук, свет) лежат отдельно и остаются
+    for (const k in ST) ST[k].load(null); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); $('#talk').hidden = true; go('village'); saveNow(); say('meet');
+  }
+  function askAnew() {
+    if ($('#dSet').open) $('#dSet').close();
+    const el = place('Начать с начала?', '', 'Ивор снова постучит к Бране с одним отцовским молотом. Сотрётся всё:');
+    for (const x of ['вещи на полке, особенные тоже', 'руда, слитки, уголь, тигли', 'деньги и долг', 'задания, разговоры и заказы', 'инструменты и покупки']) el.append(mk('p', 'muted', '• ' + x));
+    el.append(mk('p', '', 'Вернуть будет нельзя. Звук и свет останутся как были.'), btn('Стереть и начать', anew), btn('Оставить как есть', () => $('#dPlace').close(), true));
+  }
+  function offerAnew() { // один раз, по первому касанию в деревне, ничего не стирая
+    if (G.asked8) return false; G.asked8 = 1; save();
+    const el = place('Глава с чистого листа', '', 'Раньше в главу попадал металл из пробы, и часть истории проходила мимо. Можно начать заново, с пустыми руками: всё первое появится по ходу истории.');
+    el.append(btn('Начать с начала…', askAnew), btn('Продолжить как есть', () => $('#dPlace').close(), true), mk('p', 'muted note', 'Эта кнопка есть и в настройках.')); return true;
+  }
+  $('#bAnew').addEventListener('click', askAnew);
 
   // ---------- деревня ----------
   ST.village = (() => {
@@ -2000,13 +2029,13 @@
       acts: () => G.step ? [{ label: 'Дневник', fn: () => diary() }] : [],
       down(x, y) {
         const s = spots().map((k) => [k, Math.max(Math.abs(x - k.x) - k.w / 2, Math.abs(y - (k.y - k.h / 2 + 8)) - k.h / 2 - 8)]).sort((a, b) => a[1] - b[1])[0];
-        if (s[1] > 12) return; press = null; finger = null; fingers.clear(); Snd.wood(); if (s[0].id === 'board') board(); else visit(s[0].id);
+        if (s[1] > 12) return; press = null; finger = null; fingers.clear(); Snd.wood(); if (offerAnew()) return; if (s[0].id === 'board') board(); else visit(s[0].id);
       },
       up() {}, step(dt) { if (still.matches) return; if (Math.random() < dt * 2.4) add({ k: 'puff', s: 'fog', x: -98 + 128 * .27, y: 16 - 104, vx: rnd(4, 14), vy: rnd(-26, -14), r: rnd(9, 15), life: 2.6, al: .3 }); if (Math.random() < dt * 1.2) add({ k: 'puff', s: 'fog', x: 104 + 122 * .27, y: 122 - 100, vx: rnd(4, 12), vy: rnd(-22, -12), r: rnd(7, 12), life: 2.4, al: .25 }); },
       loops() { Snd.loop('wind', .05, 380); Snd.loop('fire', .05); },
       draw() {
         backdrop('village', paint); g.globalCompositeOperation = 'lighter';
-        for (const s of SPOTS) if (s.w > 60 && s.id !== 'o') for (const d of [-.32, .31]) glow('warm', s.x + s.w * d, s.y - s.h * .28, 26, (isNight() ? .5 : .28) + flick(s.x + d) * .05);
+        for (const s of SPOTS) if (s.w > 60 && s.id !== 'o' && s.id !== 's') for (const d of [-.32, .31]) glow('warm', s.x + s.w * d, s.y - s.h * .28, 26, (isNight() ? .5 : .28) + flick(s.x + d) * .05);
         g.globalCompositeOperation = 'source-over'; if (G.step > 7) { // костёр и сани охотников
           const x = 14, y = 170; g.fillStyle = 'rgba(20,34,52,.3)'; g.beginPath(); g.ellipse(x, y + 4, 44, 8, 0, 0, TAU); g.fill();
           for (const [dx, c, f_] of [[-30, '#274049', 1], [32, '#4a3a2c', 0], [18, '#a8382c', 0]]) { g.fillStyle = dx === 18 ? '#6b5a3a' : c; g.beginPath(); g.ellipse(x + dx, y - 9, 8, 12, 0, 0, TAU); g.fill(); g.fillStyle = dx === 18 ? '#c98a3c' : c; g.beginPath(); g.arc(x + dx, y - 23, 6, 0, TAU); g.fill(); if (f_) { g.fillStyle = '#4aa3e0'; g.beginPath(); g.ellipse(x + dx - 5, y - 30, 2, 5, -.5, 0, TAU); g.fill(); } }
@@ -2268,6 +2297,7 @@
   // ---------- переходы, касания, кадры ----------
   function go(st) {
     if (!ST[st] || (st === 'fight' && !G.fight)) return;
+    if (shut(st)) st = 'village';
     G.st = st; $('#nav').classList.toggle('fight', st === 'fight'); press = null; fingers.clear(); parts = []; shake = 0;
     for (const k of ['wind', 'fire', 'air', 'pour', 'hiss']) Snd.loop(k, 0);
     document.querySelectorAll('[data-st]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.st === st)));
