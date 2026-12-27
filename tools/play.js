@@ -55,7 +55,7 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     await run('heat', .84); await D('for (let i = 0; i < 400 && __game.ST.forge.dbg.F.T > .72; i++) B.wait(.02); B.down(0,190); B.wait(.8); __game.draw()'); if (i === 1) await shot('p10-quench');
     await D('B.up(); B.wait(1.5); __game.draw()'); await page.waitForTimeout(80);
     ok(await page.isVisible('#dRes'), 'вещь: ' + (await page.textContent('#res h2')) + ', ' + (await page.textContent('#res p')) + ', ' + await D('__game.G.things[0].q')); await shot('thing-' + kind);
-    await D("document.querySelector('#dRes').close(); __game.ST.mine.dbg.M.done && __game.go('mine'), __game.ST.mine.step(1), __game.ST.mine.acts().find((a) => a.label === 'Новая глыба').fn(); B.wait(1)");
+    await D("document.querySelector('#dRes').close(); __game.ST.mine.dbg.M.done && __game.go('mine'), __game.ST.mine.step(1), __game.ST.mine.take({ r: 'lime' }); B.wait(1)");
   }
   // инструменты в добыче: зубило сберегает руду, одна кирка — быстрее, но колет
   const dig = {};

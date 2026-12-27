@@ -12,6 +12,7 @@ const FACTS = {
   'Осип': [/купишь у Осипа\. Он со своим обозом/, /Осип/], 'Ждан': [/Ждан с осени без топора мается/, /Ждан/], 'Умила': [/Умиле нужен тесак/, /Умил/], 'охотники': [/охотники зайдут/, /Гордей|Тимка|Сойка/],
   'ссора': [/Поссорились мы/, /Обещал-то починить он|Если б я тогда дверь/], 'тетрадь матери': [/мать моя писала/, /В тетради|почерк|Мать отлила/]
 };
+const OWNWAY = [['seek', 2], ['deep', 4]]; // разговоры, что начинаются от самого дела: когда самое раннее
 // воспоминание: какой ответ обязан быть раньше и какого быть не должно
 const son = /вторая лежанка|Вы Веслава хорошо знали|вторая лежанка пустая|Вы и Веслава так ждали/, MEM = [
   [/Ты терпеливый/, null, son], [/[Пп]ро Веслава ты у (Ждана|него) спр/, /Вы Веслава хорошо знали|У Браны вторая лежанка/], [/Ты в первый вечер спросил, чья это лежанка/, /^А вторая лежанка чья/], [/так же ли я ждала Веслава/, /Вы и Веслава так ждали/],
@@ -44,7 +45,7 @@ const son = /вторая лежанка|Вы Веслава хорошо зна
   let READ = null, states = [{ fl: {}, told: new Set(), said: new Set(), path: [] }];
   const read = process.argv[2] === '--read' ? process.argv.slice(3) : null;
   for (let n = 0; n < S.length; n++) {
-    const side = [...X.filter((e) => e.step <= n).map((e) => e.id), ...F.filter(([, at]) => at <= n).map(([k]) => 'f_' + k)], later = [...S.slice(n), ...X.map((e) => e.id), ...F.map(([k]) => 'f_' + k)].concat(n > 15 ? [] : ['hang', 'guest']).filter((k) => T[k]);
+    const side = [...OWNWAY.filter(([, at]) => at <= n).map(([k]) => k), ...X.filter((e) => e.step <= n).map((e) => e.id), ...F.filter(([, at]) => at <= n).map(([k]) => 'f_' + k)], later = [...S.slice(n), ...OWNWAY.map(([k]) => k), ...X.map((e) => e.id), ...F.map(([k]) => 'f_' + k)].concat(n > 15 ? [] : ['hang', 'guest']).filter((k) => T[k]);
     live = new Set(later.reduce((o, k) => uses(T[k].q, o), new Set())); const text = later.map((k) => JSON.stringify(T[k])).join(' '); mem = new Set(MEM.map(([rx], i) => new RegExp(rx.source.replace(/\^/g, '')).test(text) ? i : -1));
     // новинки и подарки в любом порядке: повторяем, пока появляются новые состояния
     let m = new Map(states.map((s) => [key(s), s])), fresh = [...m.values()]; while (fresh.length) { const next = []; for (const s of fresh) for (const id of side) for (const e of talk(id, s)) { const k = key(e); if (!m.has(k)) { m.set(k, e); next.push(e); } } fresh = next; } states = [...m.values()];
@@ -53,7 +54,7 @@ const son = /вторая лежанка|Вы Веслава хорошо зна
   }
   // прочитанное хранится номерами реплик: в вышедших разговорах порядок не менять, новое — только в конец (ORDER: кто говорит, по порядку)
   for (const id in ORDER) if (!(FLAT[id] || '').startsWith(ORDER[id])) bad.set(id + ' | порядок реплик изменился: старые дневники покажут не то', FLAT[id] || 'разговора нет');
-  const lost = Object.keys(T).filter((k) => !seen_.has(k) && !X.some((e) => e.id === k) && !k.startsWith('f_'));
+  const lost = Object.keys(T).filter((k) => !seen_.has(k) && !X.some((e) => e.id === k) && !OWNWAY.some(([o]) => o === k) && !k.startsWith('f_'));
   console.log(`Обошли: ${shown} показов реплик, разных исходов в конце ${states.length}`); for (const [k, v] of bad) console.log('  ✗ ' + k + '\n      путь: ' + v.slice(-260));
   if (lost.length) console.log('  ✗ не дошли до разговоров: ' + lost.join(', ')); console.log(bad.size || lost.length ? `\nНе прошло: ${bad.size + lost.length}` : '  ✓ сначала сказали, потом ссылаются; воспоминания верны\nПройдено'); process.exit(bad.size || lost.length ? 1 : 0);
 })();
