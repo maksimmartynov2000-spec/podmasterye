@@ -10,6 +10,7 @@ module.exports = () => {
     const m = ST.mine; let n = 0; const tool = (k) => { if (m.dbg.M.tool !== k) { B.tap(m.dbg.TOOLS[k].x, m.dbg.TOOLS[k].y); B.wait(.4); } };
     while (!m.dbg.M.done && n < max) {
       if (m.dbg.fSeen()) { const [x, y] = m.dbg.fAt(); B.tap(m.dbg.CX + x, m.dbg.CY + y); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); B.wait(.3); n++; continue; } // находка
+      if (m.dbg.M.lv && m.dbg.M.prop && m.dbg.M.roof < .5) { B.tap(0, -200); B.wait(.3); }
       const { C, CX, CY, crust, cut } = m.dbg, o = C.filter((c) => c.ore && !c.gone).sort((a, b) => crust(a) - crust(b))[0]; if (!o) { const a = m.acts().find((a) => a.label === 'Оставить'); if (a) { a.fn(); B.wait(1); } break; }
       let x = o.x, y = o.y;
       if (mode === 'careful') {
@@ -48,4 +49,15 @@ module.exports = () => {
     B.worst = worst;
     return [n, heats, +ST.forge.dbg.cover.toFixed(3), +ST.forge.dbg.over.toFixed(3)];
   };
+};
+// поиск залежи: как в игре, касаниями; нужен готовый window.B
+module.exports.seek = () => {
+    const { G } = __game, B = window.B;
+    B.seek = (mode, h) => { // искать жилу: по следу с проверкой черты; наугад; по первому попавшемуся рыжему следу
+      if (h !== undefined) { G.hand = h; __game.ST.seek.load(null); __game.ST.seek.want('lime'); __game.go('seek'); } const d = () => __game.ST.seek.dbg, t0 = B.t, use = (k) => { if (d().W.tool !== k) { B.tap(d().TOOL[k][0], d().TOOL[k][1]); B.wait(.28); }; }; let n = 0;
+      const pit = (x, y) => { use('spade'); for (let i = 0; i < 3 && !d().W.got; i++) { B.tap(x, y); B.wait(.28); } }, rub = (x, y) => { use('glove'); B.down(x, y); for (let i = 1; i <= 8; i++) { B.move(clamp_(x + (i % 2 ? 34 : -34), 170), y - i * 3); B.wait(.06); } B.up(); B.wait(.12); }, clamp_ = (v, m) => Math.max(-m, Math.min(m, v));
+      if (mode === 'blind') { while (!d().W.got && n++ < 40) pit(Math.random() * 300 - 150, Math.random() * 200 - 130); }
+      else { let miss = 0; while (!d().W.got && n++ < 80) { const W = d().W, seen = W.st.filter((s) => s.t && d().clear(s.x, s.y) && !(mode === 'trail' && s.c && s.t === 2)), s = seen.sort((a, b) => a.y - b.y)[mode === 'greedy' ? 0 : 0]; if (!s) { rub(Math.random() * 300 - 150, 120); continue; } if (mode === 'trail' && !s.c) { use('glove'); B.tap(s.x, s.y); B.wait(.28); if (s.t === 2) continue; }
+        if (s.y !== B.last || miss < 3) { miss = s.y === B.last ? miss + 1 : 0; B.last = s.y; rub(clamp_(s.x + [0, -40, 40, 0][miss], 165), Math.max(-150, s.y - 14)); continue; } pit(s.x + (Math.random() - .5) * 16, Math.max(-160, s.y - 10)); miss = 0; B.last = null; if (!d().W.got && mode === 'greedy') s.t = 9; } }
+      B.wait(.5); const W = d().W; return { got: W.got, day: W.day, miss: W.miss, sec: B.t - t0, d: W.got ? Math.hypot(W.got.x - W.v[0], W.got.y - W.v[1]) : 999 }; };
 };
