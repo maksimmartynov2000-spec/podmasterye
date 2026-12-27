@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-27·b6eeabff">
-<meta name="app-version" content="3">
+<meta name="app-build" content="2026-12-27·0be36692">
+<meta name="app-version" content="4">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#a9bccb" media="(prefers-color-scheme: light)">
@@ -96,7 +96,7 @@
   .seg button { min-height: 44px; padding: 6px 12px; border-radius: 12px; font-size: 17px; }
   .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
   #res { text-align: center; }
-  #res canvas, .thing canvas { width: 100%; display: block; }
+  #res canvas, .thing canvas { width: 100%; display: block; border-radius: 16px; background: radial-gradient(#5a4030, #2c1d14); }
   .bars { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center; text-align: left; margin: 14px 0 8px; font-size: 17px; }
   .bars i { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
   .bars i::before { content: ""; display: block; height: 100%; width: var(--v); background: var(--accent); border-radius: 6px; }
@@ -176,6 +176,14 @@
     cleaver: { name: 'Тесак', pow: 1.2, d: 'M-145-10L-70-12L-70-30L116-34Q134-32 132-18L126 34Q30 42-70 34L-70 12L-145 10Z' }
   };
   const GRADES = [[.9, 'мастерская работа'], [.78, 'отличная работа'], [.62, 'добрая работа'], [.45, 'годная работа'], [-1, 'грубая работа']];
+  // чистота слитка: слово, потолок для вещи (мастерская работа — только из чистого) и вид металла: 0 — рябой, 1 — серый, 2–3 — светлый с узором
+  const PURITY = [
+    { q: .9, name: 'чистейший', from: 'чистейшего', cap: 1, look: 3 },
+    { q: .8, name: 'чистый', from: 'чистого', cap: .97, look: 2 },
+    { q: .64, name: 'обычный', from: 'обычного', cap: .77, look: 1, best: 'доброй' },
+    { q: -1, name: 'с примесями', from: 'грязного', cap: .61, look: 0, best: 'годной' }
+  ];
+  const purity = (q) => PURITY.find((p) => num(q, .7) >= p.q);
   const grade = (q) => GRADES.find((g) => q >= g[0])[1];
 
   // ---------- состояние ----------
@@ -252,6 +260,9 @@
         if (f) l.f.frequency.setTargetAtTime(f, ac.currentTime, .06);
       },
       stone(deep) { hit('lowpass', rnd(700, 1100), .8, .1, .8); hit('bandpass', rnd(2600, 3800), 2, .05, .4); tone(rnd(150, 190), .09, .5, 0, 80); if (deep) hit('bandpass', rnd(1100, 1500), 3, .16, .5, .02); },
+      chisel(k) { hit('highpass', 3600, 1, .025, .28); tone(1500 * rnd(.98, 1.02), .09, .12); tone(2350, .05, .05); hit('bandpass', 1900, 3, .04, .3, .01); if (k >= 0) tone(SCALE[Math.min(6, k * 7 | 0)], .3, .1, .02); }, // чем свободнее руда, тем выше нота
+      oreCrack(k) { hit('bandpass', 2600, 4, .06, .5); tone(1250 - k * 420, .24, .16, 0, 700 - k * 250); },
+      split() { hit('lowpass', 900, .8, .3, .9); [0, .05, .11, .19].forEach((d) => hit('bandpass', rnd(1500, 3000), 4, .07, .35, d)); tone(420, .5, .2, .03, 150); },
       clank() { hit('highpass', 3000, 1, .04, .4); for (const k of [1, 1.6, 2.7]) tone(980 * k * rnd(.98, 1.02), .28 / k, .16); },
       crumble() { hit('lowpass', 420, .7, .35, .9); for (let i = 0; i < 5; i++) hit('bandpass', rnd(700, 2200), 3, .05, .28, .04 + i * rnd(.03, .07)); },
       nugget(n) { const f = SCALE[n % SCALE.length]; tone(f, .5, .22); tone(f * 2.76, .22, .07); hit('bandpass', 2400, 4, .05, .25); },
@@ -319,7 +330,7 @@
 
   // ---------- частицы ----------
   const sprite = (r, gr, b) => { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'), l = q.createRadialGradient(32, 32, 0, 32, 32, 32); l.addColorStop(0, rgb([r, gr, b])); l.addColorStop(.4, rgb([r, gr, b], .45)); l.addColorStop(1, rgb([r, gr, b], 0)); q.fillStyle = l; q.fillRect(0, 0, 64, 64); return c; };
-  const GLOW = { warm: sprite(255, 120, 30), hot: sprite(255, 214, 130), fog: sprite(226, 232, 238), dust: sprite(150, 146, 142), gold: sprite(255, 226, 150) };
+  const GLOW = { warm: sprite(255, 120, 30), hot: sprite(255, 214, 130), fog: sprite(226, 232, 238), dust: sprite(150, 146, 142), gold: sprite(255, 226, 150), rust: sprite(190, 96, 44) };
   const glow = (k, x, y, r, a) => { if (a <= .004) return; g.globalAlpha = Math.min(1, a); g.drawImage(GLOW[k], x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
   let parts = [], shake = 0;
   const add = (p) => { if (parts.length < 420) parts.push(Object.assign({ vx: 0, vy: 0, g: 0, r: 2, life: .6, t: 0, a: 0, va: 0 }, p)); };
@@ -438,7 +449,7 @@
   ST.mine = (() => {
     const CX = 0, CY = -40, BASK = 196;
     let M, C; // M — что сохраняется, C — ячейки глыбы (собираются из зерна)
-    let swing = null, warn = 0, fly = [], fall = 0, rise = 0, hits = 0;
+    let swing = null, warn = 0, warnText = '', fly = [], fall = 0, rise = 0, hits = 0;
 
     function clip(P, nx, ny, d, tag) {
       const o = [];
@@ -482,9 +493,29 @@
       }
       return cells;
     }
-    function fresh() { M = { seed: Math.random() * 1e9 | 0, dmg: null, gone: [], pure: {}, done: false, got: 0 }; C = build(M.seed); rise = 1; fall = 0; }
+    // Кусок руды: crust — корка породы над ним, cut — насколько прорублена каждая грань (ключ «кусок:грань»), solid — целость (0 — раскололся).
+    // Кирка быстрая, но бьёт по соседней руде отдачей; прорубленная зубилом грань отдачу не пускает.
+    const TOOLS = { pick: { x: -136, y: 194, name: 'Кирка' }, chisel: { x: 136, y: 194, name: 'Зубило' } }, FREE = .7;
+    const kinds = () => ({ tool: 'pick', crust: {}, crust0: {}, cut: {}, solid: {}, lost: 0 });
+    function fresh() {
+      const tool = M && M.tool; M = Object.assign({ seed: Math.random() * 1e9 | 0, pure: {}, done: false, got: 0 }, kinds()); if (tool) M.tool = tool;
+      C = build(M.seed); rise = 1; fall = 0;
+      C.filter((c) => c.ore).forEach((c, i) => { if (i) M.crust[c.i] = M.crust0[c.i] = +rnd(1.5, 2.4).toFixed(2); }); // первый кусок виден сразу
+    }
+    const crust = (c) => M.crust[c.i] || 0, solid = (c) => M.solid[c.i] === undefined ? 1 : M.solid[c.i];
+    const cut = (c, k) => { const e = c.edges[k]; return e.t < 0 || C[e.t].gone ? 1 : Math.min(1, M.cut[c.i + ':' + k] || 0); };
+    const span = (e) => Math.hypot(e.p[3][0] - e.p[0][0], e.p[3][1] - e.p[0][1]);
+    function free(c) { let a = 0, b = 0; c.edges.forEach((e, k) => { const L = span(e); a += L * cut(c, k); b += L; }); return a / b; }
+    const say = (t) => { warn = 2; warnText = t; };
+    function hurt(c, v) { // отдача или прямой удар по руде
+      if (v < .01) return false;
+      const now_ = Math.max(0, solid(c) - v * (.8 + c.l * .5)); M.solid[c.i] = now_; c.nudge = 1;
+      if (now_ > .02) { Snd.oreCrack(1 - now_); chips(CX + c.x, CY + c.y, 4, METALS.iron.ore, .7); say(now_ < .45 ? 'Руда вот-вот расколется!' : 'Кирка рядом с рудой её колет'); return false; }
+      c.gone = true; M.lost++; shake = 9; Snd.split(); say('Кусок раскололся'); // потерян совсем
+      for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, p = [[0, -8], [9, 2], [-4, 9]].map((q) => [q[0] * rnd(.7, 1.3), q[1] * rnd(.7, 1.3)]); add({ k: 'rock', x: CX + c.x + Math.cos(a) * 9, y: CY + c.y + Math.sin(a) * 9, vx: Math.cos(a) * 120, vy: Math.sin(a) * 90 - 130, g: 900, va: rnd(-9, 9), life: 1, pts: p, c: rgb(METALS.iron.ore.map((v_) => v_ * rnd(.6, 1.1))) }); }
+      puff('dust', CX + c.x, CY + c.y, 5, 14, 24); if (!C.some((k) => k.ore && !k.gone)) { M.done = true; fall = .7; } return true;
+    }
     const alive = () => C.filter((c) => !c.gone);
-    const open = (c) => c.nb.filter((k) => C[k].gone).length / Math.max(1, c.nb.length);
 
     function breakCell(c, quiet) {
       if (c.gone) return;
@@ -501,14 +532,14 @@
         again = false;
         for (const c of C) {
           if (c.gone) continue;
-          if (c.ore && open(c) >= .58) { loose(c); again = true; }
-          else if (!c.ore && c.nb.every((k) => C[k].gone)) { breakCell(c, true); again = true; }
+          if (c.ore) { if (!crust(c) && free(c) >= FREE) { loose(c); again = true; } }
+          else if (c.nb.every((k) => C[k].gone)) { breakCell(c, true); again = true; }
         }
       }
     }
     function loose(c) {
       c.gone = true;
-      const q = clamp((M.pure[c.i] === undefined ? c.start() : M.pure[c.i]), .2, 1);
+      const q = clamp((M.pure[c.i] === undefined ? c.start() : M.pure[c.i]) * (.45 + .55 * solid(c)), .2, 1); // треснувший кусок грязнее
       const n = fly.length + G.ore.length;
       fly.push({ x: CX + c.x, y: CY + c.y, vx: rnd(-20, 20) - c.x * .5, vy: rnd(-230, -170), a: 0, va: rnd(-6, 6), path: c.path.map((p) => [(p[0] - c.x) * c.size, (p[1] - c.y) * c.size]), n, t: 0 });
       G.ore.push({ m: 'iron', q: +q.toFixed(3) }); M.got++;
@@ -518,19 +549,23 @@
       save();
     }
     function strike(x, y) {
-      const lx = x - CX, ly = y - CY;
-      swing = { x, y, t: 0 };
+      for (const k in TOOLS) if (!M.done && Math.hypot(x - TOOLS[k].x, y - TOOLS[k].y - 6) < 42) { M.tool = k; if (k === 'chisel') G.seen.chisel = 1; Snd.wood(); save(); return; }
+      const lx = x - CX, ly = y - CY, pick = M.tool === 'pick';
+      swing = { x, y, t: 0, k: M.tool };
       if (M.done || rise > .3) { Snd.dull(); return; }
       let best = null, bd = 1e9;
       for (const c of C) if (!c.gone) { const d = Math.hypot(c.x - lx, c.y - ly); if (d < bd) { bd = d; best = c; } }
+      if (!pick) { const e = seam(lx, ly); if (e) { carve(e, x, y); return; } }
       const hole = C.some((c) => c.gone && Math.hypot(c.x - lx, c.y - ly) < bd);
       if (!best || bd > (hole ? 34 : 60)) { Snd.dull(); puff('dust', x, y, 2, 6); return; }
-      hits++; G.seen.mine = 1; shake = 3.5;
-      if (best.ore) { // по самой руде: искры, звон и потеря чистоты
-        M.pure[best.i] = Math.max(.2, (M.pure[best.i] === undefined ? best.start() : M.pure[best.i]) - .13);
-        Snd.clank(); sparks(x, y, 14, .8); chips(x, y, 4, METALS.iron.ore); warn = 1.8;
-        best.nb.forEach((k) => { C[k].dmg += .35; });
-      } else {
+      hits++; G.seen.mine = 1; shake = pick ? 3.5 : 1.2;
+      if (best.ore && crust(best)) { // сбиваем корку; киркой легко ударить лишнего
+        const was = M.crust[best.i], v = pick ? 1 : .45, over = v - was; M.crust[best.i] = Math.max(0, +(was - v).toFixed(2));
+        chips(x, y, pick ? 9 : 4, [142, 148, 160], pick ? 1 : .6); if (pick) { Snd.stone(true); puff('dust', x, y, 2, 6, 18, .6); } else Snd.chisel(-1);
+        if (!M.crust[best.i]) { delete M.crust[best.i]; Snd.crumble(); puff('gold', x, y, 4, 10, 22); if (pick && over > .08) hurt(best, .06 + over * .4); }
+      } else if (best.ore) { Snd.clank(); sparks(x, y, pick ? 14 : 5, .8); hurt(best, pick ? .5 : .14); if (warn > 0 && !best.gone) say(solid(best) < .45 ? 'Руда вот-вот расколется!' : 'По самой руде не бейте'); }
+      else if (!pick) { best.dmg += .4; Snd.chisel(-1); chips(x, y, 4, [142, 148, 160], .6); }
+      else {
         const crack = best.dmg > .3; // удар по треснувшему месту сильнее
         best.dmg += crack ? 1.3 : 1;
         best.nb.forEach((k) => { C[k].dmg += .22; });
@@ -543,10 +578,29 @@
         }
         Snd.stone(crack); chips(x, y, 9, [142, 148, 160]); puff('dust', x, y, 2, 6, 18, .6);
         if (Math.random() < .5) sparks(x, y, 4, .5);
+        for (const k of best.nb) { const o = C[k]; if (o.ore && !o.gone && !crust(o)) { const e = o.edges.findIndex((q) => q.t === best.i); hurt(o, .2 * (1 - (e < 0 ? 0 : cut(o, e)))); } } // отдача в руду
       }
+      crumble();
+    }
+    function crumble() {
       const dead = C.filter((k) => !k.gone && !k.ore && k.dmg >= k.max);
-      if (dead.length) { dead.forEach((k) => breakCell(k)); Snd.crumble(); shake = 7; }
+      if (dead.length) { dead.forEach((k) => breakCell(k)); Snd.crumble(); shake = Math.max(shake, 7); }
       settle(); save();
+    }
+    function seam(x, y) { // ближайшая непрорубленная грань открытой руды
+      let best = null, bd = 25;
+      for (const c of C) if (c.ore && !c.gone && !crust(c) && Math.hypot(c.x - x, c.y - y) > 7) c.edges.forEach((e, k) => {
+        if (cut(c, k) >= 1) return;
+        const [a, , , b] = e.p, dx = b[0] - a[0], dy = b[1] - a[1], u = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)), d = Math.hypot(a[0] + dx * u - x, a[1] + dy * u - y);
+        if (d < bd) { bd = d; best = { c, k, x: a[0] + dx * u, y: a[1] + dy * u }; }
+      });
+      return best;
+    }
+    function carve(e, x, y) {
+      const key = e.c.i + ':' + e.k, X = CX + e.x, Y = CY + e.y; swing.x = X; swing.y = Y;
+      M.cut[key] = +Math.min(1, (M.cut[key] || 0) + rnd(.3, .42)).toFixed(2); hits++; G.seen.mine = G.seen.carve = 1; e.c.nudge = .6; shake = 1;
+      Snd.chisel(clamp(free(e.c) / FREE)); chips(X, Y, 5, [142, 148, 160], .55); puff('dust', X, Y, 1, 4, 12, .5);
+      crumble();
     }
     function nugget(path, x, y, a, dim) {
       g.save(); g.translate(x, y); g.rotate(a);
@@ -560,7 +614,9 @@
       load(w) {
         if (!w || !Number.isFinite(w.seed) || !Array.isArray(w.gone)) { fresh(); rise = 0; }
         else {
-          M = { seed: w.seed, gone: [], pure: w.pure && typeof w.pure === 'object' ? w.pure : {}, done: !!w.done, got: num(w.got, 0) };
+          M = Object.assign({ seed: w.seed, pure: w.pure && typeof w.pure === 'object' ? w.pure : {}, done: !!w.done, got: num(w.got, 0) }, kinds());
+          for (const k of ['crust', 'crust0', 'cut', 'solid']) if (w[k] && typeof w[k] === 'object') for (const i in w[k]) if (Number.isFinite(w[k][i])) M[k][i] = w[k][i]; // до версии 4 этого не было: руда открытая и целая
+          if (TOOLS[w.tool]) M.tool = w.tool; M.lost = num(w.lost, 0);
           C = build(M.seed);
           w.gone.forEach((i) => { if (C[i]) C[i].gone = true; });
           if (Array.isArray(w.dmg)) w.dmg.forEach((d, i) => { if (C[i]) C[i].dmg = num(d, 0); });
@@ -568,11 +624,13 @@
           rise = 0;
         }
       },
-      save: () => ({ seed: M.seed, done: M.done, got: M.got, pure: M.pure, gone: C.filter((c) => c.gone).map((c) => c.i), dmg: C.map((c) => +c.dmg.toFixed(2)) }),
+      save: () => ({ seed: M.seed, done: M.done, got: M.got, pure: M.pure, tool: M.tool, crust: M.crust, crust0: M.crust0, cut: M.cut, solid: M.solid, lost: M.lost, gone: C.filter((c) => c.gone).map((c) => c.i), dmg: C.map((c) => +c.dmg.toFixed(2)) }),
       hint() {
         if (M.done) return G.ore.length >= ORE_NEED ? 'Руда добыта — пора плавить' : 'Глыба пуста. Нужна ещё руда';
-        if (warn > 0) return 'Бейте рядом: удар по руде её портит';
-        return G.seen.mine && (hits || G.ore.length) ? '' : 'Бейте по камню вокруг руды';
+        if (warn > 0) return warnText;
+        if (!G.seen.chisel) return hits < 1 ? 'Киркой — породу, зубилом — у руды' : hits > 3 ? 'Рядом с рудой возьмите зубило' : '';
+        if (M.tool === 'chisel' && !G.seen.carve) return 'Обрубайте руду по краю, кругом';
+        return '';
       },
       acts() {
         if (!M.done || fall > 0) return [];
@@ -582,7 +640,8 @@
       },
       down: strike, up() {},
       step(dt) {
-        warn -= dt; rise = Math.max(0, rise - dt * 2);
+        warn -= dt; for (const c of C) if (c.nudge) c.nudge = Math.max(0, c.nudge - dt * 5);
+        rise = Math.max(0, rise - dt * 2);
         if (swing) { swing.t += dt; if (swing.t > .32) swing = null; }
         if (fall > 0) { fall -= dt; const a = alive(); if (fall <= 0 && a.length) { a.forEach((c) => breakCell(c, true)); Snd.crumble(); shake = 9; puff('dust', CX, CY + 60, 14, 120, 50, 1.4); } }
         fly = fly.filter((f) => {
@@ -609,9 +668,20 @@
             poly(g, c.path); g.fillStyle = g.strokeStyle = rgb([lerp(74, 158, lit), lerp(80, 165, lit), lerp(94, 178, lit)]); g.lineWidth = 1.2; g.fill(); g.stroke();
             for (const s of c.specks) { g.fillStyle = s[2] > 1.2 ? 'rgba(255,255,255,.13)' : 'rgba(0,0,0,.16)'; g.fillRect(s[0], s[1], s[2] * 2.4, s[2]); }
           }
-          for (const c of live) if (c.ore) { // жила и кусок руды; чем больше открыт, тем ярче
+          for (const c of live) if (c.ore && crust(c)) { // руда под коркой: ржавое пятно и блёстки
+            g.save(); poly(g, c.path); g.clip(); g.globalAlpha = .55; g.drawImage(GLOW.rust, c.x - 27, c.y - 27, 54, 54); g.globalAlpha = 1;
+            for (const q of c.specks) { g.fillStyle = 'rgba(255,190,130,.75)'; g.fillRect(c.x + (q[0] - c.x) * .7, c.y + (q[1] - c.y) * .7, q[2] * 2, q[2] * 1.4); } g.restore();
+          }
+          for (const c of live) if (c.ore && !crust(c)) { // жила и кусок руды; чем больше открыт, тем ярче
             if (c.from !== null && c.from !== undefined && !C[c.from].gone) { const o = C[c.from]; g.strokeStyle = 'rgba(190,112,66,.55)'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(c.x, c.y); g.quadraticCurveTo((c.x + o.x) / 2 + 7, (c.y + o.y) / 2 - 6, o.x, o.y); g.stroke(); }
-            nugget(c.path.map((p) => [(p[0] - c.x) * c.size, (p[1] - c.y) * c.size]), c.x, c.y, 0, .42 * (1 - open(c) * 1.7));
+            const fr = free(c), nd = still.matches ? 0 : (c.nudge || 0) * (1 + fr * 2);
+            nugget(c.path.map((p) => [(p[0] - c.x) * c.size, (p[1] - c.y) * c.size]), c.x + Math.sin(now * 60) * nd, c.y + Math.cos(now * 47) * nd, 0, .3 * (1 - fr));
+            c.edges.forEach((e, k) => { // прорубы зубилом: растут от середины грани
+              const v = e.t >= 0 && !C[e.t].gone ? cut(c, k) : 0; if (!v) return;
+              const [a, m, n, b] = e.p, h = [(m[0] + n[0]) / 2, (m[1] + n[1]) / 2], A = [lerp(h[0], a[0], v), lerp(h[1], a[1], v)], B = [lerp(h[0], b[0], v), lerp(h[1], b[1], v)];
+              g.lineCap = 'round'; for (const [d, col, w] of [[1.6, 'rgba(235,242,250,.45)', 3 + v * 2.4], [0, '#14161d', 2 + v * 3]]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(A[0] + d, A[1] + d); if (v > .6) g.lineTo(lerp(h[0], m[0], v) + d, lerp(h[1], m[1], v) + d); g.lineTo(h[0] + d, h[1] + d); if (v > .6) g.lineTo(lerp(h[0], n[0], v) + d, lerp(h[1], n[1], v) + d); g.lineTo(B[0] + d, B[1] + d); g.stroke(); }
+            });
+            const bad = 1 - solid(c); if (bad > .03) { g.strokeStyle = 'rgba(30,8,2,.9)'; g.lineWidth = 1.4 + bad * 2.2; g.lineCap = 'round'; for (let i = 0; i < Math.ceil(bad * 5); i++) { const a = c.l * 9 + i * 2.4, L = 9 + bad * 9; g.beginPath(); g.moveTo(c.x + Math.cos(a + .5) * 2, c.y + Math.sin(a + .5) * 2); g.lineTo(c.x + Math.cos(a + .35) * L * .5, c.y + Math.sin(a + .35) * L * .5); g.lineTo(c.x + Math.cos(a) * L, c.y + Math.sin(a) * L); g.stroke(); } }
             const tw = still.matches ? .3 : Math.max(0, Math.sin(now * 1.7 + c.i * 2.3)) ** 8;
             g.globalCompositeOperation = 'lighter'; glow('gold', c.x - 5, c.y - 6, 15 + tw * 9, .25 + tw * .6); g.globalCompositeOperation = 'source-over';
           }
@@ -619,7 +689,7 @@
             const o = e.t >= 0 ? C[e.t] : null;
             if (!o || o.gone) { const up = e.p[0][1] + e.p[3][1] < c.y * 2; g.strokeStyle = up ? 'rgba(235,242,250,.6)' : 'rgba(10,14,22,.45)'; g.lineWidth = up ? 2.2 : 1.5; g.beginPath(); (o ? [e.p[0], e.p[3]] : e.p).forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); continue; }
             if (o.i < c.i) continue;
-            const k = clamp(Math.max(c.ore ? 0 : c.dmg / c.max, o.ore ? 0 : o.dmg / o.max)); if (k < .08) continue;
+            const wearOf = (q) => q.ore ? crust(q) ? 1 - crust(q) / (M.crust0[q.i] || 2) : 0 : q.dmg / q.max, k = clamp(Math.max(wearOf(c), wearOf(o))); if (k < .08) continue;
             for (const [d, col, w] of [[1.3, `rgba(240,246,255,${.35 * k})`, 1 + k * 1.6], [0, `rgba(12,14,20,${.35 + k * .6})`, .6 + k * 3.2]]) {
               g.strokeStyle = col; g.lineWidth = w; g.beginPath(); e.p.forEach((p, i) => i ? g.lineTo(p[0] + d, p[1] + d) : g.moveTo(p[0] + d, p[1] + d)); g.stroke();
             }
@@ -638,9 +708,27 @@
         g.strokeStyle = 'rgba(30,16,6,.45)'; g.lineWidth = 2; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(i * 17, BASK + 5 - i * i * .9); g.lineTo(i * 14, BASK + 46 - i * i * .8); g.stroke(); }
         g.strokeStyle = 'rgba(230,180,120,.28)'; g.beginPath(); g.moveTo(-58, BASK + 14); g.quadraticCurveTo(0, BASK + 36, 58, BASK + 14); g.stroke();
         for (const f of fly) { nugget(f.path, f.x, f.y, f.a, 0); g.globalCompositeOperation = 'lighter'; glow('gold', f.x, f.y, 34, .4); g.globalCompositeOperation = 'source-over'; }
-        if (!G.seen.mine && !swing) { const o = C.find((c) => c.ore && !c.gone), t = o && C[o.nb[0]]; if (t) ring(CX + t.x, CY + t.y); }
+        if (!M.done && rise < .3) {
+          for (const k in TOOLS) { // инструменты по бокам от корзины
+            const t = TOOLS[k], on = M.tool === k; g.fillStyle = on ? '#8a3a14' : 'rgba(36,28,24,.82)'; g.beginPath(); g.arc(t.x, t.y, 30, 0, TAU); g.fill(); g.lineWidth = on ? 3.5 : 1.5; g.strokeStyle = on ? '#ffd98a' : 'rgba(255,240,210,.4)'; g.stroke();
+            g.save(); g.translate(t.x, t.y); g.lineCap = 'round';
+            if (k === 'pick') { g.strokeStyle = '#b47a45'; g.lineWidth = 5; g.beginPath(); g.moveTo(5, -7); g.lineTo(-11, 18); g.stroke(); g.strokeStyle = '#dfe6ee'; g.lineWidth = 5; g.beginPath(); g.moveTo(-16, -9); g.quadraticCurveTo(4, -23, 19, 3); g.stroke(); }
+            else { g.rotate(.6); g.fillStyle = '#dfe6ee'; poly(g, [[-4, -16], [4, -16], [4, 11], [0, 20], [-4, 11]]); g.fill(); g.fillStyle = '#b47a45'; box(g, -6, -20, 12, 11, 3); g.fill(); }
+            g.restore(); g.font = '700 16px -apple-system, system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(20,16,14,.75)'; g.strokeText(t.name, t.x, t.y + 47); g.fillStyle = '#fff3e0'; g.fillText(t.name, t.x, t.y + 47);
+          }
+          if (!swing) {
+            const o = C.find((c) => c.ore && !c.gone && !crust(c));
+            if (!G.seen.mine) { const t = C.filter((c) => !c.rim && !c.ore && c.nb.every((k) => !C[k].ore))[0] || C[0]; ring(CX + t.x, CY + t.y); }
+            else if (!G.seen.chisel && hits > 3) ring(TOOLS.chisel.x, TOOLS.chisel.y, 44);
+            else if (M.tool === 'chisel' && !G.seen.carve && o) { const e = o.edges.find((q, k) => cut(o, k) < 1); if (e) ring(CX + (e.p[0][0] + e.p[3][0]) / 2, CY + (e.p[0][1] + e.p[3][1]) / 2, 26); }
+          }
+        }
         drawParts();
-        if (swing) { // кирка: удар мгновенный, дальше отскок
+        if (swing && swing.k === 'chisel') { // зубило стоит на грани, молоток отскакивает
+          const k = swing.t / .32; g.save(); g.translate(swing.x, swing.y); g.globalAlpha = 1 - k ** 3; g.rotate(.62);
+          poly(g, [[0, 2], [-5, -10], [-5, -56], [5, -56], [5, -10]]); g.fillStyle = grad(g, -5, 0, 5, 0, '#eef3f8', '#76808d'); g.fill(); box(g, -7, -62, 14, 9, 3); g.fillStyle = '#aeb7c2'; g.fill();
+          g.translate(0, -62 - Math.sin(Math.min(1, k * 1.3) * Math.PI / 2) * 26); g.rotate(k * .25); g.strokeStyle = '#6e4322'; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(10, -9); g.lineTo(76, -4); g.stroke(); box(g, -15, -20, 30, 21, 5); g.fillStyle = grad(g, 0, -20, 0, 1, '#a8b1bc', '#4d545f'); g.fill(); g.restore();
+        } else if (swing) { // кирка: удар мгновенный, дальше отскок
           const k = swing.t / .32; g.save(); g.translate(swing.x, swing.y); g.rotate(.15 + Math.sin(Math.min(1, k * 1.4) * Math.PI / 2) * .9); g.globalAlpha = 1 - k ** 3;
           g.translate(k * 14, -k * 26);
           g.strokeStyle = '#6e4322'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(34, -26); g.lineTo(104, 74); g.stroke();
@@ -649,7 +737,7 @@
         snow();
       },
       loops() { Snd.loop('wind', .07 + (still.matches ? 0 : Math.sin(now * .5) * .035), 420 + Math.sin(now * .3) * 160); },
-      get dbg() { return { M, C, CX, CY }; }
+      get dbg() { return { M, C, CX, CY, TOOLS, crust, cut, solid }; }
     };
   })();
 
@@ -688,7 +776,7 @@
     function finish() {
       const pour = clamp(1 - W.spill * 3.2 - (W.broke ? 0 : Math.max(0, .92 - W.fill) * 2));
       const q = clamp((W.q * .3 + (.3 + .7 * pure()) * .5 + pour * .2) * (W.broke ? .62 : 1)); // тигель лопнул — слиток есть, но плохой
-      G.ing.push({ m: W.m, q: +q.toFixed(3) }); W.ph = 'done'; W.out = q; counts(); saveNow();
+      G.ing.push({ m: W.m, q: +q.toFixed(3) }); W.ph = 'done'; W.out = +q.toFixed(3); counts(); saveNow();
       Snd.anvil(.2); Snd.good(); puff('fog', MOLD.x, MOLD.y, 8, 60, 30); sparks(MOLD.x, MOLD.y, 16, .8); shake = 5;
     }
     function toPour() { W.ph = 'pour'; W.T = Math.max(W.T, .7); move = 0; fingers.forEach((f) => { f.role = ''; }); press = null; fingers.clear(); Snd.wood(); if (!W.broke) Snd.good(); save(); }
@@ -785,7 +873,7 @@
           return W.T < metal().lo && W.pumps > 3 ? (W.melt > 0 ? 'Остывает — качайте' : 'Доведите до цвета с галочкой') : '';
         }
         if (W.ph === 'pour') return W.broke && !W.fill ? 'Лейте, что осталось' : W.spill > .02 && W.fill >= .9 ? 'Через край! Отпустите' : W.fill > .7 ? 'Плавнее, до черты' : W.fill > 0 ? '' : 'Держите палец — металл польётся';
-        if (W.ph === 'done') return 'Слиток готов: ' + (W.out > .9 ? 'чистейший' : W.out > .8 ? 'чистый' : W.out > .64 ? 'обычный' : 'с примесями');
+        if (W.ph === 'done') return 'Слиток готов: ' + purity(W.out).name;
         return '';
       },
       acts() {
@@ -928,7 +1016,7 @@
             g.globalCompositeOperation = 'lighter'; glow('warm', MOLD.x, my, 190, W.fill * smooth(.3, .9, Tm) * .55); g.globalCompositeOperation = 'source-over';
           } else {
             const kk = W.broke ? .84 : 1.1; box(g, -150, my + 34, 300, 20, 5); g.fillStyle = grad(g, 0, my + 34, 0, my + 54, '#9a6a3c', '#6e4522'); g.fill(); for (const x of [-126, 108]) { box(g, x, my + 54, 18, 60, 3); g.fillStyle = '#4f311a'; g.fill(); }
-            ingot(8, my + 34 - 26 * kk, kk);
+            ingot(8, my + 34 - 26 * kk, kk, purity(W.out).look);
           }
           if (W.ph === 'pour') {
             const lx = lerp(73, 4, k), ly = lerp(-62, -92, k), T = .9;
@@ -945,11 +1033,17 @@
       get dbg() { return { W, zone: zone(), pure: pure(), surf: surf(), POUR, SLAG, get flow() { return flow; } }; }
     };
   })();
-  function ingot(x, y, k) {
+  function ingot(x, y, k, look = 1) {
+    const C = [['#77706b', '#4c4746', '#988f87', '#aaa097', '#827a74', '#3c3837'], ['#8f97a3', '#565c68', '#c3cad4', '#e8edf3', '#a4acb8', '#454b57'], ['#c3cedb', '#8593a6', '#e6edf5', '#ffffff', '#cfd9e6', '#6c7a8e']][Math.min(2, look)];
+    const front = [[-96, -16], [78, -16], [96, 26], [-112, 26]], top = [[-96, -16], [-82, -34], [90, -34], [78, -16]];
     g.save(); g.translate(x, y); g.scale(k, k);
-    poly(g, [[-96, -16], [78, -16], [96, 26], [-112, 26]]); g.fillStyle = grad(g, 0, -16, 0, 26, '#8f97a3', '#565c68'); g.fill();
-    poly(g, [[-96, -16], [-82, -34], [90, -34], [78, -16]]); g.fillStyle = grad(g, -90, 0, 90, 0, '#c3cad4', '#e8edf3', '#a4acb8'); g.fill();
-    poly(g, [[78, -16], [90, -34], [108, 4], [96, 26]]); g.fillStyle = '#454b57'; g.fill(); g.restore();
+    poly(g, front); g.fillStyle = grad(g, 0, -16, 0, 26, C[0], C[1]); g.fill();
+    if (look !== 1) { g.save(); g.clip(); const r = seeded(9);
+      if (look > 1) for (let i = 0; i < 9; i++) { g.strokeStyle = i % 2 ? 'rgba(70,86,110,.5)' : 'rgba(255,255,255,.6)'; g.lineWidth = 1.6; g.beginPath(); for (let X = -114; X <= 100; X += 6) g.lineTo(X, -18 + i * 5.4 + Math.sin(X * .06 + i * .5) * 4 + Math.sin(X * .15 + i) * 1.8); g.stroke(); }
+      else for (let i = 0; i < 46; i++) { g.fillStyle = r() < .4 ? 'rgba(140,74,40,.55)' : 'rgba(25,20,20,.5)'; g.beginPath(); g.ellipse(-108 + r() * 204, -14 + r() * 38, 1 + r() * 4, 1 + r() * 2, 0, 0, TAU); g.fill(); }
+      g.restore(); }
+    poly(g, top); g.fillStyle = grad(g, -90, 0, 90, 0, C[2], C[3], C[4]); g.fill();
+    poly(g, [[78, -16], [90, -34], [108, 4], [96, 26]]); g.fillStyle = C[5]; g.fill(); g.restore();
   }
 
   // ===== 3. Ковка =====
@@ -970,18 +1064,24 @@
           }
         }
       },
-      paint(T, polish) {
-        const d = im.data, hotK = smooth(.24, .6, T), base = polish ? 1.22 : .8;
+      paint(T, polish, look = 1) {
+        const d = im.data, hotK = smooth(.24, .6, T), base = (polish ? 1.22 : .8) * [.74, .9, 1.08, 1.16][look], tint = look ? 0 : 16;
         for (let y = 1; y < PY - 1; y++) for (let x = 1; x < PX - 1; x++) {
           const p = y * PX + x, h = H[p], o = p * 4;
           if (h < .16) { d[o + 3] = 0; continue; }
           const nx = H[p - 1] - H[p + 1], ny = H[p - PX] - H[p + PX];
           let l = .62 - (nx * .55 + ny * .85) * (polish ? 1.5 : 1.15);
           l = l < .16 ? .16 : l > 1.25 ? 1.25 : l;
-          const tt = T + (h > 2 ? 2 : h) * .035 - .05, i = Math.max(0, Math.min(300, tt * 200 | 0)) * 3, k = .52 + l * .76, b = l * base, e = h < .5 ? .8 : 1;
-          d[o] = (metalLut[i] * k * hotK + 178 * b * (1 - hotK)) * e;
+          const tt = T + (h > 2 ? 2 : h) * .035 - .05, i = Math.max(0, Math.min(300, tt * 200 | 0)) * 3, k = .52 + l * .76, e = h < .5 ? .8 : 1; let b = l * base, rust = tint;
+          if (hotK < 1 && look !== 1) {
+            if (look > 1) { // узор — слои металла; он идёт по следам молота, поэтому у каждой вещи свой
+              const v = Math.sin((y + 9 * Math.sin(x * .031 + 1) + 4.5 * Math.sin(x * .083 + y * .05) + 2.5 * Math.sin(y * .16 - x * .05)) * (look > 2 ? .62 : .46) + h * 5);
+              b *= 1 + (v > 0 ? .17 : -.3) * Math.min(1, Math.abs(v) * 2.2) * (look > 2 ? 1 : .8);
+            } else { const v = Math.sin(x * .9 + Math.sin(y * .7) * 3) * Math.sin(y * 1.1 + Math.sin(x * .37) * 4); if (v > .62) { b *= .62; rust = 30; } } // раковины и ржавые крапины
+          }
+          d[o] = (metalLut[i] * k * hotK + (178 * b + rust) * (1 - hotK)) * e;
           d[o + 1] = (metalLut[i + 1] * k * hotK + 186 * b * (1 - hotK)) * e;
-          d[o + 2] = (metalLut[i + 2] * k * hotK + 200 * b * (1 - hotK)) * e;
+          d[o + 2] = (metalLut[i + 2] * k * hotK + (200 * b - rust) * (1 - hotK)) * e;
           d[o + 3] = h > .34 ? 255 : (h - .16) * 1416;
         }
         q.putImageData(im, 0, 0);
@@ -1014,7 +1114,7 @@
     canvas.width = 680; canvas.height = 400;
     const q = canvas.getContext('2d'); q.setTransform(1.9, 0, 0, 1.9, 340, 200);
     if (!THINGS[th.k]) return;
-    thumbPaint = thumbPaint || painter(); thumbPaint.relief(unpack(String(th.s || ''))); thumbPaint.paint(0, true);
+    thumbPaint = thumbPaint || painter(); thumbPaint.relief(unpack(String(th.s || ''))); thumbPaint.paint(0, true, purity(th.p).look);
     handle(q, th.k, false); q.drawImage(thumbPaint.c, -PX / 2, -PY / 2); handle(q, th.k, true);
   }
 
@@ -1088,10 +1188,10 @@
     }
     function finish() {
       const mt = metal(), [a, b] = mt.quench, T = F.qT;
-      const form = clamp(smooth(.76, .985, cover) - over * 2), fire = clamp(1 - F.burn * .22 - F.cold * .035);
+      const form = clamp(smooth(.76, .985, cover) - over * 1.6), fire = clamp(1 - F.burn * .22 - F.cold * .035);
       const quench = clamp(1 - Math.max(0, a - T, T - b) * 3.4);
-      const q = clamp(F.iq * .25 + form * .4 + fire * .15 + quench * .2);
-      const th = { k: F.k, m: F.m, q: +q.toFixed(3), s: pack(t) };
+      const q = clamp((form * .5 + fire * .2 + quench * .3) * purity(F.iq).cap); // слиток задаёт потолок, руки — всё остальное
+      const th = { k: F.k, m: F.m, q: +q.toFixed(3), p: F.iq, s: pack(t) };
       G.things.unshift(th); if (G.things.length > 30) G.things.length = 30; // на полке — последние тридцать, счёт общий
       G.made++; const last = F.k; F = blank(); wasReady = false; pos = 0; setup(last); counts(); saveNow();
       result(th, [['Форма', form], ['Жар', fire], ['Закалка', quench], ['Слиток', num(G.lastIq, .7)]]);
@@ -1108,7 +1208,7 @@
       },
       save() { let s = ''; for (let i = 0; i < N; i++) s += String.fromCharCode(40 + Math.min(80, Math.round(t[i] * 24))); return Object.assign({}, F, { t: s }); },
       hint() {
-        if (F.ph === 'none') return G.ing.length ? THINGS[F.k].name + '. Положите заготовку в угли' : 'Нужен слиток';
+        if (F.ph === 'none') return G.ing.length ? `${THINGS[F.k].name}, слиток ${purity(G.ing[0].q).name}. Держите в углях` : 'Нужен слиток';
         if (F.ph === 'quench') return 'Держите в воде';
         if (F.T > 1.02) return 'Перегрев! Вынимайте';
         if (early > 0) return 'Рано: контур ещё не заполнен';
@@ -1121,7 +1221,9 @@
       },
       acts() {
         if (F.ph !== 'none') return [];
-        return G.ing.length ? [{ label: 'Другая вещь', fn: () => { setup(F.k); save(); } }] : [{ label: G.ore.length >= ORE_NEED ? 'Плавить' : 'За рудой', main: true, fn: () => go(G.ore.length >= ORE_NEED ? 'smelt' : 'mine') }];
+        const lv = purity((G.ing[0] || {}).q), other = G.ing.findIndex((x) => purity(x.q) !== lv); // слитки разные — можно выбрать, какой взять
+        const swap = other > 0 ? [{ label: 'Другой слиток', fn: () => { G.ing.push(...G.ing.splice(0, other)); dirty = true; hudReset(); save(); } }] : [];
+        return G.ing.length ? [{ label: 'Другая вещь', fn: () => { setup(F.k); save(); } }, ...swap] : [{ label: G.ore.length >= ORE_NEED ? 'Плавить' : 'За рудой', main: true, fn: () => go(G.ore.length >= ORE_NEED ? 'smelt' : 'mine') }];
       },
       down(x, y) {
         if (F.ph === 'quench') return;
@@ -1169,7 +1271,7 @@
         if (P === null) P = painter();
         const has = F.ph !== 'none' || G.ing.length > 0;
         if (dirty) { P.relief(d); dirty = false; paintedT = -9; }
-        if (Math.abs(paintedT - F.T) > .004) { P.paint(F.T, false); paintedT = F.T; }
+        if (Math.abs(paintedT - F.T) > .004) { P.paint(F.T, false, purity(F.ph === 'none' && G.ing[0] ? G.ing[0].q : F.iq).look); paintedT = F.T; }
         const dy = pos * (pos < 0 ? 188 : 184), glowT = smooth(.3, .95, F.T);
         if (has) {
           g.strokeStyle = '#26282d'; g.lineCap = 'round'; g.lineWidth = 7; // клещи
@@ -1208,9 +1310,9 @@
 
   // ---------- окна ----------
   function result(th, bars) {
-    const el = $('#res'); el.innerHTML = '<canvas></canvas><h2></h2><p class="muted"></p><div class="bars"></div><button type="button" class="btn main wide"></button><button type="button" class="btn wide">Посмотреть полку</button>';
+    const el = $('#res'); el.innerHTML = '<canvas></canvas><h2 style="margin:14px 0 4px"></h2><p style="margin:0"></p><p class="muted" style="font-size:17px"></p><div class="bars"></div><button type="button" class="btn main wide"></button><button type="button" class="btn wide">Посмотреть полку</button>';
     drawThing(el.querySelector('canvas'), th);
-    el.querySelector('h2').textContent = THINGS[th.k].name; el.querySelector('p').textContent = 'Это ' + grade(th.q);
+    el.querySelector('h2').textContent = THINGS[th.k].name; const p = el.querySelectorAll('p'), pu = purity(th.p); p[0].textContent = 'Это ' + grade(th.q); p[1].textContent = `Из ${pu.from} слитка` + (pu.best ? `: лучше ${pu.best} работы не выйдет` : '');
     bars.forEach(([n, v]) => { const s = document.createElement('span'), i = document.createElement('i'); s.textContent = n; i.style.setProperty('--v', Math.round(clamp(v) * 100) + '%'); el.querySelector('.bars').append(s, i); });
     const [next, shelf] = el.querySelectorAll('.btn'), to = G.ing.length ? 'forge' : G.ore.length >= ORE_NEED ? 'smelt' : 'mine';
     next.textContent = { forge: 'Ковать ещё', smelt: 'К плавке', mine: 'За рудой' }[to];
@@ -1248,6 +1350,7 @@
   }
   document.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', () => { Snd.start(); if (b.dataset.st !== G.st) go(b.dataset.st); }));
   let hintNow = null, actsNow = null;
+  const hudReset = () => { actsNow = null; };
   function hud() {
     const h = ST[G.st].hint();
     if (h !== hintNow) { hintNow = h; if (h) $('#hint').textContent = h; $('#hint').classList.toggle('on', !!h); }

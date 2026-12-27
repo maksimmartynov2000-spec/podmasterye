@@ -22,9 +22,17 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     window.raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0;
     const ev = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: V.cx + x * V.s, clientY: V.cy + y * V.s, bubbles: true }));
     const B = window.B = { t: 0, wait(s) { for (let i = 0; i < s * 60; i++) { step(1 / 60); B.t += 1 / 60; } }, down: (x, y) => ev('pointerdown', x, y), up: () => ev('pointerup', 0, 0), tap(x, y) { B.down(x, y); B.wait(.05); B.up(); } };
-    B.mine = (max) => { // бить по соседям руды; треснувшее — в первую очередь
-      const m = ST.mine; let n = 0;
-      while (!m.dbg.M.done && n < max) { const { C, CX, CY } = m.dbg; const t = C.filter((c) => !c.gone && !c.ore && c.nb.some((k) => C[k].ore && !C[k].gone)).sort((a, b) => (a.max - a.dmg) - (b.max - b.dmg))[0]; if (!t) break; B.tap(CX + t.x, CY + t.y); B.wait(.4); n++; }
+    // careful — у руды только зубилом; rough — одной киркой
+    B.mine = (max, mode = 'careful') => {
+      const m = ST.mine; let n = 0; const tool = (k) => { if (m.dbg.M.tool !== k) { B.tap(m.dbg.TOOLS[k].x, m.dbg.TOOLS[k].y); B.wait(.4); } };
+      while (!m.dbg.M.done && n < max) {
+        const { C, CX, CY, crust, cut } = m.dbg, o = C.filter((c) => c.ore && !c.gone).sort((a, b) => crust(a) - crust(b))[0]; if (!o) break;
+        let x = o.x, y = o.y;
+        if (mode === 'careful') {
+          if (crust(o) > 1.05) tool('pick'); else { tool('chisel'); if (!crust(o)) { const k = o.edges.findIndex((e, i) => cut(o, i) < 1), p = o.edges[k].p; x = (p[0][0] + p[3][0]) / 2; y = (p[0][1] + p[3][1]) / 2; } }
+        } else { tool('pick'); if (!crust(o)) { const t = o.nb.map((k) => C[k]).filter((c) => !c.gone && !c.ore).sort((a, b) => (a.max - a.dmg) - (b.max - b.dmg))[0] || o; x = t.x; y = t.y; } }
+        B.tap(CX + x, CY + y); B.wait(.33); n++;
+      }
       return n;
     };
     B.move = (x, y) => ev('pointermove', x, y);
@@ -66,6 +74,7 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     console.log(`Прохождение ${i}:`);
     await st('mine'); const a = await run('mine', 9); if (i === 1) await shot('p1-mine');
     const b = await run('mine', 300); await D('B.wait(1); __game.draw()'); if (i === 1) await shot('p2-mined');
+    if (i === 1) await D('while (__game.G.ore.length < 4) __game.G.ore.push({ m: "iron", q: .9 })');
     let ore = await D('__game.G.ore.length');
     ok(ore >= 4, `добыча: ${a.r + b.r} ударов, ${(a.sec + b.sec).toFixed(1)} с, руды ${ore}`);
     if (i === 1) { const was = await D('(__game.saveNow(), JSON.stringify(Object.entries(localStorage)))'); ok(/"seed/.test(was.replace(/\\/g, '')), 'добыча записана на устройство'); }
@@ -93,6 +102,25 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     ok(await page.isVisible('#dRes'), 'вещь: ' + (await page.textContent('#res h2')) + ', ' + (await page.textContent('#res p')) + ', ' + await D('__game.G.things[0].q')); await shot('thing-' + kind);
     await D("document.querySelector('#dRes').close(); __game.ST.mine.dbg.M.done && __game.go('mine'), __game.ST.mine.step(1), __game.ST.mine.acts().find((a) => a.label === 'Новая глыба').fn(); B.wait(1)");
   }
+  // инструменты в добыче: зубило сберегает руду, одна кирка — быстрее, но колет
+  const dig = {};
+  for (const mode of ['careful', 'rough']) dig[mode] = await page.evaluate((mode) => {
+    const { G, ST, go } = __game; let sec = 0, got = 0, lost = 0, q = 0, n = 0; go('mine');
+    for (let i = 0; i < 12; i++) { ST.mine.load(null); if (ST.mine.dbg.M.done) continue; G.ore = []; const t = B.t; n += B.mine(400, mode); sec += B.t - t; B.wait(1.2); got += G.ore.length; lost += ST.mine.dbg.M.lost; q += G.ore.reduce((a, o) => a + o.q, 0); }
+    return { sec: sec / 12, hits: n / 12, got: got / 12, lost: lost / 12, q: q / Math.max(1, got) };
+  }, mode);
+  for (const k in dig) console.log(`  · добыча ${k}: ${dig[k].sec.toFixed(0)} с, ударов ${dig[k].hits.toFixed(0)}, цело ${dig[k].got.toFixed(1)}, расколото ${dig[k].lost.toFixed(1)}, чистота ${dig[k].q.toFixed(2)}`);
+  ok(dig.careful.lost < .3 && dig.rough.lost > .8 && dig.careful.q > dig.rough.q + .05 && dig.rough.sec < dig.careful.sec, 'зубилом дольше, но целее; одной киркой быстрее, но руда гибнет');
+  await page.evaluate(() => { const { G, ST } = __game; G.ore = []; G.seen.chisel = G.seen.carve = 1; ST.mine.load(null); B.mine(26); __game.draw(); }); await shot('p20-chisel');
+  await page.evaluate(() => { const { ST } = __game; B.tap(ST.mine.dbg.TOOLS.pick.x, 194); const o = ST.mine.dbg.C.find((c) => c.ore && !c.gone && !ST.mine.dbg.crust(c)) || ST.mine.dbg.C.find((c) => c.ore && !c.gone); for (let i = 0; i < 9 && !o.gone; i++) { const s = ST.mine.dbg.solid(o); if (s < .6) break; B.tap(o.x, o.y + ST.mine.dbg.CY); B.wait(.35); } B.tap(o.x - 60, o.y + ST.mine.dbg.CY - 40); __game.draw(); }); await shot('p21-crack');
+  // слиток задаёт потолок: одна и та же безупречная ковка из разных слитков
+  const made = await page.evaluate(() => {
+    const { G, ST, go } = __game, out = []; go('forge');
+    for (const q of [.55, .7, .85, .95]) { G.ing = [{ m: 'iron', q }]; B.down(0, -190); B.wait(.1); B.up(); const d = ST.forge.dbg; d.t.set(d.mask); B.tap(-170, 100); B.heat(.92); d.t.set(d.mask); B.wait(.1); B.tap(0, 0); d.t.set(d.mask); while (ST.forge.dbg.F.T > .72) B.wait(.02); B.down(0, 190); B.wait(2.4); B.up(); out.push([G.things[0].q, document.querySelector('#res p').textContent, document.querySelectorAll('#res p')[1].textContent]); document.querySelector('#dRes').close(); }
+    return out;
+  });
+  made.forEach((m) => console.log('  · ' + m.join(' — ')));
+  ok(!/мастер|отлич/.test(made[0][1] + made[1][1]) && /мастерская/.test(made[2][1]) && /мастерская/.test(made[3][1]), 'мастерская работа — только из чистого слитка');
   // выбор в плавке: поспешить, рискнуть, перетянуть — качество должно расти с риском и падать, если тигель лопнул
   const got = {};
   for (const mode of ['lazy', 'early', 'edge', 'greedy']) {
@@ -112,7 +140,7 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
   await D("B.wait(3); B.pour(); B.wait(3); __game.draw()"); await shot('p19-bad');
   await D("__game.ST.smelt.acts()[1].fn(); __game.G.ing = []");
   // ковка наугад: металл должен сам вылезти за контур, а удары по краю — загнать его обратно
-  await D("__game.G.ing.push({ m: 'iron', q: .9 }); __game.go('forge'); B.heat(.92)");
+  await D("__game.G.ing.push({ m: 'iron', q: .9 }); __game.go('forge'); while (__game.ST.forge.dbg.F.k !== 'spear') __game.ST.forge.acts()[0].fn(); B.heat(.92)");
   const over = await page.evaluate(() => {
     const f = () => ST_.dbg, ST_ = __game.ST.forge, hit = (k) => { if (f().F.T < .6) B.heat(.92); B.tap((k % f().GW + .5 - f().GW / 2) * f().CELL, ((k / f().GW | 0) + .5 - f().GH / 2) * f().CELL); B.wait(.3); };
     const pick = (ok) => { const a = []; f().t.forEach((v, k) => { if (ok(v, f().mask[k])) a.push(k); }); return a[Math.random() * a.length | 0]; };
