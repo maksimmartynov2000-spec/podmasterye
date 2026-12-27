@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-27·ae3b3514">
-<meta name="app-version" content="6">
+<meta name="app-build" content="2026-12-27·13e16e69">
+<meta name="app-version" content="7">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#a9bccb" media="(prefers-color-scheme: light)">
@@ -76,6 +76,7 @@
   #nav > button svg { width: 28px; height: 28px; display: block; margin: 0 auto 2px; }
   #nav > button[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
   #nav { gap: 4px; }
+  #nav > [data-f], #nav.fight > [data-st] { display: none; } #nav.fight > [data-f] { display: block; } #nav.fight > button:disabled { opacity: .5; }
   #nav b { font-variant-numeric: tabular-nums; position: absolute; top: 5px; left: calc(50% + 13px); font-size: 15px; line-height: 1.2; }
   #nav .new::after { content: ""; position: absolute; top: 6px; right: calc(50% + 14px); width: 12px; height: 12px; border-radius: 50%; background: #ffb02e; box-shadow: 0 0 0 2px var(--card); }
 
@@ -154,6 +155,10 @@
   <button type="button" data-st="mine"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9c5-6 12-6 16-1M12 5.500 6 21"/></svg>Добыча <b id="cOre">0</b></button>
   <button type="button" data-st="smelt"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2.500-6.500C10 9 11 10 11 11c1-2 1.500-5 1-8z"/></svg>Плавка <b id="cIng">0</b></button>
   <button type="button" data-st="forge"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9h18c0 3-3 4-6 4v3l3 3H7l3-3v-3C6 13 3.500 12 3 9z"/></svg>Ковка <b id="cThing">0</b></button>
+  <button type="button" data-f="hit"><svg class="ic" viewBox="0 0 24 24"><path d="M5 19 16 8M13 5l6 6M16 8l4-4M4 20l3-1-2-2z"/></svg>Ударить</button>
+  <button type="button" data-f="guard"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 5-4 7-7 9-3-2-7-4-7-9V6z"/></svg>Закрыться</button>
+  <button type="button" data-f="help"><svg class="ic" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.500"/><path d="M2 20c0-5 3-7 6-7s6 2 6 7M14 14c4-1 7 1 7 5"/></svg>Помочь</button>
+  <button type="button" data-f="torch"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-3 3-4 4-8zM10 14l1 8h2l1-8"/></svg>Факел <b id="cTorch">2</b></button>
 </nav>
 <dialog id="dRes" autofocus><div id="res"></div></dialog>
 <dialog id="dShelf" autofocus><h2>Сделано вами</h2><div id="things"></div><button type="button" class="btn wide" data-close>Закрыть</button></dialog>
@@ -227,7 +232,7 @@
     flex: { word: 'гибкий', ok: (t) => num(t.f, .5) >= .66, how: 'закалить в масле', need: 'oil' }, frail: { word: 'хрупкий', ok: (t) => num(t.f, .5) < .3 },
     heavy: { word: 'тяжёлый', ok: (t) => num(t.w, .5) >= .64, how: 'тяжёлым молотом', need: 'ham' }, light: { word: 'лёгкий', ok: (t) => num(t.w, .5) <= .36, how: 'лёгким молотом' }
   };
-  const traits = (t) => [...Object.values(TRAIT).filter((x) => x.ok(t)).map((x) => x.word), ...(t.b ? ['повело'] : []), ...(t.crack ? ['с трещиной'] : [])].join(', ');
+  const traits = (t) => [...Object.values(TRAIT).filter((x) => x.ok(t)).map((x) => x.word), ...(t.b ? ['повело'] : []), ...(t.crack ? ['с трещиной'] : []), ...(t.broke ? ['сломан'] : [])].join(', ');
   const title = (t) => t.n ? `«${t.n}»` : THINGS[t.k].name;
   // имена особенных вещей: по характеру, который дали руки; повторилось — берётся второе, дальше с числом
   const NAMES = {
@@ -248,7 +253,7 @@
   const old = store.get('game', null) || {};
   const G = {
     v: 1,
-    st: ['village', 'mine', 'smelt', 'forge'].includes(old.st) ? old.st : 'village',
+    st: ['village', 'mine', 'smelt', 'forge'].includes(old.st) || (old.st === 'fight' && old.fight && old.fight.hp) ? old.st : 'village',
     ore: list(old.ore), ing: list(old.ing), things: list(old.things),
     made: num(old.made, list(old.things).length),
     seen: old.seen && typeof old.seen === 'object' ? old.seen : {},
@@ -256,7 +261,9 @@
     step: clamp(num(old.step, 0) | 0, 0, 99), fl: old.fl && typeof old.fl === 'object' ? old.fl : {}, talk: old.talk && Array.isArray(old.talk.q) && Array.isArray(old.talk.log) ? old.talk : null, read: list(old.read).filter((x) => Array.isArray(x.log)),
     money: num(old.money, 0), debt: num(old.debt, 0), coal: num(old.coal, 0), cruc: num(old.cruc, 0), up: old.up && typeof old.up === 'object' ? old.up : {}, orders: list(old.orders).filter((o) => THINGS[o.k]), lastOrder: num(old.lastOrder, -1), done: num(old.done, 0), sold: old.sold || null,
     // ковка (с версии 6): hm — молот в руке (0 лёгкий, 1 тяжёлый), names — выданные имена, unl — сколько было выковано, когда принесли последнюю новинку
-    hm: old.hm === 1 ? 1 : 0, names: old.names && typeof old.names === 'object' ? old.names : {}, unl: num(old.unl, -1)
+    hm: old.hm === 1 ? 1 : 0, names: old.names && typeof old.names === 'object' ? old.names : {}, unl: num(old.unl, -1),
+    // бой (с версии 7): band — наконечники охотников, fight — незаконченный бой, fix — вещь в починке, uid — номера вещей
+    band: list(old.band).slice(0, 3), fight: old.fight && old.fight.hp && Array.isArray(old.fight.wolves) ? old.fight : null, fix: old.fix && THINGS[old.fix.k] ? old.fix : null, uid: num(old.uid, 0), hunts: num(old.hunts, 0)
   };
   if (old.v && old.step === undefined) { // игра до версии 5: выкованное остаётся на полке навсегда, на первое время — уголь и тигель
     G.things.forEach((t) => { t.keep = 1; }); G.coal = 2; G.cruc = 1;
@@ -336,7 +343,7 @@
       burst() { hit('lowpass', 700, .7, .5, 1); [1, 1.37, 1.9].forEach((k, i) => tone(520 * k, .5, .16, i * .03, 210 * k)); hit('highpass', 2200, .5, .9, .5, .08); },
       skim() { hit('bandpass', rnd(1700, 2300), 3, .09, .28); },
       toss() { hit('highpass', 2600, .6, .35, .28); },
-      say(w) { if (w === 'n') return; tone({ b: 165, i: 260, z: 120, u: 330, o: 200 }[w] || 200, .07, .07, 0, 0, 'triangle'); },
+      say(w) { if (w === 'n') return; tone({ b: 165, i: 260, z: 120, u: 330, o: 200, s: 290, g: 105, t: 235 }[w] || 200, .07, .07, 0, 0, 'triangle'); },
       coin() { [0, .06, .13].forEach((d, i) => { tone(1900 + i * 340, .16, .07, d); tone(3100 + i * 210, .08, .04, d); }); },
       wood() { hit('lowpass', 500, 2, .06, .45); tone(130, .07, .22, 0, 90); },
       anvil(T, big) { // горячий металл глушит удар, холодный звенит
@@ -345,6 +352,8 @@
         [1, 1.51, 2.43, 3.36, 4.82].forEach((k, i) => tone(f * k, (.5 + cold * .7) / (1 + i * .5), (.14 + cold * .06) / (1 + i * .45)));
       },
       steam() { hit('highpass', 1800, .5, 1.1, .7); },
+      growl(k) { tone(k ? 150 : 95, k ? .22 : .5, .3, 0, k ? 70 : 72, 'sawtooth'); hit('lowpass', 420, 2, k ? .2 : .5, .4); },
+      howl() { tone(290, .5, .14, 0, 520); tone(520, .9, .16, .45, 410); tone(584, .8, .05, .5, 450); },
       snow() { hit('highpass', 3200, .4, .9, .35); hit('lowpass', 600, .6, .25, .4); },
       oil() { hit('lowpass', 900, .5, .9, .7); tone(90, .5, .25, 0, 50); },
       special() { [0, 2, 4, 6, 5, 6].forEach((n, i) => { tone(SCALE[n], 1.1, .15, i * .13); tone(SCALE[n] * 2, .8, .05, i * .13 + .04); }); },
@@ -1187,13 +1196,14 @@
     for (const [c, k, o] of [['rgba(255,255,255,.5)', 1, 1.6], ['#120b0a', 1, 0]]) { q.strokeStyle = c; for (const [l, z] of [[pts, 1], [br, .6]]) { q.lineWidth = w * k * z; q.beginPath(); l.forEach((p) => q.lineTo(p[0] + o, p[1])); q.stroke(); } }
     q.restore();
   }
+  const breakAt = (seed, y) => GW / 2 + 5 + seed % 13 + Math.sin(y * .55 + seed) * 2.4; // излом: столбец сетки для каждой строки
   const star = (q, x, y, r_) => { q.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r_ * .45 : r_; q.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } q.closePath(); };
   let thumbPaint = null;
   function drawThing(canvas, th) {
     canvas.width = 680; canvas.height = 400;
     const q = canvas.getContext('2d'); q.setTransform(1.9, 0, 0, 1.9, 340, 200);
     if (!THINGS[th.k]) return;
-    thumbPaint = thumbPaint || painter(); thumbPaint.relief(unpack(String(th.s || ''))); thumbPaint.paint(0, true, purity(th.p).look);
+    thumbPaint = thumbPaint || painter(); const t_ = unpack(String(th.s || '')); if (th.broke) for (let i = 0; i < N; i++) if (Math.abs(i % GW - breakAt(th.broke, i / GW | 0)) < 1.7) t_[i] = 0; thumbPaint.relief(t_); thumbPaint.paint(0, true, purity(th.p).look);
     if (th.crack) crackOn(thumbPaint.c.getContext('2d'), th.crack, 4.5, 1);
     const b = num(th.b, 0) * 34, lift = (x) => x < -60 ? 0 : b * ((x + 60) / 230) ** 2; // повело: остриё уходит вниз
     if (th.n) { const l = q.createRadialGradient(0, 0, 20, 0, 0, 180); l.addColorStop(0, 'rgba(255,214,120,.42)'); l.addColorStop(1, 'rgba(255,190,80,0)'); q.fillStyle = l; q.fillRect(-180, -106, 360, 212); }
@@ -1223,7 +1233,7 @@
     let bath = '', turnT = 9, told = 0;
     let F, t = new Float32Array(N), d = new Float32Array(N), mask = new Float32Array(N), path = null, area = 1;
     let P = null, dirty = true, paintedT = -1, pos = 0, ham = null, cover = 0, over = 0, coldWarn = 0, early = 0, marks = [], wasReady = false, inWater = 0;
-    const blank = () => ({ ph: 'none', k: '', sx: 1, sy: 1, T: .2, iq: .7, m: 'iron', hits: 0, cold: 0, burn: 0, qT: -1, hv: 0, str: 0, crack: 0, miss: 0, turns: 0, bk: '' });
+    const blank = () => ({ ph: 'none', k: '', sx: 1, sy: 1, T: .2, iq: .7, m: 'iron', hits: 0, cold: 0, burn: 0, qT: -1, hv: 0, str: 0, crack: 0, miss: 0, turns: 0, bk: '', fx: 0 });
     const metal = () => METALS[F.m] || METALS.iron;
     function shape() { path = contour(F.k, F.sx, F.sy); mask = maskOf(path); area = mask.reduce((a, b) => a + b, 0); }
     function setup(avoid, kind) { // новая заготовка: брусок того же объёма, что и вещь; kind — что именно ковать
@@ -1242,9 +1252,19 @@
     function measure() {
       let c = 0, o = 0;
       for (let i = 0; i < N; i++) { c += mask[i] * smooth(.25, .6, t[i]); o += (1 - mask[i]) * smooth(.3, .6, t[i]); }
-      cover = c / area; over = o / area;
+      cover = c / area; over = o / area; if (F.fx) { let n = 0, k = 0; for (let i = 0; i < N; i++) if (inGap(i)) { n++; k += smooth(.3, .6, t[i]); } weld = n ? k / n : 1; }
     }
-    const ready = () => cover >= .9;
+    // починка: вещь лежит в G.fix, F.fx — где излом; шов заварен — можно калить
+    let weld = 0; const inGap = (i) => mask[i] > .5 && Math.abs(i % GW - breakAt(F.fx, i / GW | 0)) < 3.4;
+    const dipOk = () => F.fx ? weld >= .94 : cover >= .8;
+    function fix(th) {
+      if (F.ph !== 'none') { toast('Сначала закончите то, что на наковальне'); return false; }
+      const src = unpack(String(th.s || '')), size = (a) => { let x0 = GW, x1 = 0, y0 = GH, y1 = 0; for (let i = 0; i < N; i++) if (a[i] > .45) { const x = i % GW, y = i / GW | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [Math.max(1, x1 - x0), Math.max(1, y1 - y0)]; };
+      G.things = G.things.filter((x) => x !== th); G.fix = th; F = Object.assign(blank(), { ph: 'work', k: th.k, iq: num(th.p, .7), m: METALS[th.m] ? th.m : 'iron', fx: th.broke });
+      const [a, b] = size(src), [c, e] = size(maskOf(contour(th.k, 1, 1))); F.sx = clamp(a / c, .88, 1.1); F.sy = clamp(b / e, .88, 1.12); shape();
+      for (let i = 0; i < N; i++) { const D = Math.abs(i % GW - breakAt(F.fx, i / GW | 0)); t[i] = D < 3.4 ? 0 : src[i] > .4 && D < 10 ? 1.75 : src[i]; } d.set(t); dirty = true; wasReady = false; measure(); counts(); saveNow(); return true;
+    }
+    const ready = () => F.fx ? weld >= .94 : cover >= .9;
     const bx = () => (baths().find((v) => v.k === (F.ph === 'quench' ? F.bk : bath)) || baths()[0]).x;
     const turnOpen = () => { const i = TURN.findIndex((w) => inWater >= w[0] && inWater <= w[1]); return F.ph === 'quench' && F.bk === 'snow' && i >= 0 && F.turns + F.miss <= i; };
     function hammer(big) { // боец и рукоять вокруг нуля
@@ -1319,6 +1339,10 @@
       const th = { k: F.k, m: F.m, q: +clamp(q).toFixed(3), p: F.iq, s: pack(t),
         h: +clamp(B_.h * (.5 + quench * .5) + clamp(at, -1.5, 1.5) * .06, .05, 1).toFixed(2), f: +clamp(B_.f - clamp(at, -1.5, 1.5) * .08 - F.burn * .1 - F.str * .25, .05, 1).toFixed(2), w: +(.24 + .58 * F.hv / Math.max(1, F.hits)).toFixed(2) };
       if (F.crack) { th.crack = F.crack; G.fl.cracked = 1; } if (F.miss) th.b = F.miss * .5;
+      if (F.fx && G.fix) { // починили: вещь та же, имя то же, но закалка новая
+        const o = G.fix; G.fix = null; o.s = th.s; if (!F.crack) { delete o.broke; o.h = th.h; o.f = th.f; if (F.miss) o.b = th.b; else delete o.b; o.q = +clamp(num(o.q, .5) * (quench < .6 ? .93 : 1)).toFixed(3); } else delete G.fl.cracked;
+        G.things.unshift(o); const bad = !!F.crack; F = blank(); wasReady = false; pos = 0; setup('', wanted()); counts(); saveNow(); result(o, [['закалка', quench]], [], bad ? 'Лопнул в воде по шву. Попробуйте ещё раз: не так ярко или в масле.' : 'Снова цел. Шов держит.'); return;
+      }
       // особенная вещь: ни одной ошибки, случай ни при чём. Не хватило одного — говорим чего
       const lack = [[form < .93, 'форма: заполните контур до самого края, без лишнего'], [F.cold > 0, 'ни одного удара по остывшему'], [F.burn > 0, 'ни разу не перегреть'], [!core(k, T), 'жар закалки: ловите золотое кольцо'], [F.miss > 0, 'оба поворота в снегу'], [purity(F.iq).look < 2, 'чистый слиток']].filter((x) => x[0]).map((x) => x[1]);
       if (!lack.length && !F.crack) { th.n = naming(th); G.fl.named = 1; }
@@ -1327,14 +1351,15 @@
       result(th, [['форма', form], ['жар', fire], ['закалка', quench]], lack);
     }
     return {
+      fix,
       want(k) { if (F.ph === 'none' && F.k !== k) { setup('', k); save(); } },
       load(w) {
-        F = blank();
+        F = blank(); if (G.fix && !(w && w.fx)) { G.things.unshift(G.fix); G.fix = null; } if (w && w.fx && !G.fix) w = null;
         if (w && THINGS[w.k] && typeof w.t === 'string' && w.t.length === N) {
           for (const k in F) if (typeof w[k] === typeof F[k]) F[k] = w[k];
           for (const k of ['T', 'iq', 'sx', 'sy']) F[k] = num(F[k], k === 'T' ? .2 : 1);
           if (F.ph === 'quench') F.ph = 'work';
-          for (const k of ['hv', 'str', 'crack', 'burn', 'cold', 'hits', 'miss']) F[k] = num(F[k], 0); F.turns = 0; F.miss = 0;
+          for (const k of ['hv', 'str', 'crack', 'burn', 'cold', 'hits', 'miss', 'fx']) F[k] = num(F[k], 0); F.turns = 0; F.miss = 0;
           shape(); for (let i = 0; i < N; i++) t[i] = Math.max(0, (w.t.charCodeAt(i) - 40) / 24); d.set(t); measure(); wasReady = ready(); dirty = true;
         } else setup('', wanted());
       },
@@ -1343,10 +1368,11 @@
         if (F.ph === 'none') return G.ing.length ? `${THINGS[F.k].name}, слиток ${purity(G.ing[0].q).name}. Держите в углях` : 'Нужен слиток';
         if (F.ph === 'quench') return F.crack ? 'Треснула!' : F.bk === 'snow' ? (turnOpen() ? 'Поверните: коснитесь!' : 'Шипит…') : F.bk === 'oil' ? 'Остывает медленно…' : 'Шипит…';
         if (F.T > 1.02) return 'Перегрев! Вынимайте';
-        if (early > 0) return 'Рано: контур ещё не заполнен';
+        if (early > 0) return F.fx ? 'Рано: излом ещё не заварен' : 'Рано: контур ещё не заполнен';
         if (pos < -.5) return F.T > .86 ? 'Горячо — отпускайте' : '';
         if (F.str > .45 && coldWarn > 0) return 'Пошли волосные трещины. Прогрейте';
         if (coldWarn > 0 || F.T < .44) return F.hits ? 'Остыла — подержите в углях' : 'Держите палец на углях';
+        if (F.fx && !ready()) return 'Бейте вдоль излома: пусть металл сойдётся';
         if (F.hits < 3) return 'Бейте: заполните контур';
         if (over > .07) return 'Вылезло за контур — подбейте край';
         if (ready()) {
@@ -1368,14 +1394,14 @@
         if (y < FIRE) { if (F.ph === 'none') { if (!G.ing.length) { Snd.dull(); return; } take(); } Snd.wood(); return; }
         if (y > TUB && G.up.ham && x < -114) { G.hm = y < 185 ? 0 : 1; Snd.wood(); save(); return; }
         if (F.ph === 'none') { Snd.dull(); return; }
-        if (y > TUB) { bath = baths().reduce((p, v) => Math.abs(v.x - x) < Math.abs(p.x - x) ? v : p).k;  if (cover < .8) { early = 1.6; Snd.dull(); puff('fog', x, y, 3, 14, 14); } return; }
+        if (y > TUB) { bath = baths().reduce((p, v) => Math.abs(v.x - x) < Math.abs(p.x - x) ? v : p).k;  if (!dipOk()) { early = 1.6; Snd.dull(); puff('fog', x, y, 3, 14, 14); } return; }
         if (Math.abs(pos) < .3) strike(x, y);
       },
       up() { save(); },
       step(dt) {
         coldWarn -= dt; early -= dt;
         if (ham) { ham.t += dt; if (ham.t > .26) ham = null; }
-        const fire = press && press.y0 < FIRE && F.ph === 'work', tub = F.ph === 'quench' || (press && press.y0 > TUB && !(G.up.ham && press.x0 < -114) && bath && F.ph === 'work' && cover >= .8);
+        const fire = press && press.y0 < FIRE && F.ph === 'work', tub = F.ph === 'quench' || (press && press.y0 > TUB && !(G.up.ham && press.x0 < -114) && bath && F.ph === 'work' && dipOk());
         pos += ((fire ? -1 : tub ? 1 : 0) - pos) * Math.min(1, dt * 11);
         if (F.ph === 'work') {
           if (fire && pos < -.7) {
@@ -1439,7 +1465,7 @@
           hammer(ham.big); g.restore();
         }
       },
-      get dbg() { return { baths: baths(), risk: risk(F.T), core: core('water', F.T), band, turnOpen: turnOpen(), F, t, mask, cover, over, pos, CELL, GW, GH, ready: ready() }; }
+      get dbg() { return { weld, inGap, baths: baths(), risk: risk(F.T), core: core('water', F.T), band, turnOpen: turnOpen(), F, t, mask, cover, over, pos, CELL, GW, GH, ready: ready() }; }
     };
     function bgForge(q, night, r) {
       room(q, night, r);
@@ -1458,13 +1484,13 @@
     if (!th.crack || !G.things.includes(th)) return;
     G.things = G.things.filter((x) => x !== th); G.ing.unshift({ m: METALS[th.m] ? th.m : 'iron', q: +Math.max(.5, num(th.p, .7) - .04).toFixed(3) }); Snd.steam(); counts(); saveNow(); toast(`Снова слиток, ${purity(G.ing[0].q).name}`);
   }
-  function result(th, parts, lack) {
+  function result(th, parts, lack, fixed) {
     const el = $('#res'), add_ = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; el.append(e); return e; }; el.textContent = '';
     const pu = purity(th.p), words = traits(th), worst = parts.slice().sort((a, b) => a[1] - b[1])[0]; el.className = th.n ? 'gold' : '';
     drawThing(add_('canvas', '', ''), th); add_('h2', '', title(th));
     add_('p', '', th.n ? `Особенный ${THINGS[th.k].name.toLowerCase()}, ${grade(th.q)}` : th.crack ? 'Треснул в воде' : 'Это ' + grade(th.q));
     if (!th.crack) add_('p', 'muted', `Из ${pu.from} слитка` + (pu.best ? `: лучше ${pu.best} работы не выйдет` : '')); if (words) add_('p', 'words', words[0].toUpperCase() + words.slice(1)); props(el, th);
-    const why = th.n ? 'Всё точно, от первого удара до закалки. Имя останется за ним.' : th.crack ? 'Был слишком ярким или его били холодным. Можно продать дёшево или переплавить.' : lack.length === 1 && th.q >= .85 ? 'Почти особенный! Не хватило: ' + lack[0] + '.' : worst[1] < .85 ? 'Слабее всего: ' + worst[0] + '.' : '';
+    const why = fixed ? fixed : th.n ? 'Всё точно, от первого удара до закалки. Имя останется за ним.' : th.crack ? 'Был слишком ярким или его били холодным. Можно продать дёшево или переплавить.' : lack.length === 1 && th.q >= .85 ? 'Почти особенный! Не хватило: ' + lack[0] + '.' : worst[1] < .85 ? 'Слабее всего: ' + worst[0] + '.' : '';
     if (why) add_('p', 'muted', why);
     const b_ = (text, fn, main) => { const b = add_('button', 'btn wide' + (main ? ' main' : ''), text); b.type = 'button'; b.onclick = () => { $('#dRes').close(); fn(); }; };
     const to = ST.village.ready() ? 'village' : G.ing.length ? 'forge' : G.ore.length >= ORE_NEED ? 'smelt' : 'mine';
@@ -1479,6 +1505,7 @@
       if (!THINGS[th.k]) continue; const d = document.createElement('div'), c = document.createElement('canvas'), s = document.createElement('div'), w = document.createElement('div'); d.className = 'thing' + (th.n ? ' named' : ''); drawThing(c, th);
       s.textContent = th.n ? `${title(th)}, ${THINGS[th.k].name.toLowerCase()}` : THINGS[th.k].name + ', ' + grade(num(th.q, 0)); w.className = 'muted'; w.textContent = traits(th); d.append(c, s, w);
       if (th.crack) { const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = 'Переплавить'; b.onclick = () => { remelt(th); openShelf(); }; d.append(b); }
+      if (th.broke) { const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = 'Починить'; b.onclick = () => { if (ST.forge.fix(th)) { $('#dShelf').close(); go('forge'); } }; d.append(b); }
       box_.append(d);
     }
     if (!$('#dShelf').open) $('#dShelf').showModal();
@@ -1503,8 +1530,75 @@
   //   { ask: [{ t, set, r, stay, if }] } — ответы Ивора: set запоминает, r — что будет дальше, stay — вопрос, после него можно спросить ещё;
   //   { if: 'условие', then, else } — вспомнить сказанное; { do: [действие, …] } — см. DO.
   // Условие: 'имя', '!имя', 'имя=значение', 'имя>число'. G.fl — что Ивор говорил и делал; last — оценка отданной вещи (0 грубая … 4 мастерская).
-  const WHO = { b: 'Брана', i: 'Ивор', z: 'Ждан', u: 'Умила', o: 'Осип', n: '' };
+  const WHO = { b: 'Брана', i: 'Ивор', z: 'Ждан', u: 'Умила', o: 'Осип', s: 'Сойка', g: 'Гордей', t: 'Тимка', n: '' };
   const TALKS = {
+    hunt1: { title: 'Костёр у реки', who: 'g', q: [
+      ['n', 'У костра трое с санями. Старший кивает, младший вскакивает, третья молча правит ремень.'],
+      ['g', 'Гордей. Это Тимка. Это Сойка.'],
+      ['t', 'А ты кузнец? Правда кузнец? А сколько тебе? Мне девятнадцать!'],
+      ['s', 'Семнадцать.'],
+      ['t', 'Скоро девятнадцать!'],
+      ['g', 'Волки спустились к реке. Зима долгая, людей уже не боятся. Прошлой ночью ходили у самых дворов.'],
+      ['g', 'Наконечники у нас сточились. Нужны три новых.'],
+      { ask: [
+        { t: 'Какие вам нужны?', stay: 1, set: { knows: 1 }, r: [['g', 'Мне тяжёлый. Бью редко.'], ['t', 'Мне гибкий! Я прошлый сломал. И тот, что до него.'], ['s', 'Лёгкий.']] },
+        { t: 'Я могу пойти с вами.', set: { go: 'self' }, r: [['g', 'Можешь. Лишние руки волк тоже считает.'], ['n', 'Сойка смотрит на его сапоги.'], ['s', 'Подошвы смени.']] },
+        { t: 'А волков обязательно бить?', set: { go: 'mercy' }, r: [['g', 'Отогнать бы. Уйдут за реку, и ладно.'], ['s', 'Умные уйдут.']] }] },
+      ['g', 'Будут готовы, приноси. Платим за каждый.'],
+      { do: ['step', 9] }] },
+    hunt2: { title: 'Три наконечника', who: 'g', q: [
+      { if: 'fitS', then: [['n', 'Сойка пробует остриё ногтем и убирает наконечник за пояс.'], ['s', 'Мой.']], else: [['s', 'Годится.']] },
+      { if: 'fitG', then: [['g', 'С весом. Рука сразу поняла.']], else: [['g', 'Не совсем под мою руку. Ничего, приноровлюсь.']] },
+      { if: 'fitT', then: [['t', 'Гнётся! Гордей, гляди, гнётся и не ломается!']], else: [['t', 'Красивый! Этот точно не сломаю. Наверное.']] },
+      { do: ['payband'] },
+      ['g', 'Выходим в сумерки. Идёшь?'],
+      { if: 'go=self', then: [['i', 'Иду. Я же говорил.'], ['s', 'Сапоги другие.'], ['i', 'Вы сказали сменить.'], ['s', 'Мало кто слушает.']], else: [['i', 'Иду. Хочу видеть, как вы их отгоните.'], ['s', 'Увидишь.']] },
+      ['g', 'Возьми, что сам ковал. Своей вещи веришь больше.'],
+      ['s', 'Волк сперва смотрит, потом кидается. Следи за глазами.'],
+      ['t', 'Она сейчас за всю неделю выговорилась!'],
+      { do: ['step', 10] }] },
+    hunt3: { title: 'После боя', who: 'g', q: [
+      { if: 'won', then: [['n', 'Волки уходят за реку. Белая идёт последней. На том берегу она оглядывается.'], ['g', 'Всё. Сюда не вернутся.'], { if: 'go=mercy', then: [['s', 'Ты спрашивал, обязательно ли бить.'], ['i', 'Спрашивал.'], ['s', 'Ушли сами. Умная.']] }],
+        else: [['n', 'Снег, темнота, чьи-то руки тянут за ворот. Потом костёр.'], ['t', 'Живой! Я же говорил, живой!'], ['g', 'Ушли они. Под утро, сами. Ты держался, сколько мог.'], ['s', 'Дольше, чем я думала.']] },
+      { if: 'broke', then: [['n', 'Ивор держит обломок.'], ['g', 'Не бросай. Заваришь, ещё послужит.'], ['s', 'Я свой три раза чинила.']] },
+      { if: 'helped=s', then: [['s', 'Ты меня закрыл.'], ['i', 'Закрыл.'], ['s', 'Я запомнила.']] }, { if: 'helped=t', then: [['s', 'Тимку ты закрыл. Видела.'], ['t', 'Я бы и сам увернулся! Но спасибо.']] }, { if: 'helped=g', then: [['g', 'Старого закрыл. Давно меня никто не закрывал.']] },
+      { do: ['bounty'] },
+      { ask: [
+        { t: 'Куда вы дальше?', set: { soika: 'fire' }, r: [['g', 'Вдоль реки. До оттепели тут будем.'], ['s', 'Костёр видно. Заходи.']] },
+        { t: 'Сойка, а почему вы Сойка?', set: { soika: 'name' }, r: [['t', 'О, это потому что она один раз'], ['s', 'Тимка.'], ['t', 'Молчу.'], ['n', 'Уже отвернувшись, она трогает синее перо на капюшоне.'], ['s', 'Нашла. В плохой день. День стал лучше.']] }] },
+      ['n', 'В кузнице горит лампа. Брана не спит.']] },
+    ask5: { title: 'Нож для Браны', who: 'b', q: [
+      ['b', 'Целый?'],
+      ['i', 'Целый.'],
+      ['b', 'Сядь.'],
+      ['n', 'Она ставит перед ним миску и долго молчит.'],
+      ['b', 'Я слушала. Сперва воют, потом тихо. Тихо хуже.'],
+      { ask: [
+        { t: 'Вы за меня волновались?', set: { worry: 1 }, r: [['b', 'Лампу жгла. Масло дорогое.']] },
+        { t: 'Вы и Веслава так ждали?', set: { waits: 1 }, r: [['b', 'Так и жду.']] }] },
+      ['b', 'Сделай мне нож. Не на кухню. Мне.'],
+      ['i', 'Какой?'],
+      ['b', 'Такой, чтобы сказать было нечего. Мастерская работа, другой не возьму.'],
+      ['b', 'Чистый слиток, ровный край, верный жар. По отдельности ты всё это уже умеешь.'],
+      { do: ['step', 12] }] },
+    son: { title: 'Сундук', who: 'b', q: [
+      ['n', 'Брана берёт нож левой рукой, поворачивает к лампе. Слышно, как тает снег на крыше.'],
+      { if: 'lastn', then: [['b', 'У него и имя есть.'], ['i', 'Само пришло.'], ['b', 'Так и бывает.']] },
+      ['b', 'Хорошо.'],
+      ['i', 'Вы сказали «хорошо»?'],
+      ['b', 'Сказала. Не заставляй повторять.'],
+      { if: 'waits', then: [['b', 'Ты спросил, ждала ли я Веслава так же. Расскажу.']], else: [['b', 'Про Веслава расскажу. Ты терпеливый, не спрашиваешь.']] },
+      ['b', 'Мы поссорились. Колокол осенью треснул, он обещал починить. День обещал, неделю, месяц. А в голове корабли.'],
+      ['b', 'Я сказала: кто слово не держит, тому в кузне делать нечего. Утром он ушёл. Дверь закрыл тихо.'],
+      ['b', 'На третий день замело. А звонить не во что.'],
+      { ask: [
+        { t: 'Он мог повернуть назад?', set: { bellfor: 'back' }, r: [['b', 'Мог. Или уже перешёл. Ночью думаю так, утром эдак.']] },
+        { t: 'Вы ведь не знали, что заметёт.', set: { bellfor: 'kind' }, r: [['b', 'Не знала. Но сказала бы теперь другое.']] }] },
+      { if: 'wish=yes', then: [['i', 'Я говорил, что попробовал бы отлить колокол.'], ['b', 'Помню. Тогда было рано.']], else: [['i', 'Я тогда сказал, что и ножи с трудом делаю.'], ['b', 'Помню. А теперь вот он, нож.']] },
+      ['n', 'Она открывает сундук и достаёт тетрадь в промасленной тряпке.'],
+      ['b', 'Мать моя писала. Медь, олово, сколько чего. Железо режет, а голос даёт бронза.'],
+      ['b', 'Сперва научись разбирать её почерк. До колокола дойдём.'],
+      { do: ['tool', 'notes'] }, { do: ['step', 13] }] },
     // новинки: приносят по одной, см. EXTRA
     ham: { title: 'Тяжёлый молот', who: 'b', q: [
       ['n', 'Брана достаёт из-под лавки молот, завёрнутый в мешковину.'],
@@ -1635,7 +1729,7 @@
       { if: 'wish=yes', then: [['i', 'Она говорила про колокол. Я бы попробовал.'], ['n', 'Брана долго молчит.'], ['b', 'Рано. Но я услышала.']], else: [['b', 'Про колокол она тебе говорила.'], ['i', 'Говорила. Я сказал, что и ножи пока с трудом.'], ['b', 'Верно сказал. Придёт время, вернёмся.']] },
       { if: 'door=light', then: [['b', 'Ты в первый вечер сказал, что зашёл на свет.'], ['i', 'Так и было.'], ['b', 'Вот я и не гашу. Вдруг ещё кто.']], else: [['b', 'Ты просился переночевать. На одну ночь.'], ['i', 'Мне собираться?'], ['b', 'Лежанку я тебе застелила. Ту, вторую. Вернётся Веслав, потеснитесь.']] },
       ['b', 'Завтра охотники зайдут. Волки у самой реки. Отдыхай пока.'],
-      ['n', 'Продолжение будет в следующей версии. А в деревне пока есть заказы.'],
+      ['n', 'Наутро у реки горит чужой костёр.'],
       { do: ['step', 8] }] }
   };
   // что говорят между делом: подходящие строки идут по кругу
@@ -1645,6 +1739,10 @@
     u: [['last>1', 'Тесак твой живёт на гвозде. На почётном!'], ['last<2', 'Капуста твоего тесака боится. Уже хорошо!'], ['', 'Суп будешь? Не будешь? Всё равно налью.'], ['door=light', 'Брана лампу до утра жжёт. Масло у меня берёт. Я ей в долг, а она молчит.'], ['', 'Волки ночью выли. Я им в ответ сковородкой постучала. Ушли.']],
     o: [['', 'Застрял до весны, торгую тем, что вёз. Вёз немного.'], ['asked', 'Про Веслава помню. Дойду до Соляной Гавани, спрошу на причалах.'], ['', 'Петух? Какой петух? Это курица. Громкая.'], ['', 'Торговаться можно. Уступать не буду, но поговорим.']]
   };
+  const FIRE = [ // у костра охотников: условие, кто, что
+    ['', 't', 'Садись! Гордей чай варит. Из чего, не говорит.'], ['', 's', 'Тихо сегодня.'], ['helped=s', 's', 'А, ты. Садись рядом.'], ['soika=name', 's', 'Перо на месте. День ничего.'], ['', 'g', 'Волк зверь честный. Сперва показывает, потом делает.'], ['fitT', 't', 'Мой до сих пор целый! Я считаю дни. Девять!'], ['!fitT', 't', 'Наконечник целый. Я его берегу. Сплю с ним.'],
+    ['broke', 's', 'Починил?'], ['', 's', 'Слышишь? Я тоже нет. Это хорошо.'], ['fitG', 'g', 'Тяжёлый твой наконечник. Хвалю. Плечо ругает.'], ['wins>2', 't', 'А белая опять на тебя смотрела! На тебя, а не на меня!']
+  ];
   const COST = { knife: 12, axe: 20, cleaver: 24, spear: 18 }, GRADE_PAY = [.5, .75, 1, 1.3, 1.8];
   const COAL = 4, CRUC = 10;
   const TOOLS_SHOP = {
@@ -1668,14 +1766,22 @@
     { who: 'u', talk: 'clea1', task: 'Зайти к Умиле в трактир' },
     { who: 'u', talk: 'clea2', give: 'cleaver', task: 'Тесак для Умилы. Нужен добрый' },
     { who: 'b', talk: 'end', task: 'Вернуться к Бране' },
-    { task: 'Пока есть заказы на столбе' }
+    { who: 's', talk: 'hunt1', task: 'У реки чужой костёр. Сходить к охотникам' },
+    { who: 's', talk: 'hunt2', give: 'spear', n: 3, task: 'Три наконечника для охотников' },
+    { who: 's', fight: 1, task: 'Идти с охотниками к реке' },
+    { who: 'b', talk: 'ask5', task: 'Вернуться к Бране' },
+    { who: 'b', talk: 'son', give: 'knife', min: 4, task: 'Нож для Браны. Только мастерская работа' },
+    { task: 'Заказы на столбе и охота. Колокол впереди' }
   ];
   const step_ = () => STEPS[G.step] || STEPS[STEPS.length - 1];
-  const fit = (k) => G.things.filter((t) => t.k === k && !t.keep && !t.crack); // прежние вещи (keep) остаются на полке и никому не предлагаются
+  const fit = (k) => G.things.filter((t) => t.k === k && !t.keep && !t.crack && !t.broke); // прежние вещи (keep) остаются на полке и никому не предлагаются
   const suits = (o, t) => level(t.q) >= o.min && (!TRAIT[o.t] || TRAIT[o.t].ok(t)); // подходит ли вещь заказу
   const EXTRA = [{ id: 'ham', who: 'b', step: 3 }, { id: 'oil', who: 'o', step: 5 }, { id: 'snow', who: 'z', step: 5 }]; // новинки по одной: следующая — когда опробовали прошлую
   const extra = () => { const e = EXTRA.find((x) => !G.up[x.id]); return e && G.step >= e.step && G.made > G.unl ? e : null; };
-  const wanted = () => { const s = step_(); if (s.give && !fit(s.give).length) return s.give; const o = G.step > 4 && G.orders.find((x) => !fit(x.k).some((t) => suits(x, t))); return s.give ? null : o ? o.k : null; };
+  const gives = (s = step_()) => s.give ? fit(s.give).filter((t) => level(t.q) >= (s.min || 0)) : []; // что уже можно отдать по заданию
+  const left_ = (s = step_()) => (s.n || 1) - (s.n ? G.band.length : 0); // сколько ещё нужно
+  const saved_ = (t) => gives().includes(t) && gives().length <= left_(); // последняя вещь для задания — не продавать
+  const wanted = () => { const s = step_(); if (s.give && gives().length < left_()) return s.give; const o = G.step > 4 && G.orders.find((x) => !fit(x.k).some((t) => suits(x, t))); return s.give ? null : o ? o.k : null; };
   const test = (c) => {
     if (!c) return true;
     const m = /^(!?)(\w+)(?:([=<>])(\w+))?$/.exec(c); if (!m) return false;
@@ -1683,12 +1789,14 @@
     return m[1] ? !r : r;
   };
   function earn(n) { const back = Math.min(G.debt, n); G.debt -= back; G.money += n - back; Snd.coin(); counts(); return back; }
-  function handOver(th) { G.things = G.things.filter((t) => t !== th); G.fl.last = level(th.q); G.sold = { k: th.k, q: th.q, n: th.n || '' }; }
+  function handOver(th) { G.things = G.things.filter((t) => t !== th); G.fl.last = level(th.q); G.fl.lastn = th.n ? 1 : 0; G.sold = { k: th.k, q: th.q, n: th.n || '' }; }
   const DO = {
     step(n) { G.step = n; const k = wanted(); if (k) ST.forge.want(k); },
     ingot() { G.ing.push({ m: 'iron', q: .76 }); return 'Брана даёт обычный слиток.'; },
     coal(n) { G.coal += n; return `Уголь: ${n} мешка.`; },
-    tool(k) { G.up[k] = 1; G.unl = G.made; return { ham: 'У наковальни теперь два молота. Коснитесь того, который нужен.', oil: 'Рядом с водой теперь стоит масло.', snow: 'Рядом с маслом теперь ящик со снегом. Когда загорится кольцо, поверните вещь касанием.' }[k]; },
+    tool(k) { G.up[k] = 1; G.unl = G.made; return { notes: 'Записи о сплавах теперь лежат в дневнике.', ham: 'У наковальни теперь два молота. Коснитесь того, который нужен.', oil: 'Рядом с водой теперь стоит масло.', snow: 'Рядом с маслом теперь ящик со снегом. Когда загорится кольцо, поверните вещь касанием.' }[k]; },
+    payband() { const n = G.band.reduce((a, t) => a + worth(t), 0), back = earn(n); return `Получено за три наконечника: ${coins(n)}.` + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); },
+    bounty() { const n = G.fl.won ? 30 + num(G.fl.standing, 1) * 5 : 15, back = earn(n); return `Деревня платит за волков: ${coins(n)}.` + (G.fl.won ? '' : ' Меньше, чем обещали.') + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); },
     cruc(n) { G.cruc += n; return 'Тигель: один, целый.'; },
     pay() { const n = worth(G.sold.k === 'cleaver' && level(G.sold.q) < 2 ? { k: 'cleaver', q: 0 } : G.sold), back = earn(n); return `Получено: ${coins(n)}.` + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); }
   };
@@ -1700,7 +1808,9 @@
     z: { skin: '#c08a68', hair: '#8a4f28', cloth: '#4c5a3c', beard: 1, hat: '#6b5236' },
     u: { skin: '#e0ad8c', hair: '#a8562c', cloth: '#7a3540', apron: '#e6d9c4', scarf: '#c9763a', wide: 1 },
     o: { skin: '#b98a66', hair: '#3a3230', cloth: '#394a63', beard: 1, small: 1, hat: '#7c2f2a', fur: 1 },
-    s: { skin: '#cfa283', hair: '#5a4a3e', cloth: '#55606a', hood: '#46525c' }
+    s: { skin: '#d3a382', hair: '#2f2826', cloth: '#2f4d57', hood: '#274049', feather: 1 },
+    g: { skin: '#b98663', hair: '#9a948c', cloth: '#5a4632', beard: 1, hat: '#4a3a2c', fur: 1 },
+    t: { skin: '#e2b08c', hair: '#c98a3c', cloth: '#6b5a3a', scarf: '#a8382c', neck: 1 }
   };
   function face(c, who) {
     const f = FACE[who] || FACE.s, q = c.getContext('2d'); c.width = c.height = 200;
@@ -1722,18 +1832,19 @@
     if (f.beard) { q.fillStyle = f.hair; q.beginPath(); q.moveTo(65, 100); q.quadraticCurveTo(80, 112, 100, 109); q.quadraticCurveTo(120, 112, 135, 100); q.quadraticCurveTo(136, f.small ? 138 : 158, 100, f.small ? 146 : 172); q.quadraticCurveTo(64, f.small ? 138 : 158, 65, 100); q.fill(); }
     q.strokeStyle = '#7a3a30'; q.lineWidth = 3.2; q.beginPath(); q.moveTo(90, 118); q.quadraticCurveTo(100, f.wide || f.small ? 126 : 119, 111, f.wide || f.small ? 116 : 118); q.stroke();
     if (f.old) { q.strokeStyle = 'rgba(90,50,36,.45)'; q.lineWidth = 2; for (const s of [-1, 1]) { q.beginPath(); q.moveTo(100 + s * 20, 104); q.quadraticCurveTo(100 + s * 23, 114, 100 + s * 17, 122); q.stroke(); q.beginPath(); q.moveTo(100 + s * 24, 92); q.lineTo(100 + s * 30, 89); q.stroke(); } }
-    if (f.scarf) { q.fillStyle = f.scarf; q.beginPath(); q.moveTo(56, 74); q.quadraticCurveTo(62, 26, 100, 28); q.quadraticCurveTo(138, 26, 144, 74); q.quadraticCurveTo(100, 46, 56, 74); q.fill(); }
+    if (f.neck) { el(100, 148, 34, 13, f.scarf); } else if (f.scarf) { q.fillStyle = f.scarf; q.beginPath(); q.moveTo(56, 74); q.quadraticCurveTo(62, 26, 100, 28); q.quadraticCurveTo(138, 26, 144, 74); q.quadraticCurveTo(100, 46, 56, 74); q.fill(); }
     if (f.hat) { q.fillStyle = f.hat; q.beginPath(); q.moveTo(58, 66); q.quadraticCurveTo(60, 18, 100, 20); q.quadraticCurveTo(140, 18, 142, 66); q.closePath(); q.fill(); box(q, 52, 58, 96, 16, 8); q.fillStyle = f.fur ? '#a58c72' : 'rgba(0,0,0,.25)'; q.fill(); }
     if (f.hood) { q.strokeStyle = f.hood; q.lineWidth = 20; q.beginPath(); q.ellipse(100, 92, 53, 61, 0, Math.PI * .86, Math.PI * 2.14); q.stroke(); }
+    if (f.feather) { q.save(); q.translate(48, 44); q.rotate(-.55); q.fillStyle = '#4aa3e0'; q.beginPath(); q.ellipse(0, -14, 9, 30, 0, 0, TAU); q.fill(); q.strokeStyle = '#12324c'; q.lineWidth = 4; for (let i = 0; i < 5; i++) { q.beginPath(); q.moveTo(-8, -34 + i * 10); q.lineTo(8, -36 + i * 10); q.stroke(); } q.strokeStyle = '#eef6fc'; q.lineWidth = 2; q.beginPath(); q.moveTo(0, 16); q.lineTo(0, -40); q.stroke(); q.restore(); }
   }
   function say(id) { const t = TALKS[id]; G.talk = { id, title: t.title, who: t.who, q: t.q.slice(), log: [], ask: null }; showTalk(); next(); }
   function line(el, [w, text]) {
     const d = document.createElement('div'); d.className = 'ln ' + w; if (WHO[w]) { const b = document.createElement('b'); b.textContent = WHO[w]; d.append(b); }
     const s = document.createElement('span'); s.textContent = text; d.append(s); el.append(d); return d;
   }
-  function put(w, text) { const T = G.talk; T.log.push([w, text]); const el = $('#tLog'); line(el, [w, text]); el.scrollTop = el.scrollHeight; Snd.say(w); }
+  function put(w, text) { const T = G.talk; T.log.push([w, text]); const el = $('#tLog'); if (w !== 'i' && FACE[w]) face($('#tFace'), w); line(el, [w, text]); el.scrollTop = el.scrollHeight; Snd.say(w); }
   function showTalk() {
-    const T = G.talk; $('#talk').hidden = false; face($('#tFace'), T.who); $('#tName').textContent = T.title; $('#tLog').textContent = ''; T.log.forEach((l) => line($('#tLog'), l)); options(); $('#tLog').scrollTop = 1e6;
+    const T = G.talk; $('#talk').hidden = false; face($('#tFace'), (T.log.filter((l) => l[0] !== 'i' && FACE[l[0]]).pop() || [T.who])[0]); $('#tName').textContent = T.title; $('#tLog').textContent = ''; T.log.forEach((l) => line($('#tLog'), l)); options(); $('#tLog').scrollTop = 1e6;
   }
   function options() {
     const T = G.talk, el = $('#tOpts'); el.textContent = '';
@@ -1774,29 +1885,42 @@
     if (text) el.append(mk('p', '', text)); if (!d.open) d.showModal(); d.scrollTop = 0; return el;
   }
   const leave = (el) => el.append(btn('Уйти', () => $('#dPlace').close()));
-  function pick(el, ths, fn, note) { // вещи карточками
-    const g_ = mk('div', 'pick'); for (const t of ths) { const b = mk('button', 'thing'), c = mk('canvas'); b.type = 'button'; drawThing(c, t); const n_ = mk('div', 'muted', note(t)); let sure = !t.n; if (t.n) b.classList.add('named');
+  function pick(el, ths, fn, note, safe) { // вещи карточками
+    const g_ = mk('div', 'pick'); for (const t of ths) { const b = mk('button', 'thing'), c = mk('canvas'); b.type = 'button'; drawThing(c, t); const n_ = mk('div', 'muted', note(t)); let sure = !t.n || safe; if (t.n) b.classList.add('named');
     b.append(c, mk('div', '', (t.n ? title(t) + ', ' + THINGS[t.k].name.toLowerCase() : THINGS[t.k].name + ', ' + grade(t.q))), mk('div', 'muted', traits(t)), n_); b.onclick = () => { Snd.start(); if (!sure) { sure = true; n_.textContent = 'Он один такой. Коснитесь ещё раз, если отдаёте'; return; } fn(t); }; g_.append(b); } el.append(g_);
   }
   const chat = (who) => { const l = IDLE[who].filter((x) => test(x[0])); G.fl['idle_' + who] = num(G.fl['idle_' + who], -1) + 1; return l[G.fl['idle_' + who] % l.length][1]; };
   function visit(who) {
     const s = step_();
     if (s.who === who) {
+      if (s.fight) { arming(true); return; }
       if (!s.give) { say(s.talk); return; }
-      const l = fit(s.give);
-      if (l.length) { const el = place(who === 'b' ? 'Показать нож Бране' : 'Отдать: ' + THINGS[s.give].name.toLowerCase(), who, l.length > 1 ? 'Какую вещь отдать?' : ''); pick(el, l, (t) => { $('#dPlace').close(); handOver(t); say(s.talk); }, (t) => s.give === 'knife' ? 'на кухню' : coins(worth(s.give === 'cleaver' && level(t.q) < 2 ? { k: t.k, q: 0 } : t))); leave(el); return; }
+      const l = gives(s); if (s.n) return spears(l);
+      if (l.length) { const el = place(who === 'b' ? 'Показать нож Бране' : 'Отдать: ' + THINGS[s.give].name.toLowerCase(), who, l.length > 1 ? 'Какую вещь отдать?' : ''); pick(el, l, (t) => { $('#dPlace').close(); handOver(t); say(s.talk); }, (t) => s.give === 'knife' ? (s.min ? 'для Браны' : 'на кухню') : coins(worth(s.give === 'cleaver' && level(t.q) < 2 ? { k: t.k, q: 0 } : t))); leave(el); return; }
     }
     const e = extra(); if (e && e.who === who) { say(e.id); return; }
     if (G.step === 0) { toast('Сначала к огню: в кузнице горит свет'); return; }
     if (who === 'o') return shop();
+    if (who === 's') return camp();
     const el = place(WHO[who], who, '«' + chat(who) + '»');
-    if (s.who === who) el.append(mk('p', 'muted', 'Ждёт: ' + THINGS[s.give].name.toLowerCase() + '.'));
+    if (s.who === who) el.append(mk('p', 'muted', 'Ждёт: ' + THINGS[s.give].name.toLowerCase() + (s.min ? ', мастерская работа. Помогут чистый слиток, ровный край и золотая рамка при закалке' : '') + '.'));
     if (who === 'b' && G.step > 0) { // застрять нельзя: уголь и тигель в долг, когда не на что купить
       if (G.coal < 1 && G.money < COAL) el.append(btn('Мешок угля в долг', () => { G.coal++; G.debt += COAL; counts(); save(); toast('Брана записала: ' + coins(COAL)); $('#dPlace').close(); }, true));
       if (G.cruc < 1 && G.money < CRUC) el.append(btn('Тигель в долг', () => { G.cruc++; G.debt += CRUC; counts(); save(); toast('Брана записала: ' + coins(CRUC)); $('#dPlace').close(); }, true));
       if (G.debt) el.append(mk('p', 'muted', `Долг: ${coins(G.debt)}. Вернётся сам с первых же денег.`));
     }
     leave(el);
+  }
+  const ASKS = [['s', 'Сойке', 'light', 'fitS'], ['g', 'Гордею', 'heavy', 'fitG'], ['t', 'Тимке', 'flex', 'fitT']]; // кому какой наконечник по руке
+  function spears(l) {
+    const [w, to, tr, fl] = ASKS[G.band.length] || ASKS[2], el = place('Наконечник ' + to, w, { s: '«Лёгкий».', g: '«Мне бы с весом. Тяжёлый».', t: '«Гибкий! Чтобы не сломался!»' }[w]);
+    el.append(mk('p', 'muted', `Отдано: ${G.band.length} из 3. По руке — ${TRAIT[tr].word}, но возьмут любой.`));
+    if (!l.length) el.append(mk('p', '', 'Готовых наконечников пока нет.'));
+    pick(el, l, (t) => { G.things = G.things.filter((x) => x !== t); G.band.push(t); G.fl[fl] = TRAIT[tr].ok(t) ? 1 : 0; Snd.wood(); counts(); saveNow(); if (G.band.length > 2) { $('#dPlace').close(); say('hunt2'); } else spears(gives()); }, (t) => (TRAIT[tr].ok(t) ? 'по руке, ' : '') + coins(worth(t))); leave(el);
+  }
+  function camp() {
+    const l = FIRE.filter((x) => test(x[0])), x = l[(G.fl.idle_s = num(G.fl.idle_s, -1) + 1) % l.length], el = place(WHO[x[1]], x[1], '«' + x[2] + '»');
+    if (G.step > 10) { el.append(mk('p', 'muted', 'Вечером охотники снова идут к реке. За помощь платят.'), btn('Пойти с ними', () => arming(false), true)); } leave(el);
   }
   function shop(text) {
     const el = place('Обоз Осипа', 'o', '«' + (text || chat('o')) + '»');
@@ -1805,7 +1929,7 @@
     el.append(btn(`Мешок угля — ${coins(COAL)}`, buy(COAL, () => { G.coal++; }, 'Уголь сухой. Почти весь.'), false, G.money < COAL));
     el.append(btn(`Тигель — ${coins(CRUC)}`, buy(CRUC, () => { G.cruc++; }, 'Целый. Сам простукал.'), false, G.money < CRUC));
     for (const k in TOOLS_SHOP) { const t = TOOLS_SHOP[k]; if (G.up[k]) { el.append(mk('p', 'muted', t.name + ': куплено')); continue; } el.append(btn(`${t.name} — ${coins(t.cost)}`, buy(t.cost, () => { G.up[k] = 1; }, 'Хорошая вещь. Самому жалко.'), false, G.money < t.cost), mk('p', 'muted note', t.note)); }
-    const l = G.things.filter((t) => !t.keep && THINGS[t.k] && !(step_().give === t.k && fit(t.k).length === 1));
+    const l = G.things.filter((t) => !t.keep && !t.broke && THINGS[t.k] && !saved_(t));
     if (l.length) { el.append(mk('h2', '', 'Продать')); pick(el, l, (t) => { const n = worth(t, .6); G.things = G.things.filter((x) => x !== t); const back = earn(n); save(); shop(back ? `${coins(n)}. Часть сразу Бране, за долг.` : `${coins(n)}. Обижаться не надо, у меня лошадь.`); }, (t) => coins(worth(t, .6))); }
     leave(el);
   }
@@ -1821,7 +1945,7 @@
     fillOrders(); const el = place('Столб с заказами', '', '');
     G.orders.forEach((o) => {
       const src = ORDERS[o.i] || ['Кто-то', o.k, o.min, 'Нужна вещь.'], c = mk('div', 'order'); c.append(mk('b', '', src[0]), mk('p', '', src[3]), mk('p', 'muted', `${THINGS[o.k].name}, ${o.min ? LEVELS[o.min] + ' работа или лучше' : 'любая работа'}. ${coins(o.pay)}`)); if (TRAIT[o.t]) c.append(mk('p', 'words', `Нужен ${TRAIT[o.t].word}: ${TRAIT[o.t].how}`));
-      const l = fit(o.k).filter((t) => suits(o, t) && !(step_().give === o.k && fit(o.k).length === 1));
+      const l = fit(o.k).filter((t) => suits(o, t) && !saved_(t));
       if (l.length) pick(c, l, (t) => { G.things = G.things.filter((x) => x !== t); G.orders = G.orders.filter((x) => x !== o); G.lastOrder = o.i; G.done++; const back = earn(o.pay); save(); toast(`Заказ сдан: ${coins(o.pay)}` + (back ? `, долг −${back}` : '')); board(); }, () => 'отдать эту');
       else c.append(btn('Ковать ' + THINGS[o.k].name.toLowerCase(), () => { $('#dPlace').close(); ST.forge.want(o.k); go(G.ing.length ? 'forge' : G.ore.length >= ORE_NEED ? 'smelt' : 'mine'); }));
       const no = btn('Снять заказ', () => { G.orders = G.orders.filter((x) => x !== o); G.lastOrder = o.i; save(); board(); }); no.className = 'link'; c.append(no); el.append(c);
@@ -1832,6 +1956,7 @@
     if (i !== undefined) { const r = G.read[i], el = place(r.title, '', ''); const l = mk('div', 'tlog'); r.log.forEach((x) => line(l, x)); el.append(l, btn('К дневнику', () => diary(), true)); return; }
     const el = place('Дневник Ивора', 'i', step_().task + '.');
     el.append(mk('p', 'muted', `${coins(G.money)}. Уголь: ${G.coal}. Тигли: ${G.cruc}.` + (G.debt ? ` Долг Бране: ${G.debt}.` : '') + (G.done ? ` Заказов сдано: ${G.done}.` : '')));
+    if (G.up.notes) el.append(btn('Записи о сплавах', () => { const e = place('Записи о сплавах', '', ''); for (const x of ['Медь мягкая, олово ещё мягче. Вместе твёрже обоих.', 'На четыре части меди одна олова. Тогда запоёт.', 'Олова мало, голос глухой. Много, голос чистый, а сам хрупкий, как лёд.', 'Плавится легче меди. Железного жара не давай.', 'Ниже, другой рукой, детской: «Мама, а можно я ударю первый?»']) e.append(mk('p', '', x)); e.append(btn('К дневнику', () => diary(), true)); }));
     if (G.read.length) el.append(mk('p', '', 'Разговоры, можно перечитать:')); G.read.forEach((r, k) => el.append(btn(r.title, () => diary(k)))); leave(el);
   }
 
@@ -1839,9 +1964,9 @@
   ST.village = (() => {
     const SPOTS = [
       { id: 'b', x: -98, y: 16, name: 'Кузница', w: 128, h: 92 }, { id: 'z', x: 112, y: -34, name: 'Ждан', w: 92, h: 66 },
-      { id: 'u', x: 104, y: 122, name: 'Трактир', w: 122, h: 88 }, { id: 'o', x: -112, y: 158, name: 'Обоз', w: 104, h: 62 }, { id: 'board', x: 4, y: 62, name: 'Заказы', w: 44, h: 58 }
-    ];
-    const mark = (s) => { const t = step_(); if (s.id === 'board') return G.step > 4 && G.orders.some((o) => fit(o.k).some((x) => suits(o, x))); const e = extra(); return (e && e.who === s.id) || (t.who === s.id && (!t.give || fit(t.give).length > 0)); };
+      { id: 'u', x: 104, y: 122, name: 'Трактир', w: 122, h: 88 }, { id: 'o', x: -112, y: 158, name: 'Обоз', w: 104, h: 62 }, { id: 'board', x: 4, y: 62, name: 'Заказы', w: 44, h: 58 }, { id: 's', x: 14, y: 176, name: 'Охотники', w: 84, h: 40 }
+    ], spots = () => SPOTS.filter((s) => s.id !== 's' || G.step > 7);
+    const mark = (s) => { const t = step_(); if (s.id === 'board') return G.step > 4 && G.orders.some((o) => fit(o.k).some((x) => suits(o, x))); const e = extra(); return (e && e.who === s.id) || (t.who === s.id && (!t.give || gives().length > 0)); };
     function house(q, s, wall, roof, night) {
       const { x, y, w, h } = s, L = x - w / 2, R = x + w / 2, T = y - h;
       q.fillStyle = 'rgba(20,34,52,.3)'; q.beginPath(); q.ellipse(x + 6, y + 2, w * .62, 11, 0, 0, TAU); q.fill();
@@ -1874,7 +1999,7 @@
       hint: () => G.talk ? '' : step_().task,
       acts: () => G.step ? [{ label: 'Дневник', fn: () => diary() }] : [],
       down(x, y) {
-        const s = SPOTS.map((k) => [k, Math.max(Math.abs(x - k.x) - k.w / 2, Math.abs(y - (k.y - k.h / 2 + 8)) - k.h / 2 - 8)]).sort((a, b) => a[1] - b[1])[0];
+        const s = spots().map((k) => [k, Math.max(Math.abs(x - k.x) - k.w / 2, Math.abs(y - (k.y - k.h / 2 + 8)) - k.h / 2 - 8)]).sort((a, b) => a[1] - b[1])[0];
         if (s[1] > 12) return; press = null; finger = null; fingers.clear(); Snd.wood(); if (s[0].id === 'board') board(); else visit(s[0].id);
       },
       up() {}, step(dt) { if (still.matches) return; if (Math.random() < dt * 2.4) add({ k: 'puff', s: 'fog', x: -98 + 128 * .27, y: 16 - 104, vx: rnd(4, 14), vy: rnd(-26, -14), r: rnd(9, 15), life: 2.6, al: .3 }); if (Math.random() < dt * 1.2) add({ k: 'puff', s: 'fog', x: 104 + 122 * .27, y: 122 - 100, vx: rnd(4, 12), vy: rnd(-22, -12), r: rnd(7, 12), life: 2.4, al: .25 }); },
@@ -1882,21 +2007,268 @@
       draw() {
         backdrop('village', paint); g.globalCompositeOperation = 'lighter';
         for (const s of SPOTS) if (s.w > 60 && s.id !== 'o') for (const d of [-.32, .31]) glow('warm', s.x + s.w * d, s.y - s.h * .28, 26, (isNight() ? .5 : .28) + flick(s.x + d) * .05);
-        g.globalCompositeOperation = 'source-over'; drawParts(); snow();
+        g.globalCompositeOperation = 'source-over'; if (G.step > 7) { // костёр и сани охотников
+          const x = 14, y = 170; g.fillStyle = 'rgba(20,34,52,.3)'; g.beginPath(); g.ellipse(x, y + 4, 44, 8, 0, 0, TAU); g.fill();
+          for (const [dx, c, f_] of [[-30, '#274049', 1], [32, '#4a3a2c', 0], [18, '#a8382c', 0]]) { g.fillStyle = dx === 18 ? '#6b5a3a' : c; g.beginPath(); g.ellipse(x + dx, y - 9, 8, 12, 0, 0, TAU); g.fill(); g.fillStyle = dx === 18 ? '#c98a3c' : c; g.beginPath(); g.arc(x + dx, y - 23, 6, 0, TAU); g.fill(); if (f_) { g.fillStyle = '#4aa3e0'; g.beginPath(); g.ellipse(x + dx - 5, y - 30, 2, 5, -.5, 0, TAU); g.fill(); } }
+          g.strokeStyle = '#4a301c'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 12, y + 3); g.lineTo(x + 10, y - 4); g.moveTo(x + 12, y + 3); g.lineTo(x - 10, y - 4); g.stroke(); g.globalCompositeOperation = 'lighter'; glow('warm', x, y - 12, 40 + flick(9) * 8, .75); glow('hot', x, y - 9, 16 + flick(4) * 4, .8); g.globalCompositeOperation = 'source-over';
+        }
+        drawParts(); snow();
         g.textAlign = 'center'; g.font = '700 16px -apple-system, system-ui, sans-serif';
-        for (const s of SPOTS) {
+        for (const s of spots()) {
           const w = g.measureText(s.name).width + 18; box(g, s.x - w / 2, s.y + 7, w, 24, 12); g.fillStyle = 'rgba(28,20,16,.8)'; g.fill(); g.fillStyle = '#fff3e0'; g.fillText(s.name, s.x, s.y + 24.5);
           if (mark(s)) { const y = s.y - s.h - 24 + (still.matches ? 0 : Math.sin(now * 3) * 4); g.globalCompositeOperation = 'lighter'; glow('gold', s.x, y, 34, .5); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(s.x, y, 13, 0, TAU); g.fill(); g.fillStyle = '#5a2408'; g.font = '800 20px -apple-system, system-ui, sans-serif'; g.fillText('!', s.x, y + 7); g.font = '700 16px -apple-system, system-ui, sans-serif'; }
         }
       },
-      ready: () => SPOTS.some(mark), get dbg() { return { SPOTS }; }
+      ready: () => spots().some(mark), get dbg() { return { SPOTS }; }
     };
   })();
 
+  // ---------- бой: правила без рисования; всё, что задумал волк, видно до хода ----------
+  // f = { i: оружие Ивора, arm: { s, g, t } — наконечники охотников, hp, wolves: [{ id, hp, c — счётчик повадки, plan }], turn, torch, rage, over }
+  const FOLK = { i: { name: 'Ивор', hp: 14 }, s: { name: 'Сойка', hp: 11 }, g: { name: 'Гордей', hp: 14 }, t: { name: 'Тимка', hp: 11 } };
+  // sp — кто раньше ходит, way — повадка по кругу
+  const PACK = {
+    ear: { name: 'Рваное Ухо', hp: 10, sp: 2.5, way: ['bite', 'crouch', 'leap'] }, grey: { name: 'Серый', hp: 13, sp: 1.5, way: ['bite', 'bite', 'crouch', 'leap'] },
+    lame: { name: 'Хромой', hp: 12, sp: .5, way: ['flank', 'bite'] }, white: { name: 'Белая', hp: 20, sp: 1.6, way: ['howl', 'bite', 'crouch', 'leap', 'flank'] }
+  };
+  const PLAN = { bite: { word: 'укус', d: 5 }, crouch: { word: 'присел', d: 0 }, leap: { word: 'прыжок', d: 8 }, flank: { word: 'обходит', d: 4 }, howl: { word: 'вой', d: 0 }, run: { word: 'отпрянул', d: 0 } };
+  // что вещь умеет в бою: d — удар, sp — черёд (3 первым, 1 последним), st — на сколько ударов хватит хрупкой или грубой (0 — не сломается), blk — сколько удерживает
+  function arm(t) {
+    if (!t) return { d: 2, sp: 2, st: 0, blk: 3, k: 'hammer' };
+    const w = num(t.w, .5), h = num(t.h, .5), f_ = num(t.f, .5), l = level(num(t.q, 0)), heavy = w >= .64, light = w <= .36;
+    return { d: Math.max(1, 2 + (heavy ? 2 : light ? 0 : 1) + (h >= .66 ? 1 : h < .38 ? -1 : 0) + (l >= 3 ? 1 : l ? 0 : -1) + (t.n ? 1 : 0) + (t.k === 'axe' ? 1 : 0)),
+      sp: (light ? 3 : heavy ? 1 : 2) + (t.k === 'knife' ? .7 : 0), st: f_ < .3 ? 4 : l ? 0 : 5, blk: f_ >= .66 ? 4 : f_ < .3 ? 2 : 3, k: t.k };
+  }
+  const Fight = {
+    make(t, band, story) {
+      const f = { story: story ? 1 : 0, i: arm(t), left: arm(t).st, arm: {}, hp: {}, wolves: [], turn: 1, torch: 2, rage: 0, over: '', lead: 0, help: '' };
+      for (const p in FOLK) f.hp[p] = FOLK[p].hp; for (const p of ['s', 'g', 't']) { f.arm[p] = arm(band[p]); f.arm[p].d = Math.max(2, f.arm[p].d - 1); }
+      for (const id of ['ear', 'grey', 'lame']) f.wolves.push({ id, hp: PACK[id].hp, c: story ? 0 : rnd(4) | 0 }); Fight.plan(f); return f;
+    },
+    up: (f) => f.wolves.filter((w) => w.hp > 0),
+    folk: (f) => Object.keys(FOLK).filter((p) => f.hp[p] > 0),
+    plan(f) {
+      const live = Fight.folk(f), pick = () => live[rnd(live.length) | 0];
+      for (const w of Fight.up(f)) {
+        let k = PACK[w.id].way[w.c++ % PACK[w.id].way.length]; if (k === 'leap' && w.off) k = 'bite'; w.off = w.did = w.slow = 0; // сбитый прыжок не повторяется
+        const at = k === 'howl' ? '' : k === 'leap' && live.includes(w.aim) ? w.aim : k === 'flank' ? live.slice().sort((a, b) => f.hp[a] - f.hp[b])[0] : pick(); w.aim = at;
+        w.plan = { k, at, d: PLAN[k].d ? PLAN[k].d + (f.rage ? 1 : 0) + (w.id === 'white' ? 1 : 0) : 0 };
+      }
+      f.rage = 0; f.mates = {};
+      const up = Fight.up(f), load = (p) => up.reduce((a, w) => a + (w.plan.at === p && w.plan.k !== 'flank' ? w.plan.d : 0), 0);
+      for (const p of ['s', 'g', 't']) { // охотники решают сами, у каждого свой нрав
+        if (!live.includes(p) || !up.length) continue; const d = f.arm[p].d, by = (fn) => up.slice().sort(fn)[0]; let a;
+        if (p === 's') a = { k: 'hit', at: (up.find((w) => w.hp <= d) || (d > 3 && up.find((w) => w.plan.k === 'crouch')) || by((x, y) => x.hp - y.hp)).id };
+        if (p === 'g') { const q = live.filter((x) => x !== 'g').sort((x, y) => load(y) - load(x))[0]; a = q && load(q) >= 5 ? { k: 'cover', at: q } : { k: 'hit', at: (up.find((w) => w.plan.at === 'g') || up[0]).id }; }
+        if (p === 't') a = f.hp.t <= 3 && load('t') ? { k: 'guard', at: 't' } : { k: 'hit', at: by((x, y) => y.hp - x.hp).id };
+        f.mates[p] = a;
+      }
+    },
+    // успеет ли удар раньше волка; собьёт ли прыжок
+    first: (a, id) => a.sp >= PACK[id].sp,
+    // ход: act = { k: 'hit' | 'guard' | 'help' | 'torch', at }. Возвращает, что случилось, по порядку
+    turn(f, act) {
+      const ev = [], put = (e) => ev.push(Object.assign(e, { hp: Object.assign({}, f.hp), wh: f.wolves.map((w) => w.hp) })), W = (id) => f.wolves.find((w) => w.id === id), cover = {}, guard = {}; f.last = act.k;
+      if (act.k === 'guard') { guard.i = 1; f.hp.i = Math.min(FOLK.i.hp, f.hp.i + 2); put({ k: 'guard', a: 'i' }); }
+      if (act.k === 'help') { cover[act.at] = 'i'; f.help = act.at; put({ k: 'cover', a: 'i', b: act.at }); }
+      if (act.k === 'torch') { f.torch--; const w = W(act.at); w.off = 1; w.plan = { k: 'run', at: '', d: 0 }; put({ k: 'torch', a: 'i', b: act.at }); }
+      for (const p in f.mates) { const m = f.mates[p]; if (m.k === 'cover' && !cover[m.at]) { cover[m.at] = p; put({ k: 'cover', a: p, b: m.at }); } if (m.k === 'guard') { guard[p] = 1; put({ k: 'guard', a: p }); } }
+      const wear = (n) => { if (!f.left) return; f.left = Math.max(0, f.left - n); if (!f.left) { f.broke = 1; f.i = arm(null); put({ k: 'break', a: 'i' }); } };
+      const strike = (p, id, d) => {
+        let w = W(id); if (!w || w.hp <= 0) w = Fight.up(f)[0]; if (!w) return;
+        w.hp = Math.max(0, w.hp - d); // сильный удар поднимает присевшего; Ивор, если успел раньше волка, сбивает прыжок и ослабляет укус
+        const early = p === 'i' && !w.did && w.plan.d > 0, off = early ? w.plan.k === 'leap' : w.plan.k === 'crouch' && d >= 4 && !w.off; if (off) w.off = 1;
+        if (early) { if (off) w.plan = { k: 'run', at: '', d: 0 }; else if (!w.slow) { w.slow = 1; w.plan.d = Math.max(1, w.plan.d - 2); } }
+        put({ k: 'hit', a: p, b: w.id, d, off, gone: !w.hp });
+      };
+      const q = Fight.up(f).map((w) => ({ w, sp: PACK[w.id].sp })); if (act.k === 'hit') q.push({ p: 'i', sp: f.i.sp + .01 }); for (const p in f.mates) if (f.mates[p].k === 'hit') q.push({ p, sp: f.arm[p].sp });
+      q.sort((a, b) => b.sp - a.sp);
+      for (const x of q) {
+        if (x.p) {
+          if (f.hp[x.p] <= 0 || !Fight.up(f).length) continue;
+          if (x.p !== 'i') { strike(x.p, f.mates[x.p].at, f.arm[x.p].d + (cover[x.p] === 'i' ? 2 : 0)); continue; }
+          const me = f.i; strike('i', act.at, me.d); if (me.k === 'cleaver') for (const w of Fight.up(f)) if (w.id !== act.at) { strike('i', w.id, 1); break; } wear(1); continue;
+        }
+        const w = x.w, pl = w.plan; if (w.hp <= 0) continue; w.did = 1; if (pl.k === 'howl') { f.rage = 1; put({ k: 'howl', a: w.id }); continue; } if (pl.k === 'crouch') { if (!w.off) put({ k: 'crouch', a: w.id }); continue; } if (!pl.d) continue;
+        let to = pl.at, d = pl.d; if (f.hp[to] <= 0) continue;
+        const c = pl.k === 'flank' ? '' : cover[to]; if (c && f.hp[c] > 0) { to = c; d -= c === 'i' ? f.i.blk : f.arm[c].blk; } else if (guard[to]) d -= pl.k === 'flank' ? 2 : (to === 'i' ? f.i.blk : f.arm[to].blk) + 1;
+        d = Math.max(0, d); f.hp[to] = Math.max(0, f.hp[to] - d); put({ k: 'bite', a: w.id, b: to, d, way: pl.k, kept: c ? pl.at : '', gone: !f.hp[to] });
+        if (to === 'i' && (c || guard.i) && pl.k !== 'flank') { if (f.i.k === 'spear' && w.hp > 0) strike('i', w.id, 2); wear(1); }
+      }
+      if (!f.lead && Fight.up(f).length < 2) { f.lead = 1; f.wolves.push({ id: 'white', hp: PACK.white.hp, c: 0 }); put({ k: 'enter', a: 'white' }); }
+      f.turn++; if (f.hp.i <= 0 || Fight.folk(f).length < 2) f.over = 'lost'; else if (!Fight.up(f).length || f.turn > 14) f.over = 'won'; else Fight.plan(f);
+      return ev;
+    }
+  };
+
+  ST.fight = (() => {
+    const FX = { s: -142, i: -48, g: 48, t: 142 }, FY = 152, WX = [-126, 0, 126], WY = -104;
+    const COAT = { ear: ['#8a6f58', '#5d4938', '#c9ad92'], grey: ['#7f8894', '#4f5762', '#bcc4cd'], lame: ['#5f5a5c', '#38353a', '#8f8a8c'], white: ['#dfe6ee', '#9fb0c2', '#ffffff'] };
+    let mode = 'hit', q = [], cur = null, vh = {}, vw = [], pops = [], talkb = null, fast = 1, gone = {}, wait = 0, arms = {}, seen = null;
+    const F = () => G.fight, busy = () => !!cur || q.length > 0 || wait > 0;
+    const slot = (w) => { const f = F(); if (w.slot === undefined) { const used = f.wolves.filter((x) => x !== w && x.hp > 0).map((x) => x.slot); w.slot = w.id === 'white' ? [1, 0, 2].find((i) => !used.includes(i)) : ['ear', 'grey', 'lame'].indexOf(w.id); } return WX[w.slot]; };
+    const wolfX = (id) => slot(F().wolves.find((w) => w.id === id)), place_ = (id) => FX[id] !== undefined ? [FX[id], FY] : [wolfX(id), WY];
+    const bark = (who, text) => { if (F().hp[who] > 0 || /[….]$/.test(text)) talkb = { who, text, t: 0 }; Snd.say(who); };
+    function sync() { const f = F(); vh = Object.assign({}, f.hp); vw = f.wolves.map((w) => w.hp); }
+    function image(t) { // вещь в руке: рисунок той самой вещи
+      const c = document.createElement('canvas'); if (t) drawThing(c, Object.assign({}, t, { n: '' })); return { c, k: t ? t.k : 'hammer' };
+    }
+    function open() { const f = F(); q = []; cur = null; pops = []; gone = {}; talkb = null; wait = 0; mode = 'hit'; seen = f; sync(); arms = { i: image(f.broke ? null : G.things.find((t) => t.u === f.u)), s: image(G.band[0]), g: image(G.band[1]), t: image(G.band[2]) }; start(); bar(); }
+    function start() { // начало хода: подсказка от своих, коротко
+      const f = F(), up = Fight.up(f), jump = up.find((w) => w.plan.k === 'leap'), low = up.find((w) => w.plan.k === 'crouch');
+      if (f.turn === 1) bark('s', 'Смотри, кто на кого глядит.'); else if (low && !f.t1) { f.t1 = 1; bark('s', 'Присел. Потом прыгнет.'); } else if (jump && !f.t2) { f.t2 = 1; bark('g', f.torch ? 'Прыгнет! Факелом его!' : 'Прыгнет! Закрывайся!'); } else if (f.hp.t > 0 && f.hp.t <= 4 && !f.t3) { f.t3 = 1; bark('t', 'Я в порядке! Почти!'); }
+    }
+    function act(k, at) {
+      const f = F(); if (busy() || !f || f.over || (k === 'torch' && !f.torch)) return;
+      if (k === 'help') f.help = at; q = Fight.turn(f, { k, at }); mode = 'hit'; fast = 1; f.wolves.forEach(slot); saveNow(); bar();
+    }
+    const LINES = { // что говорят по делу; у Сойки — коротко
+      s: { gone: ['Один.', 'Ушёл.', 'Дальше.'], help: ['Видела.', 'Вместе, значит.'], down: ['Дальше сами.'] }, g: { gone: ['Беги, беги.', 'И не возвращайся.'], help: ['Спасибо, парень.'], cover: ['За спину!', 'Держу!'], down: ['Посижу. Вы тут сами…'] },
+      t: { gone: ['Видали? Видали!', 'Это я его!'], help: ['Ивор, ты лучший!', 'Ух! Теперь я!'], down: ['Я сейчас… только сяду…'] }
+    };
+    const pickL = (w, k) => { const l = LINES[w] && LINES[w][k]; return l && l[(F().turn + l.length) % l.length]; };
+    function begin(e) {
+      const f = F(), [bx, by] = e.b ? place_(e.b) : [0, 0], pop = (x, y, text, c) => pops.push({ x, y, text, c, t: 0 }); cur = e; e.t = 0; e.len = { hit: .62, bite: .8, enter: 1.1, howl: .9, torch: .8, break: 1 }[e.k] || .5;
+      if (e.k === 'cover' && e.a === 'i') bark(e.b, pickL(e.b, 'help')); else if (e.k === 'cover') bark(e.a, pickL(e.a, 'cover'));
+      if (e.k === 'howl') Snd.howl(); if (e.k === 'crouch') Snd.growl(); if (e.k === 'enter') { bark('s', 'Вот она.'); Snd.howl(); }
+      if (e.k === 'guard') { pop(FX[e.a], FY - 90, e.a === 'i' ? 'закрылся' : 'пятится', '#cfe3ff'); Snd.wood(); }
+      if (e.k === 'torch') { Snd.oil(); for (let i = 0; i < 18; i++) add({ k: 'flame', x: bx + rnd(-26, 26), y: by + 40, vx: rnd(-20, 20), vy: rnd(-120, -40), r: rnd(10, 26), life: rnd(.3, .8) }); if (F().torch === 1) bark('t', 'Горит! Боится!'); }
+      if (e.k === 'break') { Snd.clank(); Snd.split(); shake = 9; chips(FX.i, FY - 60, 12, [170, 180, 195]); pop(FX.i, FY - 96, 'сломалось!', '#ffb09a'); bark('g', 'Молот бери!'); arms.i = image(null); }
+    }
+    function blow(e) { // миг удара
+      const [bx, by] = place_(e.b), pop = (x, y, text, c) => pops.push({ x, y, text, c, t: 0 });
+      vh = e.hp; vw = e.wh; shake = Math.max(shake, 2 + e.d);
+      if (e.k === 'hit') { const T = e.a === 'i' ? 1 : .6; Snd.stone(e.d > 4); if (e.a === 'i') Snd.clank(); puff('fog', bx, by + 10, 7, 26, 18); chips(bx, by, 5, [220, 228, 238], T); pop(bx, by - 30, e.off ? `−${e.d}, сбит!` : `−${e.d}`, '#ffe39a'); if (e.gone) { gone[e.b] = 1; Snd.growl(1); if (e.a !== 'i') bark(e.a, pickL(e.a, 'gone')); } }
+      else { Snd.growl(1); if (e.d) { Snd.stone(true); puff('fog', bx, by, 9, 26, 18); } else Snd.clank(); pop(bx, by - 84, e.d ? `−${e.d}` : 'удержал!', e.d ? '#ff9c8a' : '#bfe8b0'); if (e.kept && e.d) pop(FX[e.kept], FY - 84, 'цел', '#bfe8b0'); if (e.gone && e.b !== 'i') bark(e.b, pickL(e.b, 'down')); }
+    }
+    function bar() { const f = F(); document.querySelectorAll('[data-f]').forEach((b) => { b.setAttribute('aria-pressed', String(!!f && mode === b.dataset.f)); b.disabled = !f || busy() || (b.dataset.f === 'torch' && !f.torch); }); $('#cTorch').textContent = f ? f.torch : 0; }
+    document.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { Snd.start(); if (!F() || busy()) return; const k = b.dataset.f; if (k === 'guard') act('guard'); else { mode = k; Snd.wood(); bar(); } }));
+
+    // ----- рисунки -----
+    function wolf(w, x, y, o) {
+      const c = COAT[w.id], k = (w.id === 'white' ? 1.28 : 1.02) * (o.k || 1), low = o.low ? 1 : 0; g.save(); g.translate(x, y); g.globalAlpha *= o.al === undefined ? 1 : o.al;
+      g.fillStyle = 'rgba(8,14,24,.35)'; g.beginPath(); g.ellipse(0, 42 * k, 42 * k, 9, 0, 0, TAU); g.fill(); g.scale(k, k); g.translate(0, low * 12);
+      g.fillStyle = c[1]; g.beginPath(); g.moveTo(24, 6); g.quadraticCurveTo(58, -4 + Math.sin(now * 3 + x) * 4, 50, 26); g.quadraticCurveTo(38, 16, 24, 22); g.fill(); // хвост
+      g.beginPath(); g.ellipse(0, 6, 32, 27 - low * 7, 0, 0, TAU); g.fill();
+      for (const s of [-1, 1]) { const up = w.id === 'lame' && s > 0 ? 9 : 0; g.fillStyle = c[1]; box(g, s * 15 - 7, 14, 14, 28 - up - low * 12, 6); g.fill(); g.fillStyle = c[2]; g.beginPath(); g.ellipse(s * 15, 41 - up - low * 12, 8.5, 4.5, 0, 0, TAU); g.fill(); }
+      g.fillStyle = c[0]; poly(g, [[-26, -12], [26, -12], [18, 12], [9, 10], [4, 25], [0, 15], [-5, 25], [-10, 10], [-18, 12]]); g.fill();
+      g.translate(0, -20 + low * 9 - (o.howl ? 6 : 0)); // голова
+      for (const s of [-1, 1]) { const fold = low ? 8 : 0; g.fillStyle = c[1]; poly(g, w.id === 'ear' && s > 0 ? [[7, -12], [15, -27], [17, -20], [21, -24], [25, -2]] : [[s * 7, -12], [s * (20 + fold), -33 + fold * 1.6], [s * 26, -2]]); g.fill(); g.fillStyle = 'rgba(30,14,14,.4)'; if (!(w.id === 'ear' && s > 0)) { poly(g, [[s * 12, -11], [s * (19 + fold), -26 + fold * 1.6], [s * 21, -5]]); g.fill(); } }
+      g.fillStyle = c[0]; poly(g, [[-24, -10], [-12, -17], [12, -17], [24, -10], [30, 6], [14, 14], [0, 26], [-14, 14], [-30, 6]]); g.fill(); g.fillStyle = c[2]; poly(g, [[-22, 5], [-8, 2], [0, -4], [8, 2], [22, 5], [10, 13], [0, 24], [-10, 13]]); g.fill();
+      if (o.bite || o.howl) { g.fillStyle = '#3a0f12'; g.beginPath(); g.ellipse(0, o.howl ? 14 : 20, 7, o.howl ? 9 : 7, 0, 0, TAU); g.fill(); g.fillStyle = '#fff'; for (const s of [-1, 1]) { poly(g, [[s * 6, 15], [s * 2.5, 15], [s * 4, 22]]); g.fill(); } }
+      g.fillStyle = '#1b1517'; g.beginPath(); g.ellipse(0, o.howl ? 3 : 12, 5.5, 4, 0, 0, TAU); g.fill();
+      for (const s of [-1, 1]) { if (o.howl) { g.strokeStyle = '#1b1517'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(s * 7, -4); g.lineTo(s * 16, -6); g.stroke(); continue; } g.fillStyle = '#ffce5a'; poly(g, [[s * 6, -1], [s * 16, -7], [s * 15, 0]]); g.fill(); g.fillStyle = '#1b1517'; g.beginPath(); g.arc(s * 11.5, -2.4, 1.9, 0, TAU); g.fill(); }
+      if (w.id === 'lame') { g.strokeStyle = '#d8b0a8'; g.lineWidth = 2; g.beginPath(); g.moveTo(-17, -14); g.lineTo(-7, 6); g.stroke(); }
+      g.restore(); if (!o.howl) { g.globalCompositeOperation = 'lighter'; glow('gold', x, y - 22 * k + low * 20, 24 * k, .22 * (o.al === undefined ? 1 : o.al)); g.globalCompositeOperation = 'source-over'; }
+    }
+    function person(p, x, y, down) { // со спины, вполоборота: смотрит на волков
+      const c = FACE[p], big = p === 'g' ? 1.12 : p === 't' ? .95 : 1, a = arms[p] || {}; g.save(); g.translate(x, y); g.fillStyle = 'rgba(8,14,24,.35)'; g.beginPath(); g.ellipse(0, 4, 30, 8, 0, 0, TAU); g.fill(); g.scale(big, big); if (down) { g.translate(0, 2); g.scale(1, .72); g.globalAlpha *= .75; }
+      const hand = () => { // оружие в правой руке
+        if (down) return; g.save(); g.translate(24, -38); g.rotate(.16);
+        if (a.k === 'spear') { g.strokeStyle = '#7b4d27'; g.lineWidth = 4.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 44); g.lineTo(0, -44); g.stroke(); g.translate(0, -58); g.rotate(-Math.PI / 2); g.drawImage(a.c, 180, 0, 500, 400, -22, -18, 45, 36); }
+        else if (a.k === 'hammer') { g.strokeStyle = '#7b4d27'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 14); g.lineTo(0, -34); g.stroke(); box(g, -13, -44, 26, 16, 4); g.fillStyle = '#8d96a3'; g.fill(); }
+        else if (a.k === 'axe') { g.strokeStyle = '#7b4d27'; g.lineWidth = 5.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(-1, 26); g.lineTo(-1, -44); g.stroke(); g.drawImage(a.c, 170, 0, 400, 400, -10, -50, 38, 38); }
+        else if (a.c) { g.rotate(-Math.PI / 2); g.drawImage(a.c, 0, 0, 680, 400, -14, -24, 82, 48); }
+        g.restore();
+      };
+      hand();
+      g.fillStyle = '#2a2320'; for (const s of [-1, 1]) { box(g, s * 9 - 6, -16, 12, 19, 5); g.fill(); }
+      g.fillStyle = grad(g, -26, 0, 26, 0, c.cloth, c.cloth, 'rgba(10,8,12,.85)'); g.beginPath(); g.moveTo(-13, -66); g.quadraticCurveTo(-27, -40, -25, -8); g.quadraticCurveTo(0, 0, 25, -8); g.quadraticCurveTo(27, -40, 13, -66); g.fill(); g.strokeStyle = 'rgba(255,190,110,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(-13, -64); g.quadraticCurveTo(-27, -40, -25, -8); g.stroke();
+      g.strokeStyle = '#2b1c12'; g.lineWidth = 4; g.beginPath(); g.moveTo(-24, -30); g.quadraticCurveTo(0, -24, 24, -30); g.stroke();
+      if (c.scarf) { g.fillStyle = c.scarf; g.beginPath(); g.ellipse(0, -65, 16, 7, 0, 0, TAU); g.fill(); poly(g, [[-10, -64], [-2, -62], [-8, -40], [-16, -42]]); g.fill(); }
+      if (c.fur) { g.fillStyle = '#a58c72'; g.beginPath(); g.ellipse(0, -65, 20, 8, 0, 0, TAU); g.fill(); }
+      g.fillStyle = c.hair; g.beginPath(); g.ellipse(0, -80, 14, 15.5, 0, 0, TAU); g.fill(); if (c.hood || c.hat) { g.fillStyle = c.hood || c.hat; g.beginPath(); g.ellipse(0, -82, 16, 17, 0, 0, TAU); g.fill(); if (c.fur) { g.fillStyle = '#a58c72'; box(g, -16, -80, 32, 9, 4); g.fill(); } }
+      if (c.feather) { g.save(); g.translate(-12, -90); g.rotate(-.5); g.fillStyle = '#4aa3e0'; g.beginPath(); g.ellipse(0, -11, 4.2, 13, 0, 0, TAU); g.fill(); g.strokeStyle = '#12324c'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-3.5, -18 + i * 5); g.lineTo(3.5, -19 + i * 5); g.stroke(); } g.restore(); }
+      g.restore();
+    }
+    const text = (s, x, y, c, size = 16, w = 700) => { g.font = `${w} ${size}px -apple-system, system-ui, sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = 'rgba(10,14,22,.85)'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); };
+    const life = (x, y, w, v, max, c) => { box(g, x - w / 2, y, w, 9, 4.5); g.fillStyle = 'rgba(8,12,20,.75)'; g.fill(); if (v > 0) { box(g, x - w / 2 + 1.5, y + 1.5, Math.max(6, (w - 3) * v / max), 6, 3); g.fillStyle = c; g.fill(); } };
+    function paint(q_, night, r) {
+      const x = -V.w / 2, w = V.w; sky(q_, true, r, x, V.top, w, V.h); ridge(q_, r, x, w, -150, 110, 260, '#16263a', '#3f586f');
+      for (let i = 0; i < w / 20; i++) pine(q_, x + r() * w, -118 + r() * 20, 60 + r() * 60, '#0b1622', '#33495d');
+      q_.fillStyle = grad(q_, 0, -120, 0, 260, '#58728c', '#2c435b', '#1d3044'); q_.fillRect(x, -122, w, V.bot + 130);
+      q_.fillStyle = 'rgba(150,195,220,.28)'; q_.beginPath(); q_.moveTo(x, 18); q_.quadraticCurveTo(-60, -6, 40, 22); q_.quadraticCurveTo(w / 4, 36, w / 2, 8); q_.lineTo(w / 2, 58); q_.quadraticCurveTo(60, 84, -40, 62); q_.quadraticCurveTo(-w / 4, 46, x, 66); q_.fill(); // лёд реки
+      q_.strokeStyle = 'rgba(230,245,255,.25)'; q_.lineWidth = 2; for (let i = 0; i < 7; i++) { const a = x + r() * w, b = 22 + r() * 30; q_.beginPath(); q_.moveTo(a, b); q_.lineTo(a + 18 + r() * 24, b + r() * 8 - 4); q_.stroke(); }
+    }
+    return {
+      load() {}, save: () => null, open, act, busy,
+      hint() { const f = F(); if (!f || busy()) return ''; return mode === 'help' ? 'Кого закрыть? Коснитесь охотника' : mode === 'torch' ? 'Кого пугнуть факелом?' : 'Коснитесь волка, чтобы ударить'; },
+      acts: () => [],
+      down(x, y) {
+        const f = F(); if (!f) return; if (busy()) { fast = 3; return; }
+        if (y < 20) { const w = Fight.up(f).slice().sort((a, b) => Math.abs(slot(a) - x) - Math.abs(slot(b) - x))[0]; if (w && Math.abs(slot(w) - x) < 66 && y > -215) act(mode === 'torch' ? 'torch' : 'hit', w.id); return; }
+        const p = Object.keys(FX).sort((a, b) => Math.abs(FX[a] - x) - Math.abs(FX[b] - x))[0]; if (Math.abs(FX[p] - x) > 48 || f.hp[p] <= 0) return; act(p === 'i' ? 'guard' : 'help', p);
+      },
+      up() {},
+      step(dt) {
+        const f = F(); if (!f) { go('village'); return; } if (seen !== f) open(); if (document.querySelector('#talk:not([hidden])')) return;
+        const d = dt * fast; if (talkb && (talkb.t += dt) > 2.6) talkb = null; pops = pops.filter((p) => (p.t += dt) < 1.1); for (const k in gone) gone[k] += dt * 1.6;
+        if (cur) { const was = cur.t; cur.t += d; const hitAt = cur.len * .42; if ((cur.k === 'hit' || cur.k === 'bite') && was < hitAt && cur.t >= hitAt) blow(cur); if (cur.t >= cur.len) { vh = cur.hp; vw = cur.wh; cur = null; if (!q.length) { wait = f.over ? 1.1 : .25; } } }
+        else if (q.length) begin(q.shift());
+        else if (wait > 0) { wait -= d; if (wait <= 0) { sync(); if (f.over) { endFight(); return; } start(); bar(); } }
+      },
+      loops() { Snd.loop('wind', .07, 330); Snd.loop('fire', .06); },
+      draw() {
+        const f = F(); if (!f) return; if (seen !== f) open(); if (document.querySelector('[data-f=hit]').disabled !== busy()) bar();
+        backdrop('fight', paint); const calm = !busy(), night = 1; g.globalCompositeOperation = 'lighter'; glow('warm', 0, 210, 240 * night, .4 + flick(3) * .05); g.globalCompositeOperation = 'source-over';
+        const live = f.wolves.filter((w, i) => (cur || q.length ? vw[i] : w.hp) > 0 || gone[w.id] < 1);
+        // кто на кого глядит: линия от волка к человеку
+        if (calm) for (const w of Fight.up(f)) if (w.plan.at) {
+          const x0 = slot(w), x1 = FX[w.plan.at], mid = (x0 + x1) / 2 + (w.plan.k === 'flank' ? (x1 < 0 ? -60 : 60) : 0), c = w.plan.k === 'crouch' ? 'rgba(255,214,120,.65)' : 'rgba(255,120,96,.9)'; g.strokeStyle = c; g.lineWidth = w.plan.k === 'leap' ? 6 : 3.5; g.setLineDash(w.plan.k === 'crouch' ? [3, 9] : [11, 7]); g.lineDashOffset = still.matches ? 0 : -now * 30; g.beginPath(); g.moveTo(x0, WY + 102); g.quadraticCurveTo(mid, 34, x1, FY - 100); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
+          if (w.plan.d) { g.fillStyle = c; poly(g, [[x1 - 9, FY - 106], [x1 + 9, FY - 106], [x1, FY - 92]]); g.fill(); }
+        }
+        for (const w of live) { // волки
+          let x = slot(w), y = WY, o = { low: calm && w.plan.k === 'crouch' }; const e = cur, k = e ? e.t / e.len : 0;
+          if (e && e.a === w.id) { if (e.k === 'bite') { const [tx, ty] = place_(e.b), m = Math.sin(Math.PI * clamp(k * 1.15)); x = lerp(x, tx, m * .82); y = lerp(y, ty - 88, m * .82) - (e.way === 'leap' ? Math.sin(Math.PI * k) * 46 : 0); o.bite = 1; } if (e.k === 'howl') o.howl = 1; if (e.k === 'crouch') o.low = 1; if (e.k === 'enter') { o.al = k; y -= (1 - k) * 60; } }
+          else if (e && e.k !== 'enter' && q.some((z) => z.k === 'enter' && z.a === w.id)) continue; else if (!e && q.some((z) => z.k === 'enter' && z.a === w.id)) continue;
+          if (e && e.b === w.id && (e.k === 'hit' || e.k === 'torch') && k > .42) y -= Math.sin((k - .42) / .58 * Math.PI) * 14;
+          if (gone[w.id] !== undefined) { const z = clamp(gone[w.id]); if (z >= 1) continue; y -= z * 70; o.al = 1 - z; o.k = 1 - z * .4; }
+          if (calm && w.plan.k === 'howl') o.howl = 0; w._x = x; w._y = y; wolf(w, x, y, o);
+        }
+        for (const p in FX) { // свои
+          let x = FX[p], y = FY; const e = cur, k = e ? e.t / e.len : 0; if (e && e.k === 'hit' && e.a === p) { const [tx, ty] = place_(e.b), m = Math.sin(Math.PI * clamp(k * 1.15)); x = lerp(x, tx, m * .7); y = lerp(y, ty + 96, m * .7); }
+          if (e && e.k === 'cover' && e.a === p) x = lerp(x, FX[e.b], Math.sin(Math.PI * k) * .6); if (e && e.k === 'bite' && e.b === p && k > .42) y += Math.sin((k - .42) / .58 * Math.PI) * 9; person(p, x, y, vh[p] <= 0);
+        }
+        drawParts(); snow();
+        // подписи поверх всего
+        f.wolves.forEach((w, i) => {
+          if (w.hp <= 0 || !calm) { if (!calm && vw[i] > 0 && gone[w.id] === undefined) life(slot(w), WY + 50, 70, vw[i], PACK[w.id].hp, '#e98a5a'); return; } const x = slot(w), P = w.plan, s = PLAN[P.k].word + (P.d ? ' ' + P.d : ''), top = WY - (w.id === 'white' ? 92 : 82);
+          g.font = '800 17px -apple-system, system-ui, sans-serif'; const ww = g.measureText(s).width + 22; box(g, x - ww / 2, top, ww, 28, 14); g.fillStyle = P.k === 'leap' ? '#c8391f' : P.d ? '#8e2f22' : '#4b4030'; g.fill(); g.strokeStyle = 'rgba(255,230,190,.55)'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#fff4e2'; g.textAlign = 'center'; g.fillText(s, x, top + 20);
+          life(x, WY + 50, 70, w.hp, PACK[w.id].hp, '#e98a5a'); text(PACK[w.id].name, x, WY + 76, '#dfe8f2', 15);
+          if (mode === 'hit') { const early = Fight.first(f.i, w.id), t = f.i.d >= w.hp ? 'прогоните' : P.k === 'leap' ? (early ? 'собьёте' : 'не успеть') : P.k === 'crouch' ? (f.i.d >= 4 ? 'поднимете' : '') : P.d ? (early ? 'успеете' : 'он раньше') : ''; text(`−${f.i.d}` + (t ? ' ' + t : ''), x, WY + 94, early || !P.d ? '#ffe39a' : '#c9b8a4', 15); }
+          if (mode === 'torch') { text('отпрянет', x, WY + 94, '#ffc36b', 15); ring(x, WY, 44); }
+        });
+        for (const p in FX) {
+          const x = FX[p], in_ = calm ? Fight.up(f).reduce((a, w) => a + (w.plan.at === p ? w.plan.d : 0), 0) : 0; life(x, FY + 12, 72, vh[p], FOLK[p].hp, p === 'i' ? '#8fd17a' : '#7fb4e0'); text(FOLK[p].name, x, FY + 39, vh[p] > 0 ? '#fff4e2' : '#8b93a0', 16);
+          if (calm && f.hp[p] > 0) { const m = f.mates[p], w = m && f.wolves.find((z) => z.id === m.at); text(p === 'i' ? (f.left ? `хватит на ${f.left}` : '') : m && m.k === 'cover' ? 'прикроет' : m && m.k === 'guard' ? 'пятится' : w ? '→ ' + ['левого', 'среднего', 'правого'][w.slot] : '', x, FY + 57, p === 'i' ? '#ffb09a' : '#a9c4dc', 14, 600); if (in_) { box(g, x + 10, FY - 112, 38, 24, 12); g.fillStyle = '#c8391f'; g.fill(); g.font = '800 16px -apple-system, system-ui, sans-serif'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText('−' + in_, x + 29, FY - 95); } if (mode === 'help' && p !== 'i') ring(x, FY - 44, 42); }
+        }
+        for (const p of pops) { g.globalAlpha = 1 - Math.max(0, p.t - .6) * 2; text(p.text, clamp(p.x, -140, 140), p.y - p.t * 26, p.c, 21, 800); g.globalAlpha = 1; }
+        if (talkb) { g.font = '600 17px -apple-system, system-ui, sans-serif'; const w = g.measureText(talkb.text).width + 28, x = clamp(FX[talkb.who], -190 + w / 2, 190 - w / 2), y = FY + 66; g.globalAlpha = clamp(Math.min(talkb.t * 6, (2.6 - talkb.t) * 3)); box(g, x - w / 2, y, w, 34, 15); g.fillStyle = '#fff8ea'; g.fill(); poly(g, [[FX[talkb.who] - 7, y + 1], [FX[talkb.who] + 7, y + 1], [FX[talkb.who], y - 7]]); g.fill(); g.fillStyle = '#2c1f18'; g.textAlign = 'center'; g.fillText(talkb.text, x, y + 23); g.globalAlpha = 1; }
+      },
+      get dbg() { return { busy: busy(), f: F(), FX, FY, WX, WY, slot, mode, talkb }; }
+    };
+  })();
+
+  // бой начинается с выбора вещи; прежние вещи (keep) брать можно: из боя вещь возвращается на полку
+  function arming(story) {
+    const el = place('Что взять к реке?', 'i', story ? '«Возьми, что сам ковал. Своей вещи веришь больше».' : 'Вечер, волки снова у реки.');
+    const about = (t) => { const a = arm(t); return `удар ${a.d}, ${a.sp >= 3 ? 'бьёт первым' : a.sp < 2 ? 'бьёт последним' : 'не быстрый'}, ` + (a.st ? `может сломаться: хватит на ${a.st}` : a.blk > 3 ? 'гнётся, но держит' : 'не сломается'); };
+    const l = G.things.filter((t) => THINGS[t.k] && !t.crack && !t.broke).sort((a, b) => num(b.q, 0) - num(a.q, 0));
+    const go_ = (t) => { $('#dPlace').close(); if (t && !t.u) t.u = ++G.uid; G.fight = Fight.make(t, G.band, story); G.fight.u = t ? t.u : 0; go('fight'); ST.fight.open(); saveNow(); };
+    pick(el, l, go_, about, true); el.append(btn(G.fl.hammer === 'father' ? 'Взять отцовский молот: удар 2' : 'Взять свой молот: удар 2', () => go_(null), !l.length)); leave(el);
+  }
+  function endFight() {
+    const f = G.fight; if (!f) return; const won = f.over === 'won', up = Fight.folk(f).length, t = G.things.find((x) => x.u && x.u === f.u);
+    if (f.broke && t) t.broke = 1 + (rnd(900) | 0); G.fight = null; G.hunts++; if (won) { G.fl.wins = num(G.fl.wins, 0) + 1; Snd.good(); }
+    Object.assign(G.fl, { won: won ? 1 : 0, broke: f.broke && t ? 1 : 0, standing: up }); if (f.help) G.fl.helped = f.help; go('village');
+    if (f.story) { G.step = 11; say('hunt3'); } else { const n = won ? 12 + up * 2 : 6, back = earn(n), el = place(won ? 'Волки ушли' : 'Волки взяли верх', 's', won ? (up > 3 ? 'Все на ногах. Сойка кивает: «Чисто».' : 'Устали, но целы. Гордей разливает чай.') : 'Охотники вытащили вас к костру. Сойка молча суёт в руки кружку.'); el.append(mk('p', '', `За вечер: ${coins(n)}.` + (back ? ` Из них ${coins(back)} ушло за долг.` : ''))); if (f.broke && t) el.append(mk('p', '', title(t) + ': сломано. Починить можно с полки.')); leave(el); }
+    saveNow();
+  }
+
   // ---------- переходы, касания, кадры ----------
   function go(st) {
-    if (!ST[st]) return;
-    G.st = st; press = null; fingers.clear(); parts = []; shake = 0;
+    if (!ST[st] || (st === 'fight' && !G.fight)) return;
+    G.st = st; $('#nav').classList.toggle('fight', st === 'fight'); press = null; fingers.clear(); parts = []; shake = 0;
     for (const k of ['wind', 'fire', 'air', 'pour', 'hiss']) Snd.loop(k, 0);
     document.querySelectorAll('[data-st]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.st === st)));
     counts(); hud(); save();
@@ -1970,7 +2342,7 @@
   // палец на экране или открыто окно — не обновляться; незаконченное дело сохраняется целиком и продолжится в новой версии
   window.appBusy = window.appBusy || (() => fingers.size > 0 || !!document.querySelector('dialog[open]'));
   window.appScreen = window.appScreen || { save: () => { saveNow(); return { st: G.st }; }, restore: (s) => { if (s && ST[s.st]) go(s.st); } };
-  window.__game = { say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
+  window.__game = { Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
 
   // ---------- обновление в фоне ----------
   // Новую версию скачивает sw.js, пока приложением пользуются: ничего не показываем и не перезагружаем под пальцами.
