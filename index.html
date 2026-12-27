@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-27·689bfd9e">
-<meta name="app-version" content="9">
+<meta name="app-build" content="2026-12-27·acfc0bfd">
+<meta name="app-version" content="10">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#a9bccb" media="(prefers-color-scheme: light)">
@@ -105,6 +105,10 @@
   .rock { display: flex; gap: 14px; align-items: center; text-align: left; font: inherit; font-size: 17px; line-height: 1.3; color: inherit; background: none; border: 1px solid var(--line); border-radius: 18px; padding: 10px; }
   .rock canvas { width: 104px; height: 104px; flex: none; border-radius: 14px; }
   .rock b { font-size: 19px; }
+  .spark { font-weight: 700; color: var(--accent); }
+  .finds { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin: 4px 0 16px; }
+  .find { font: inherit; font-size: 16px; line-height: 1.25; color: inherit; background: none; border: 0; padding: 0; text-align: center; }
+  .find canvas, canvas.find { width: 100%; display: block; border-radius: 16px; background: radial-gradient(#33475a, #17212c); margin-bottom: 6px; }
   .order { border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin-bottom: 14px; }
   .order .words { font-weight: 600; }
   .order p { margin: 4px 0 8px; }
@@ -165,7 +169,7 @@
   <button type="button" data-f="torch"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-3 3-4 4-8zM10 14l1 8h2l1-8"/></svg>Факел <b id="cTorch">2</b></button>
 </nav>
 <dialog id="dRes" autofocus><div id="res"></div></dialog>
-<dialog id="dShelf" autofocus><h2>Сделано вами</h2><div id="things"></div><button type="button" class="btn wide" data-close>Закрыть</button></dialog>
+<dialog id="dShelf" autofocus><div id="finds"></div><h2>Сделано вами</h2><div id="things"></div><button type="button" class="btn wide" data-close>Закрыть</button></dialog>
 <dialog id="dPlace" autofocus><div id="pIn"></div></dialog>
 <div id="talk" hidden><div id="tBox"><div class="ph"><canvas id="tFace"></canvas><h2 id="tName"></h2></div><div id="tLog" class="tlog" aria-live="polite"></div><div id="tOpts"></div><div id="tMore">Коснитесь, чтобы слушать дальше</div></div></div>
 <dialog id="dSet" autofocus>
@@ -236,7 +240,21 @@
   const ROCKS = {
     lime: { name: 'Известняк', where: 'Склон за домом', how: 'Киркой породу, зубилом у руды' },
     slate: { name: 'Сланец', where: 'Обрыв за домом Ждана', how: 'Клинья в щель, плиту за плитой', need: () => G.up.slate && G.wedge },
-    granite: { name: 'Гранит', where: 'Скала во мху у реки', how: 'Простучать и ударить в слабое место', need: () => G.up.sledge }
+    granite: { name: 'Гранит', where: 'Скала во мху у реки', how: 'Простучать и ударить в слабое место', need: () => G.up.sledge },
+    scree: { name: 'Осыпь', where: 'Русло под обрывом', how: 'Вынимать камни так, чтобы не посыпалось', need: () => G.up.scree },
+    ice: { name: 'Лёд', where: 'Пещера за водопадом', how: 'Остановить трещину у самой руды', need: () => G.up.ice }
+  };
+  // находки: каждая одна; r — в какой породе, to — кому она что-то скажет (разговор TALKS['f_' + id]), at — с какого шага
+  const FINDS = {
+    shell: { r: 'lime', name: 'Каменная ракушка', text: 'Завиток, как у улитки. Когда-то здесь было море.', to: 'b', at: 8 },
+    fern: { r: 'slate', name: 'Лист в камне', text: 'Папоротник, каждая жилка цела. Он старше деревни. Он старше всех деревень.', to: 'z', at: 4 },
+    beetle: { r: 'slate', name: 'Каменный жук', text: 'Вроде бы бежал по своим делам. И вдруг стал камнем.', to: 't', at: 11 },
+    gem: { r: 'granite', name: 'Лиловый камень', text: 'Внутри гранита была пустота, а в ней вот это. На свету почти чернила, на огне почти вино.', to: 'u', at: 8 },
+    smoke: { r: 'granite', name: 'Дымный кристалл', text: 'Прозрачный, а внутри будто дым застыл.', to: 's', at: 11 },
+    grain: { r: 'scree', name: 'Золотая крупинка', text: 'Река катила её с самых гор. Размером с горошину, а рука не хочет отпускать.', to: 'o', at: 4 },
+    pearl: { r: 'scree', name: 'Речная жемчужина', text: 'Маленькая, неровная, розоватая. Живая вода её делала, а не мастер.', to: 'b', at: 11 },
+    boat: { r: 'ice', name: 'Деревянная лодочка', text: 'Вырезана ножом, неумело и старательно. На дне буква «В».', to: 'b', at: 11 },
+    buckle: { r: 'ice', name: 'Старая пряжка', text: 'Бронзовая, с птицей. Такие давно не носят.', to: 'g', at: 11 }
   };
   // какая руда в глыбе: чем хороша и чем рискованна
   const TEMPER = {
@@ -284,6 +302,7 @@
     // бой (с версии 7): band — наконечники охотников, fight — незаконченный бой, fix — вещь в починке, uid — номера вещей
     band: list(old.band).slice(0, 3), fight: old.fight && old.fight.hp && Array.isArray(old.fight.wolves) ? old.fight : null, fix: old.fix && THINGS[old.fix.k] ? old.fix : null, uid: num(old.uid, 0), hunts: num(old.hunts, 0),
     // добыча (с версии 9): wedge — свой клин, offer — из каких глыб выбирать
+    finds: list(old.finds).filter((x) => FINDS[x.id]), // находки (с версии 10): id, to — кому подарили
     wedge: old.wedge && old.wedge.k === 'wedge' ? old.wedge : null, offer: list(old.offer).filter((o) => ROCKS[o.r]),
     open: old.v ? num(old.open, old.asked8 === undefined ? 1 : 0) : 0, // игра до версии 8: добыча и плавка открыты сразу
     asked8: old.v ? num(old.asked8, 0) : 1 // предложили ли начать главу с начала тем, у кого остался запас из пробы (версия 8)
@@ -375,6 +394,13 @@
       slab() { hit('lowpass', 520, .7, .7, .8); hit('bandpass', 1700, 1.2, .5, .22, .05); tone(105, .4, .45, .28, 60); hit('lowpass', 900, .8, .2, .6, .3); },
       knock(n) { hit('lowpass', 700, 1, .05, .5); tone(170 + n * 90, .1, .4 * (1 - n * .6)); if (n > .25) { tone(700 + n * 520, .15 + n * n * .9, .05 + n * .16); tone((700 + n * 520) * 2.4, .1 + n * .4, n * .06); } }, // глухо — далеко, звонко — слабое место
       boom(k) { tone(74, .35, .8, 0, 38); hit('lowpass', 480, .8, .3, 1); hit('bandpass', 1300, 1.5, .1, .5); if (k) { [0, .05, .12].forEach((d) => hit('bandpass', rnd(1500, 2600), 4, .09, .4, .04 + d)); } else { [.16, .32, .48].forEach((d, i) => tone(92 - i * 9, .16, .28 / (i + 1), d)); } },
+      ice() { hit('highpass', 2600, .8, .06, .5); [2100, 3150, 4400].forEach((k, i) => tone(k * rnd(.96, 1.04), .22 - i * .05, .07, 0, k * .7)); hit('lowpass', 900, .8, .08, .5); },
+      iceRun(k) { hit('bandpass', 2600 + k * 2600, 7, .03, .16 + k * .25); if (Math.random() < .4) tone(1500 + k * 1500, .12, .05, 0, 900 + k * 900); }, // ближе к руде — выше и громче
+      iceStop(ok) { tone(ok ? 1320 : 520, ok ? .5 : .15, .14); if (ok) tone(1980, .5, .07, .04); hit('highpass', 3000, 1, .05, .25); },
+      iceOff() { for (let i = 0; i < 6; i++) { hit('bandpass', rnd(3000, 6000), 5, .06, .22, i * .035); tone(rnd(1800, 3600), .15, .04, i * .04); } hit('lowpass', 600, .8, .2, .5); },
+      drip() { const f = rnd(900, 1500); tone(f, .09, .05, 0, f * 1.7); },
+      brush() { hit('highpass', rnd(2200, 3400), .6, .07, .14); },
+      gravel(k) { for (let i = 0; i < 3 + k * 5; i++) hit('bandpass', rnd(500, 1900), 3, .05, .14 + k * .14, i * rnd(.02, .05)); if (k > 1) { hit('lowpass', 300, .7, .5, .9); tone(70, .4, .4, 0, 42); } },
       say(w) { if (w === 'n') return; tone({ b: 165, i: 260, z: 120, u: 330, o: 200, s: 290, g: 105, t: 235 }[w] || 200, .07, .07, 0, 0, 'triangle'); },
       coin() { [0, .06, .13].forEach((d, i) => { tone(1900 + i * 340, .16, .07, d); tone(3100 + i * 210, .08, .04, d); }); },
       wood() { hit('lowpass', 500, 2, .06, .45); tone(130, .07, .22, 0, 90); },
@@ -511,18 +537,31 @@
   function pine(q, x, y, h, col, snow) {
     for (let i = 0; i < 4; i++) { const t = y - h + i * h * .2, w = h * (.12 + i * .065); poly(q, [[x, t], [x + w, t + h * .34], [x - w, t + h * .34]]); q.fillStyle = col; q.fill(); poly(q, [[x, t], [x + w * .5, t + h * .17], [x, t + h * .12], [x - w * .55, t + h * .19]]); q.fillStyle = snow; q.fill(); }
   }
+  function bgCave(q, r) { // пещера за водопадом: всегда сумрак, на крюке фонарь
+    const x = -V.w / 2, w = V.w; q.fillStyle = grad(q, 0, V.top, 0, V.bot, '#0c1726', '#183149', '#0f1f30'); q.fillRect(x, V.top, w, V.h);
+    for (let i = 0; i < 26; i++) { const a = x + r() * w, b = V.top + r() * V.h, s = 50 + r() * 110; poly(q, [[a, b], [a + s, b - s * .3 + r() * 40], [a + s * .7, b + s * .6], [a - s * .3, b + s * .4]]); q.fillStyle = r() < .5 ? 'rgba(120,170,205,.07)' : 'rgba(2,8,16,.22)'; q.fill(); }
+    const l = q.createRadialGradient(w * .3, -150, 0, w * .3, -150, 170); l.addColorStop(0, 'rgba(170,220,245,.5)'); l.addColorStop(1, 'rgba(120,180,220,0)'); q.fillStyle = l; q.fillRect(x, V.top, w, V.h); // выход и вода
+    q.save(); poly(q, [[w * .3 - 34, -84], [w * .3 - 40, -140], [w * .3 - 22, -196], [w * .3 + 16, -204], [w * .3 + 38, -160], [w * .3 + 32, -80]]); q.fillStyle = 'rgba(196,226,242,.8)'; q.fill(); q.clip(); for (let i = 0; i < 22; i++) { q.strokeStyle = r() < .6 ? 'rgba(255,255,255,.75)' : 'rgba(120,170,200,.5)'; q.lineWidth = 1 + r() * 4; const X = w * .3 - 40 + r() * 80; q.beginPath(); q.moveTo(X, -210); q.quadraticCurveTo(X + r() * 6 - 3, -140, X + 3, -78); q.stroke(); } q.restore();
+    for (let i = 0; i < w / 15; i++) { const X = x + i * 15 + r() * 10, h = 24 + r() * 74 * (.4 + Math.abs(X) / w), t = V.top + 58 + Math.sin(i) * 10; poly(q, [[X - 7, t - 60], [X + 7, t - 60], [X + 6, t], [X, t + h], [X - 6, t]]); q.fillStyle = grad(q, 0, t, 0, t + h, '#6d9ab8', '#d6eefa'); q.fill(); }
+    q.beginPath(); q.moveTo(x, 118); q.quadraticCurveTo(-60, 96, 40, 108); q.quadraticCurveTo(w / 4, 122, w / 2, 100); q.lineTo(w / 2, V.bot); q.lineTo(x, V.bot); q.closePath(); q.fillStyle = grad(q, 0, 100, 0, 300, '#3d6280', '#14283a'); q.fill();
+    for (let i = 0; i < 20; i++) { q.fillStyle = 'rgba(200,232,246,.14)'; q.beginPath(); q.ellipse(x + r() * w, 125 + r() * 110, 14 + r() * 40, 3 + r() * 5, 0, 0, TAU); q.fill(); }
+    const X = -w * .5 + 40, Y = -150; q.strokeStyle = '#0a0f16'; q.lineWidth = 3; q.beginPath(); q.moveTo(X, V.top); q.lineTo(X, Y - 22); q.stroke(); const m = q.createRadialGradient(X, Y, 4, X, Y, 150); m.addColorStop(0, 'rgba(255,190,90,.6)'); m.addColorStop(1, 'rgba(255,150,60,0)'); q.fillStyle = m; q.fillRect(X - 150, Y - 150, 300, 300); box(q, X - 13, Y - 18, 26, 34, 5); q.fillStyle = '#ffd98a'; q.fill(); q.strokeStyle = '#2a201b'; q.lineWidth = 4; q.stroke(); q.fillStyle = '#ff9a3c'; q.beginPath(); q.ellipse(X, Y + 3, 4.5, 9, 0, 0, TAU); q.fill(); q.fillStyle = '#2a201b'; poly(q, [[X - 16, Y - 18], [X, Y - 30], [X + 16, Y - 18]]); q.fill();
+  }
   function bgMine(q, night, r, rock) {
-    const x = -V.w / 2, w = V.w;
+    const x = -V.w / 2, w = V.w; if (rock === 'ice') return bgCave(q, r);
     sky(q, night, r, x, V.top, w, V.h);
     ridge(q, r, x, w, -40, 170, 260, night ? '#1d2f45' : '#8b9fb0', night ? '#5d7690' : '#e9eef2');
     if (rock === 'slate') { // обрыв: пласты уступами, на полках снег
       for (let i = 0; i < 11; i++) { const y = -190 + i * 32, c = [[134, 146, 160], [142, 150, 166], [126, 142, 154]][i % 3].map((v) => v * (night ? .3 : 1.02) * (.9 + r() * .2)), pts = [[x, y]]; for (let X = x; X <= x + w + 20; X += 34) pts.push([X, y + X * .06 + (r() - .5) * 9 - Math.abs(X) * .1]); pts.push([x + w, 260], [x, 260]); poly(q, pts); q.fillStyle = rgb(c); q.fill(); q.strokeStyle = night ? 'rgba(150,176,202,.45)' : 'rgba(246,250,253,.85)'; q.lineWidth = 2 + r() * 4; q.beginPath(); pts.slice(1, -2).forEach((p, k) => k && r() > .3 ? q.lineTo(...p) : q.moveTo(...p)); q.stroke(); }
+    } else if (rock === 'scree') { // река под обрывом, камни на том берегу, ивы
+      ridge(q, r, x, w, 10, 100, 260, night ? '#16263a' : '#6f8596', night ? '#466078' : '#dbe4ea'); poly(q, [[x, -60], [x + w * .2, -110], [x + w * .3, -20], [x + w * .34, 120], [x, 160]]); q.fillStyle = night ? '#2a2b33' : '#8d8a88'; q.fill(); for (let i = 0; i < 26; i++) { const s = 4 + r() * 13, k = (night ? .4 : 1) * (.8 + r() * .5); q.fillStyle = rgb([110, 112, 116].map((v) => v * k)); q.beginPath(); q.ellipse(x + r() * w, 70 + r() * 54, s * 1.3, s, 0, 0, TAU); q.fill(); }
+      q.strokeStyle = night ? '#1b2430' : '#6a5a4a'; for (let i = 0; i < 7; i++) { const X = w * .5 - 20 - r() * 70, s = .5 + r(); q.lineWidth = 1.5 + s; q.beginPath(); q.moveTo(X, 110); q.quadraticCurveTo(X - 10 * s, 30, X - 40 * s, -30 + r() * 40); q.stroke(); }
     } else if (rock === 'granite') { // скала во мху, рядом темнеет лес и река
       ridge(q, r, x, w, 20, 90, 260, night ? '#16263a' : '#6f8596', night ? '#466078' : '#dbe4ea');
       for (const [a, b, s] of [[x - 20, 150, 1], [x + w + 20, 130, -1]]) { const pts = [[a, 260]]; let y = -210; for (let i = 0; i < 9; i++) { pts.push([a + s * (w * .1 + b * (.35 + i * .09) * (.8 + r() * .4)), y]); y += 44; } pts.push([a + s * b, 260]); pts.splice(1, 0, [a, -230]); poly(q, pts); q.fillStyle = night ? grad(q, a, 0, a + s * b, 0, '#231f26', '#3a3339') : grad(q, a, 0, a + s * b, 0, '#7d6c6b', '#a89390'); q.fill(); for (let i = 0; i < 40; i++) { q.fillStyle = i % 3 ? night ? 'rgba(52,84,62,.7)' : 'rgba(96,126,70,.75)' : 'rgba(0,0,0,.12)'; q.beginPath(); q.ellipse(a + s * r() * b * .75, -190 + r() * 340, 4 + r() * 12, 3 + r() * 5, r(), 0, TAU); q.fill(); } }
       q.fillStyle = night ? 'rgba(120,160,190,.35)' : 'rgba(210,230,240,.8)'; q.beginPath(); q.ellipse(0, 140, w * .5, 16, 0, 0, TAU); q.fill();
     } else ridge(q, r, x, w, 50, 120, 260, night ? '#16263a' : '#6f8596', night ? '#466078' : '#dbe4ea');
-    for (let i = 0; i < w / (rock === 'slate' ? 70 : 26); i++) pine(q, x + r() * w, 130 + r() * 40, 60 + r() * 60, night ? '#0e1b28' : '#3f5560', night ? '#3f586f' : '#dfe8ed');
+    for (let i = 0; i < w / (rock === 'slate' ? 70 : rock === 'scree' ? 90 : 26); i++) pine(q, x + r() * w, 130 + r() * 40, 60 + r() * 60, night ? '#0e1b28' : '#3f5560', night ? '#3f586f' : '#dfe8ed');
     q.beginPath(); q.moveTo(x, 150); q.quadraticCurveTo(-60, 110, 40, 140); q.quadraticCurveTo(w / 4, 165, w / 2, 128); q.lineTo(w / 2, V.bot); q.lineTo(x, V.bot); q.closePath();
     q.fillStyle = night ? grad(q, 0, 120, 0, 300, '#5b7690', '#2c435b') : grad(q, 0, 120, 0, 300, '#f4f6f7', '#c4d1db'); q.fill();
   }
@@ -614,15 +653,16 @@
     // Кусок руды: crust — корка породы над ним, cut — насколько прорублена каждая грань (ключ «кусок:грань»), solid — целость (0 — раскололся).
     // Кирка быстрая, но бьёт по соседней руде отдачей; прорубленная зубилом грань отдачу не пускает.
     // У каждой породы свой набор; тонкое зубило медленнее, но руда после него чище, а о породу оно тупится (M.dull).
-    const TOOLS = { pick: { name: 'Кирка' }, chisel: { name: 'Зубило' }, thin: { name: 'Тонкое' }, wedge: { name: 'Клин' }, knock: { name: 'Стук' }, sledge: { name: 'Молот' } }, FREE = .7;
-    const SETS = { lime: ['pick', 'chisel', 'thin'], slate: ['wedge', 'pick'], granite: ['knock', 'sledge', 'chisel', 'thin'] }, SLOT = { 2: [-136, 136], 3: [-158, -93, 136], 4: [-158, -93, 93, 158] };
+    const TOOLS = { pick: { name: 'Кирка' }, chisel: { name: 'Зубило' }, thin: { name: 'Тонкое' }, wedge: { name: 'Клин' }, knock: { name: 'Стук' }, sledge: { name: 'Молот' }, icepick: { name: 'Ледоруб' }, torch: { name: 'Фонарь' }, hand: { name: 'Рука' }, bar: { name: 'Лом' }, brush: { name: 'Щётка' } }, FREE = .7;
+    const SETS = { lime: ['pick', 'chisel', 'thin'], slate: ['wedge', 'pick'], granite: ['knock', 'sledge', 'chisel', 'thin'], ice: ['icepick', 'torch'], scree: ['brush', 'hand', 'bar'] }, SLOT = { 2: [-136, 136], 3: [-158, -93, 136], 4: [-158, -93, 93, 158] };
     const kit = () => { const l = SETS[M.r].filter((k) => k !== 'thin' || G.up.thin); l.forEach((k, i) => { TOOLS[k].x = SLOT[l.length][i]; TOOLS[k].y = 194; }); return l; };
     const temper = () => TEMPER[M.o] || TEMPER[''], own = () => DIG[M.r]; // own — свои правила у породы, если они есть
     const end_ = (t) => { M.done = true; fall = t; };
-    const kinds = () => ({ r: 'lime', o: '', d: null, fine: 0, dull: 0, tool: 'pick', crust: {}, crust0: {}, cut: {}, solid: {}, lost: 0 });
+    const kinds = () => ({ f: null, r: 'lime', o: '', d: null, fine: 0, dull: 0, tool: 'pick', crust: {}, crust0: {}, cut: {}, solid: {}, lost: 0 });
     function fresh(o = {}) { // o — глыба, которую выбрали: порода, какая руда, зерно
       const tool = M && M.tool; M = Object.assign({ seed: num(o.seed, Math.random() * 1e9 | 0), pure: {}, done: false, got: 0 }, kinds(), { r: ROCKS[o.r] ? o.r : 'lime', o: TEMPER[o.o] ? o.o : '' });
-      C = own() && !own().cells ? [] : build(M.seed, M.r, M.o === 'rich'); rise = 1; fall = 0; if (own()) M.d = own().make(); M.tool = kit()[0]; if (kit().includes(tool)) M.tool = tool; if (M.r === 'granite') M.tool = 'knock'; if (M.r === 'slate') M.tool = 'wedge';
+      hits = 0; C = own() && !own().cells ? [] : build(M.seed, M.r, M.o === 'rich'); rise = 1; fall = 0; const l_ = o.f === undefined ? Math.random() < .3 ? spare() : [] : FINDS[o.f] && FINDS[o.f].r === M.r ? [o.f] : [];
+      if (l_.length) hide(l_[rnd(l_.length) | 0]); if (own()) M.d = own().make(); M.tool = kit()[0]; if (kit().includes(tool)) M.tool = tool; if (M.r === 'scree') M.tool = 'hand'; if (M.r === 'granite') M.tool = 'knock'; if (M.r === 'slate') M.tool = 'wedge';
       C.filter((c) => c.ore).forEach((c, i) => { if (i) M.crust[c.i] = M.crust0[c.i] = +rnd(1.5, 2.4).toFixed(2); }); // первый кусок виден сразу
     }
     const crust = (c) => M.crust[c.i] || 0, solid = (c) => M.solid[c.i] === undefined ? 1 : M.solid[c.i];
@@ -636,7 +676,7 @@
       if (now_ > .02) { Snd.oreCrack(1 - now_); chips(CX + c.x, CY + c.y, 4, METALS.iron.ore, .7); say(now_ < .45 ? 'Руда вот-вот расколется!' : M.tool === 'pick' ? 'Кирка рядом с рудой её колет' : 'Отдача дошла до руды'); return false; }
       c.gone = true; shatter(c.x, c.y); return true;
     }
-    const oreLeft = () => own() && own().left ? own().left() : C.some((k) => k.ore && !k.gone);
+    const oresLeft = () => own() && own().left ? own().left() : C.some((k) => k.ore && !k.gone), oreLeft = () => oresLeft() || pend(); // находка не взята — глыба ещё стоит
     function shatter(x, y) { // кусок потерян совсем
       const c = { x, y }; M.lost++; shake = 9; Snd.split(); say('Кусок раскололся');
       for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, p = [[0, -8], [9, 2], [-4, 9]].map((q) => [q[0] * rnd(.7, 1.3), q[1] * rnd(.7, 1.3)]); add({ k: 'rock', x: CX + c.x + Math.cos(a) * 9, y: CY + c.y + Math.sin(a) * 9, vx: Math.cos(a) * 120, vy: Math.sin(a) * 90 - 130, g: 900, va: rnd(-9, 9), life: 1, pts: p, c: rgb(METALS.iron.ore.map((v_) => v_ * rnd(.6, 1.1))) }); }
@@ -676,13 +716,14 @@
       if (!oreLeft()) end_(.5);
       save();
     }
-    function strike(x, y) {
+    function strike(x, y, f) {
       const tk = kit().map((k) => [k, Math.hypot(x - TOOLS[k].x, y - TOOLS[k].y - 6)]).sort((a, b) => a[1] - b[1])[0];
       if (!M.done && tk[1] < 42) { M.tool = tk[0]; if (M.tool === 'chisel' || M.tool === 'thin') G.seen.chisel = 1; Snd.wood(); save(); return; }
       const lx = x - CX, ly = y - CY, pick = M.tool === 'pick';
       swing = { x, y, t: 0, k: M.tool };
       if (M.done || rise > .3) { Snd.dull(); return; }
-      if (own() && !own().cells) { own().down(x, y); return; }
+      if (fSeen()) { const [a, b] = fAt(); if (Math.hypot(a - lx, b - ly) < 34) { swing = null; found(); return; } }
+      if (own() && !own().cells) { own().down(x, y, f); return; }
       let best = null, bd = 1e9;
       for (const c of C) if (!c.gone) { const d = Math.hypot(c.x - lx, c.y - ly); if (d < bd) { bd = d; best = c; } }
       if (!pick) { const e = seam(lx, ly); if (e) { carve(e, x, y); return; } }
@@ -788,7 +829,7 @@
         else add({ k: 'rock', x: CX + X, y: CY + Y, vx: sd * 210, vy: -70, g: 620, a: D.a, va: sd * .9, life: 1.1, pts: p.pts.map((q) => [q[0] - cx, q[1] - cy]), c: rgb(p.c) });
         broken ? Snd.crumble() : Snd.slab(); puff('dust', CX, CY + seamY(), broken ? 10 : 7, 110, 30, 1.1); shake = Math.max(shake, broken ? 8 : 4);
         inSeam().forEach((o) => { o.g = 1; const [x, y] = turnTo(o.u * PL.L, seamY(), D.a); gain(x, y, .78 + o.l * .22, o.v, SLATE.lump(o)); });
-        if (!broken && D.at) G.seen.slab = 1; D.at++; D.w = []; D.hit = 0; if (D.at > 3 || !SLATE.left()) end_(.8); save();
+        if (!broken && D.at) G.seen.slab = 1; if (pend() && M.f.s === D.at && broken) { M.f.x = 1; say('Был отпечаток на плите. Раскрошился'); } D.at++; D.w = []; D.hit = 0; if (!(M.f && !M.f.x) || M.f.g || M.f.s >= D.at) { if (D.at > 3 || !oreLeft()) end_(.8); } else if (M.f.s === D.at - 1) say('На плите что-то есть'); save();
       },
       lump: (o) => { const r = seeded(o.l * 1e6 | 0); return Array.from({ length: 7 }, (_, i) => { const a = i / 7 * TAU, R = (15 + r() * 7) * o.z / .8; return [Math.cos(a) * R * 1.15, Math.sin(a) * R * .85]; }); },
       crash() { for (let i = M.d.at; i < PL.n; i++) { const p = plate(i), [X, Y] = turnTo(0, p.y + PL.h / 2, M.d.a); add({ k: 'rock', x: CX + X, y: CY + Y, vx: rnd(-50, 50), vy: rnd(-60, 0), g: 900, a: M.d.a, va: rnd(-.8, .8), life: .8, pts: p.pts.map((q) => [q[0], q[1] - p.y - PL.h / 2]), c: rgb(p.c) }); } M.d.at = PL.n; },
@@ -841,7 +882,146 @@
       marks() { for (const [x, y, n] of M.d.k) { g.strokeStyle = n > .875 ? '#ffe08a' : `rgba(255,248,235,${.25 + n * .5})`; g.lineWidth = 2 + n * 1.6; g.beginPath(); g.arc(x, y, 4 + n * 11, 0, TAU); g.stroke(); } if (M.d.h && M.d.p) { const [x, y] = M.d.p, r = seeded(M.seed + M.d.n); g.strokeStyle = '#0c0e14'; g.lineWidth = 3.6; g.lineCap = 'round'; for (let i = 0; i < 5; i++) { let a = i * 1.26 + r(), X = x, Y = y; g.beginPath(); g.moveTo(X, Y); for (let k = 0; k < 4; k++) { a += (r() - .5) * .9; X += Math.cos(a) * 15; Y += Math.sin(a) * 15; g.lineTo(X, Y); } g.stroke(); } } },
       hint: () => M.tool === 'knock' ? (G.seen.rang ? '' : 'Простучите: круг шире — слабое место ближе') : M.tool === 'sledge' && !G.seen.rang ? 'Сначала простучите камень' : ''
     };
-    GRANITE.cells = true; const DIG = { slate: SLATE, granite: GRANITE };
+    // ----- лёд: руду видно сразу; от удара к ней бежит трещина, её останавливают касанием у самой руды. Проскочит — расколет. Фонарём безопасно, но масла мало -----
+    const LANE = [13, 40]; // на каком расстоянии от руды останавливать
+    const iceEdge = () => { const r = seeded(M.seed + 9), n = 15; return Array.from({ length: n }, (_, i) => { const a = i / n * TAU + r() * .2, k = .9 + r() * .16; return [Math.cos(a) * 158 * k, Math.sin(a) * 118 * k]; }); };
+    const tip = (c) => c.p[c.p.length - 1];
+    const ICE = {
+      make() {
+        const r = seeded(M.seed), n = 4 + (r() * 2 | 0) + (M.o === 'rich' ? 2 : 0), o = [];
+        for (let guard = 0; o.length < n + (M.f ? 1 : 0) && guard++ < 400;) { const a = r() * TAU, R = Math.sqrt(r()), x = Math.cos(a) * R * 116, y = Math.sin(a) * R * 78; if (o.some((k) => Math.hypot(k.x - x, k.y - y) < (guard < 200 ? 62 : 46))) continue; o.push({ x: Math.round(x), y: Math.round(y), z: +(.78 + r() * .22).toFixed(2), l: +r().toFixed(2), v: 1, s: 1, g: 0, n: r() < .4 ? 3 : 2, f: M.f && o.length === n ? 1 : 0 }); }
+        return { o, cr: [], oil: 1 };
+      },
+      ok: (d) => d && Array.isArray(d.o) && Array.isArray(d.cr) && Number.isFinite(d.oil),
+      left: () => M.d.o.filter((o) => !o.g && !o.f).length,
+      free(o, whole) { // кусок вышел изо льда
+        o.g = 1; Snd.iceOff(); puff('fog', CX + o.x, CY + o.y, 6, 16, 24); chips(CX + o.x, CY + o.y, 12, [214, 236, 246], .9); shake = Math.max(shake, 3);
+        if (o.f) { found(); return; } gain(o.x, o.y, .8 + o.l * .2, whole, SLATE.lump(o)); if (M.done) return;
+        if (M.got > 1) { const t = M.d.o.filter((k) => !k.g && !k.f).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y))[0]; if (t && Math.hypot(t.x - o.x, t.y - o.y) > 56) { M.d.cr.push({ p: [[o.x, o.y]], run: 1, wait: .9, to: M.d.o.indexOf(t), t: 0 }); Snd.creak(); say('Лёд сам пошёл! Остановите трещину'); } } // лёд в напряжении: дальше трещит сам
+      },
+      stop(c, touch) {
+        const o = M.d.o[c.to], [x, y] = tip(c), d = o ? Math.hypot(o.x - x, o.y - y) : 99; c.run = 0; G.seen.ice = num(G.seen.ice, 0) + 1; if (!o || o.g) return;
+        if (touch && d > LANE[1]) { Snd.iceStop(0); say('Рано: трещина не дошла. Бейте у её конца'); return; }
+        if (touch) { Snd.iceStop(1); sparks(CX + x, CY + y, 6, .4); if (d < LANE[0] + 3) o.v = Math.max(.5, o.v - .15); if (o.f) { say('Трещина прошла мимо находки'); return; }
+          const a = Math.atan2(y - o.y, x - o.x), side = (o.a = o.a || []); if (side.some((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < .9)) { say('Здесь уже отколото. Зайдите с другой стороны'); return; }
+          side.push(+a.toFixed(2)); if (side.length >= (o.n || 2)) { ICE.free(o, o.v); return; } shake = 3; chips(CX + x, CY + y, 6, [214, 236, 246], .8); if (num(G.seen.ice, 0) < 6) say('Держится. Теперь с другой стороны'); return; }
+        if (o.f) { say('Трещина прошла мимо находки'); return; }
+        o.v = Math.max(0, o.v - .5 * temper().hurt * (.85 + o.l * .3)); if (o.v > .05) { say('Трещина дошла до руды'); Snd.oreCrack(1 - o.v); shake = 6; ICE.free(o, o.v); } else { o.g = 1; shatter(o.x, o.y); }
+      },
+      down(x, y, f) {
+        const D = M.d, lx = x - CX, ly = y - CY, run = D.cr.filter((c) => c.run).sort((a, b) => Math.hypot(tip(a)[0] - lx, tip(a)[1] - ly) - Math.hypot(tip(b)[0] - lx, tip(b)[1] - ly))[0];
+        if (run) { swing = null; if (run.wait > 0 && run.p.length < 2) { run.run = 0; Snd.iceStop(1); say('Успокоили'); } else ICE.stop(run, true); save(); return; }
+        if (M.tool === 'torch') { swing = null; if (f) f.role = 'melt'; if (D.oil <= 0) say('Масло кончилось'); return; }
+        const inside = (lx / 156) ** 2 + (ly / 116) ** 2 < 1.05; if (!inside) { Snd.dull(); return; }
+        hits++; G.seen.mine = 1; shake = 3; Snd.ice(); chips(x, y, 9, [214, 236, 246], .9);
+        const on = D.o.filter((o) => !o.g).sort((a, b) => Math.hypot(a.x - lx, a.y - ly) - Math.hypot(b.x - lx, b.y - ly))[0]; if (!on) return; const d = Math.hypot(on.x - lx, on.y - ly);
+        if (d < 40) { if (on.f) { say('Там не руда. Тут нужен фонарь'); return; } on.v = Math.max(0, on.v - .4 * temper().hurt); if (on.v > .05) { say('Слишком близко: руда трескается'); Snd.oreCrack(1 - on.v); } else { on.g = 1; shatter(on.x, on.y); } save(); return; }
+        const old_ = D.cr.find((c) => !c.run && D.o[c.to] === on && Math.hypot(tip(c)[0] - lx, tip(c)[1] - ly) < 40); if (old_) { old_.run = 1; old_.t = 0; old_.go = 0; } else D.cr.push({ p: [[Math.round(lx), Math.round(ly)]], run: 1, wait: 0, to: D.o.indexOf(on), t: 0 }); if (D.cr.length > 16) D.cr.shift(); save();
+      },
+      step(dt) {
+        const D = M.d; for (const c of D.cr) if (c.run) {
+          if (c.wait > 0) { c.wait -= dt; continue; } const o = D.o[c.to]; if (!o || o.g) { c.run = 0; continue; }
+          c.t += dt; c.go = (c.go || 0) + dt * (42 + c.t * 24) * (M.o === 'pure' ? 1.15 : 1); while (c.go > 9 && c.run) { c.go -= 9; const [x, y] = tip(c), a = Math.atan2(o.y - y, o.x - x) + (Math.random() - .5) * 1.1, d = Math.hypot(o.x - x, o.y - y); if (d < 11) { ICE.stop(c, false); break; } c.p.push([+(x + Math.cos(a) * 9.5).toFixed(1), +(y + Math.sin(a) * 9.5).toFixed(1)]); if (Math.random() < .5) Snd.iceRun(clamp(1 - d / 140)); }
+          if (M.done) return;
+        }
+        let hot = 0; fingers.forEach((f) => { if (f.role !== 'melt' || M.tool !== 'torch' || M.done || D.oil <= 0) return; hot = 1; D.oil = Math.max(0, D.oil - dt / 10); const x = f.x - CX, y = f.y - CY; if (Math.random() < dt * 16) puff('fog', f.x, f.y, 1, 16, 18, 1); if (Math.random() < dt * 9) add({ k: 'chip', x: f.x + rnd(-14, 14), y: f.y + 14, vx: 0, vy: 40, g: 500, r: 2, life: .7, c: [170, 214, 236] }), Snd.drip();
+          const o = D.o.filter((k) => !k.g && Math.hypot(k.x - x, k.y - y) < 46)[0]; if (o) { o.s = Math.max(0, o.s - dt / 2.5); if (!o.s) ICE.free(o, o.v); } if (D.oil <= 0) { say('Масло кончилось'); Snd.dull(); save(); } });
+        ICE.hot = hot; if (Math.random() < dt * .5) Snd.drip();
+      },
+      crash() { const r = seeded(3); for (let i = 0; i < 12; i++) { const a = r() * TAU, R = r() * 110, p = Array.from({ length: 5 }, (_, k) => [Math.cos(k * 1.26) * (18 + r() * 22), Math.sin(k * 1.26) * (14 + r() * 18)]); add({ k: 'rock', x: CX + Math.cos(a) * R, y: CY + Math.sin(a) * R * .7, vx: Math.cos(a) * 60, vy: rnd(-120, -20), g: 900, va: rnd(-4, 4), life: .9, pts: p, c: i % 2 ? '#bfe0ee' : '#8fbdd4' }); } M.d.o.forEach((o) => { o.g = 1; }); M.d.cr = []; Snd.iceOff(); },
+      draw() {
+        const D = M.d, E_ = iceEdge(), r = seeded(M.seed + 4), run = D.cr.find((c) => c.run); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(8, 112, 150, 20, 0, 0, TAU); g.fill();
+        poly(g, E_); g.fillStyle = grad(g, -120, -110, 110, 120, '#d5eef8', '#8cc0da', '#3f7ea3', '#2a5c80'); g.fill(); g.save(); g.clip();
+        for (let i = 0; i < 16; i++) { const x = r() * 320 - 160, y = r() * 240 - 120, w = 26 + r() * 60; poly(g, [[x, y], [x + w, y - 20 + r() * 40], [x + w * .5, y + 30 + r() * 40], [x - w * .3, y + 24]]); g.fillStyle = r() < .55 ? `rgba(255,255,255,${.05 + r() * .13})` : `rgba(10,50,86,${.05 + r() * .14})`; g.fill(); }
+        for (let i = 0; i < 46; i++) { const x = r() * 300 - 150, y = r() * 220 - 110; g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y + (still.matches ? 0 : Math.sin(now * .4 + i) * 1), 1 + r() * 3, 0, TAU); g.stroke(); }
+        g.strokeStyle = 'rgba(70,52,38,.55)'; g.lineCap = 'round'; for (let i = 0; i < 2; i++) { let x = r() * 200 - 100, y = -120; g.lineWidth = 5; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { g.lineTo(x += (r() - .5) * 44, y += 20 + r() * 12); g.lineWidth *= .8; } g.stroke(); } // вмёрзшие корни
+        for (const o of D.o) if (o.g) { g.fillStyle = 'rgba(8,34,58,.55)'; g.beginPath(); g.ellipse(o.x, o.y, 24, 19, o.l * 3, 0, TAU); g.fill(); g.strokeStyle = 'rgba(230,246,252,.6)'; g.lineWidth = 2; g.beginPath(); g.ellipse(o.x, o.y, 24, 19, o.l * 3, .4, 3.4); g.stroke(); }
+        for (const o of D.o) if (!o.g) { // руда сквозь лёд: чем тоньше лёд, тем ярче
+          const tw = still.matches ? .3 : Math.max(0, Math.sin(now * 1.4 + o.l * 9)) ** 8; if (o.f) { g.save(); g.translate(o.x, o.y); g.globalAlpha = .85; findArt(g, M.f.id, .3); g.globalAlpha = 1; g.restore(); } else nugget(SLATE.lump(o), o.x, o.y, 0, 0);
+          g.fillStyle = `rgba(150,205,228,${.42 * o.s})`; g.beginPath(); g.ellipse(o.x, o.y, 29, 24, 0, 0, TAU); g.fill(); g.strokeStyle = `rgba(240,252,255,${.35 * o.s})`; g.lineWidth = 2; g.beginPath(); g.ellipse(o.x - 1, o.y - 2, 28, 23, 0, 3.4, 5.2); g.stroke();
+          for (const a of o.a || []) { g.strokeStyle = 'rgba(250,254,255,.95)'; g.lineWidth = 3; g.beginPath(); g.arc(o.x, o.y, 30, a - .5, a + .5); g.stroke(); }
+          if (o.v < .97) { g.strokeStyle = 'rgba(30,8,2,.9)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(o.x - 10, o.y - 8); g.lineTo(o.x, o.y); g.lineTo(o.x + 12 * (1.2 - o.v), o.y + 10); g.stroke(); } g.globalCompositeOperation = 'lighter'; glow('gold', o.x - 4, o.y - 5, 14 + tw * 9, .16 + tw * .5); g.globalCompositeOperation = 'source-over';
+        }
+        for (const c of D.cr) if (c.p.length > 1) { for (const [d, col, w] of [[1.6, 'rgba(12,54,86,.55)', 3.4], [0, 'rgba(250,254,255,.95)', c.run ? 2.8 : 2.2]]) { g.strokeStyle = col; g.lineWidth = w; g.lineJoin = 'round'; g.beginPath(); c.p.forEach((p, i) => i ? g.lineTo(p[0] + d, p[1] + d) : g.moveTo(p[0] + d, p[1] + d)); g.stroke(); } g.strokeStyle = 'rgba(250,254,255,.5)'; g.lineWidth = 1.2; for (let i = 2; i < c.p.length; i += 3) { const [x, y] = c.p[i], a = i * 2.3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 11, y + Math.sin(a) * 11); g.stroke(); } }
+        g.restore(); g.strokeStyle = 'rgba(245,253,255,.85)'; g.lineWidth = 3; poly(g, E_); g.stroke();
+        if (run) { const o = D.o[run.to], [x, y] = tip(run); if (o && !o.g) { const d = Math.hypot(o.x - x, o.y - y), inn = d <= LANE[1] && d > LANE[0]; g.strokeStyle = inn ? 'rgba(255,224,120,1)' : 'rgba(255,224,120,.55)'; g.lineWidth = inn ? 5 : 3; g.beginPath(); g.arc(o.x, o.y, LANE[1] - 2, 0, TAU); g.stroke(); } g.globalCompositeOperation = 'lighter'; const sh_ = run.wait > 0 ? 14 + Math.sin(now * 30) * 5 : 17; glow('hot', x, y, sh_, .9); g.globalCompositeOperation = 'source-over'; }
+        fingers.forEach((f) => { if (f.role !== 'melt') return; const x = f.x - CX, y = f.y - CY; if (D.oil > 0) { g.globalCompositeOperation = 'lighter'; glow('warm', x, y, 74 + flick(2) * 8, .75); glow('hot', x, y, 34, .55); g.globalCompositeOperation = 'source-over'; } });
+        if (M.tool === 'torch' && !M.done) { const t = TOOLS.torch; g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 6; g.beginPath(); g.arc(t.x - 0, t.y - CY, 36, 0, TAU); g.stroke(); g.strokeStyle = '#ffb347'; g.beginPath(); g.arc(t.x, t.y - CY, 36, -Math.PI / 2, -Math.PI / 2 + TAU * D.oil); g.stroke(); }
+      },
+      hint() { const D = M.d, run = D.cr.find((c) => c.run); if (run && num(G.seen.ice, 0) < 4) return 'Коснитесь, когда трещина войдёт в круг'; if (M.tool === 'torch') return D.oil > 0 && D.oil > .97 ? 'Держите фонарь у руды' : ''; return hits < 1 && num(G.seen.ice, 0) < 2 ? 'Ударьте по льду подальше от руды' : ''; }
+    };
+
+    // ----- осыпь: камни лежат друг на друге. Вынешь нижний — верхние поедут; ломом можно подпереть один. Щёткой видно, где руда, и она чище -----
+    const RW = [6, 5, 4, 3, 2], sPos = (s) => [(s.i - (RW[s.r] - 1) / 2) * 53, 82 - s.r * 40];
+    const SCREE = {
+      make() {
+        const r = seeded(M.seed), s = []; RW.forEach((n, y) => { for (let i = 0; i < n; i++) s.push({ r: y, i, k: '', w: y > 3 ? 2 : r() < .3 ? 2 : 1, b: 0, v: 1, l: +r().toFixed(2), g: 0 }); });
+        const want = 4 + (r() * 2 | 0) + (M.o === 'rich' ? 2 : 0), low = s.filter((k) => k.r < 4); for (let n = 0, guard = 0; n < want + (M.f ? 1 : 0) && guard++ < 200;) { const k = low[r() * low.length | 0]; if (k.k) continue; k.k = n < want ? 'ore' : 'find'; k.w = 1; n++; }
+        return { s, bar: -1 };
+      },
+      ok: (d) => d && Array.isArray(d.s) && d.s.length === 20 && Number.isFinite(d.bar) && d.s.every((s) => s && s.r >= 0 && s.r < 5),
+      left: () => M.d.s.filter((s) => !s.g && s.k === 'ore').length,
+      at: (r, i) => M.d.s.find((s) => !s.g && s.r === r && s.i === i),
+      above(s) { return [SCREE.at(s.r + 1, s.i - 1), SCREE.at(s.r + 1, s.i)].filter((k) => k && M.d.bar !== M.d.s.indexOf(k)); }, // кто поедет, если вынуть
+      hit(x, y) { return M.d.s.filter((s) => !s.g).map((s) => { const [a, b] = sPos(s); return [s, Math.hypot((x - a) / 1.15, y - b)]; }).sort((a, b) => a[1] - b[1]).filter((k) => k[1] < 28).map((k) => k[0])[0]; },
+      down(x, y, f) {
+        const s = SCREE.hit(x - CX, y - CY); swing = null; if (!s) { Snd.dull(); return; } hits++; G.seen.mine = 1;
+        if (M.tool === 'bar') { const i = M.d.s.indexOf(s); M.d.bar = M.d.bar === i ? -1 : i; Snd.clank(); shake = 1.5; G.seen.bar = 1; if (M.d.bar === i) say('Подпёрли: этот камень удержится'); save(); return; }
+        if (f) { f.role = M.tool === 'brush' ? 'brush' : 'pull'; f.s = s; f.sx = x; f.sy = y; } if (M.tool === 'hand' && SCREE.above(s).length) { Snd.gravel(0); if (warn <= 0) say(SCREE.above(s).some((k) => k.k === 'ore' && k.b > .6) ? 'Сверху руда: поедет и побьётся' : 'Верхние держатся на нём'); }
+      },
+      move(f, px, py) {
+        if (f.role === 'brush') { const s = SCREE.hit(f.x - CX, f.y - CY); if (!s || s.b >= 1) return; s.b = Math.min(1, s.b + Math.hypot(f.x - px, f.y - py) / 150); if (Math.random() < .35) { Snd.brush(); puff('dust', f.x, f.y, 1, 8, 12, .5); } if (s.b >= 1) { G.seen.brush = 1; if (s.k) { Snd.nugget(3); puff('gold', f.x, f.y, 4, 10, 20); } save(); } return; }
+        if (f.role !== 'pull' || f.s.g) return; const d = Math.hypot(f.x - f.sx, f.y - f.sy); if (d < 40) return; f.role = ''; SCREE.pull(f.s, f.x - f.sx, f.y - f.sy);
+      },
+      up(f) { if (f && f.role === 'brush') save(); if (f) f.role = ''; },
+      pull(s, dx, dy) {
+        if (s.w > 1) { s.w--; s.sh = 1; shake = 3; Snd.gravel(1); puff('dust', CX + sPos(s)[0], CY + sPos(s)[1] + 16, 3, 24, 18); say('Тяжёлый: ещё раз'); save(); return; }
+        const [x, y] = sPos(s), up = SCREE.above(s); s.g = 1; if (M.d.bar === M.d.s.indexOf(s)) M.d.bar = -1; G.seen.pull = 1; Snd.stone(false); puff('dust', CX + x, CY + y, 2, 14, 18, .6);
+        const L = Math.hypot(dx, dy) || 1; if (s.k === 'ore') { const c = M.fine; if (s.b > .8) M.fine += 4; gain(x, y, .74 + s.l * .22, s.v, SLATE.lump(s)); M.fine = c; } else if (s.k === 'find') found(); else add({ k: 'rock', x: CX + x, y: CY + y, vx: dx / L * 260, vy: dy / L * 120 - 120, g: 800, va: dx / L * 5, life: .9, pts: SCREE.pts(s), c: rgb(SCREE.col(s)) });
+        if (up.length && !M.done) SCREE.slide(s.r, s.i); save();
+      },
+      slide(r, i) { // верхний камень падает на пустое место, за ним — следующий
+        let n = 0; for (; r < 4; r++) { const l = [SCREE.at(r + 1, i - 1), SCREE.at(r + 1, i)].filter((k) => k && M.d.bar !== M.d.s.indexOf(k)); if (!l.length) break; const k = l.sort((a, b) => a.l - b.l)[0], [ax, ay] = sPos(k), ni = k.i; k.r = r; k.i = i; const [bx, by] = sPos(k); k.dx = ax - bx; k.dy = ay - by; i = ni; n++; SCREE.harm(k, .34); for (const q of [SCREE.at(k.r, k.i - 1), SCREE.at(k.r, k.i + 1), k.r ? SCREE.at(k.r - 1, k.i) : null]) if (q) SCREE.harm(q, .14); if (M.done) return; }
+        if (n) { shake = 6 + n * 2; Snd.gravel(2); puff('dust', CX, CY + 40, 8, 90, 26, 1); if (warn < 1.8) say('Осыпалось'); }
+      },
+      harm(s, v) { if (s.k !== 'ore' || s.g) return; s.v = Math.max(0, s.v - v * temper().hurt * (.85 + s.l * .3)); if (s.v > .05) { Snd.oreCrack(1 - s.v); if (s.b > .5) say('Руду побило камнями'); return; } s.g = 1; const [x, y] = sPos(s); shatter(x, y); },
+      col: (s) => [[142, 140, 136], [120, 126, 134], [156, 146, 130], [112, 118, 116], [134, 122, 122]][s.l * 5 | 0],
+      pts: (s) => { const r = seeded(s.l * 1e6 | 0); return Array.from({ length: 12 }, (_, i) => { const a = i / 12 * TAU, R = 1 + (r() - .5) * .16; return [Math.cos(a) * 29 * R, Math.sin(a) * 22 * R]; }); },
+      step(dt) { for (const s of M.d.s) { if (s.dx || s.dy) { const k = Math.min(1, dt * 9); s.dx = Math.abs(s.dx) < .5 ? 0 : s.dx * (1 - k); s.dy = Math.abs(s.dy) < .5 ? 0 : s.dy * (1 - k); } if (s.sh) s.sh = Math.max(0, s.sh - dt * 4); } },
+      crash() { for (const s of M.d.s) if (!s.g) { const [x, y] = sPos(s); s.g = 1; add({ k: 'rock', x: CX + x, y: CY + y, vx: x * 1.2, vy: rnd(-60, 0), g: 800, va: x * .03, life: .9, pts: SCREE.pts(s), c: rgb(SCREE.col(s)) }); } M.d.bar = -1; },
+      draw() {
+        const D = M.d; let hold = []; fingers.forEach((f) => { if (f.role === 'pull' && !f.s.g) { hold = SCREE.above(f.s); f.s.px = clamp((f.x - f.sx) * .5, -22, 22); f.s.py = clamp((f.y - f.sy) * .5, -16, 16); } });
+        g.fillStyle = 'rgba(20,30,40,.4)'; g.beginPath(); g.ellipse(0, 104, 172, 18, 0, 0, TAU); g.fill();
+        for (const s of D.s.filter((k) => !k.g).sort((a, b) => a.r - b.r)) {
+          let [x, y] = sPos(s); const sh = hold.includes(s) && !still.matches ? Math.sin(now * 46 + s.l * 9) * 1.8 : 0; x += num(s.dx, 0) + sh + num(s.px, 0) + Math.sin(now * 60) * num(s.sh, 0) * 4; y += num(s.dy, 0) + num(s.py, 0); s.px = s.py = 0; const c = SCREE.col(s), big = s.w > 1 ? 1.07 : 1, r = seeded(s.l * 1e6 | 0);
+          g.save(); g.translate(x, y); g.scale(big, big); poly(g, SCREE.pts(s)); g.fillStyle = 'rgba(8,12,18,.45)'; g.save(); g.translate(3, 5); g.fill(); g.restore();
+          if (s.k === 'ore') { nugget(SCREE.pts(s).map((p) => [p[0] * .95, p[1] * .95]), 0, 0, 0, 0); } else { poly(g, SCREE.pts(s)); g.fillStyle = grad(g, -20, -26, 16, 26, rgb(c.map((v) => v * 1.3)), rgb(c), rgb(c.map((v) => v * .58))); g.fill(); g.save(); g.clip(); if (s.l * 10 % 1 < .5) for (let i = 0; i < 3; i++) { g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1.5 + r() * 3; g.beginPath(); const yy = -20 + r() * 36; g.moveTo(-36, yy); g.quadraticCurveTo(0, yy + 14 * (r() - .5), 36, yy + 8); g.stroke(); } else for (let i = 0; i < 22; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.2)'; g.fillRect(-30 + r() * 60, -24 + r() * 48, 1.5 + r() * 2.5, 1.5 + r() * 2); } g.restore(); }
+          if (s.k === 'find') { g.save(); findArt(g, M.f.id, .3); g.restore(); }
+          if (s.b < 1) { poly(g, SCREE.pts(s)); g.save(); g.clip(); g.globalAlpha = (1 - s.b) * (s.k ? .9 : .5); g.fillStyle = grad(g, 0, -26, 0, 26, '#8b8172', '#6b6155'); g.fillRect(-40, -34, 80, 68); for (let i = 0; i < 14; i++) { g.fillStyle = s.k === 'ore' ? 'rgba(196,112,60,.75)' : 'rgba(60,54,46,.5)'; g.fillRect(-28 + r() * 56, -20 + r() * 40, 2 + r() * 3, 1.5 + r() * 2); } g.globalAlpha = 1; g.restore(); }
+          if (s.v < .97) { g.strokeStyle = 'rgba(30,8,2,.9)'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(-13, -9); g.lineTo(-2, 0); g.lineTo(18 * (1.1 - s.v), 14); g.stroke(); }
+          if (s.r === 4 || (!SCREE.at(s.r + 1, s.i - 1) && !SCREE.at(s.r + 1, s.i))) { g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.ellipse(0, 0, 26, 19, 0, 3.7, 5.5); g.stroke(); } g.restore();
+        }
+        if (D.bar >= 0 && !D.s[D.bar].g) { const [x, y] = sPos(D.s[D.bar]), sd = x < 0 ? -1 : 1; g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineCap = 'round'; g.lineWidth = 11; g.beginPath(); g.moveTo(x + sd * 12, y + 24); g.lineTo(x + sd * 108, 122); g.stroke(); g.strokeStyle = grad(g, x, y, x + sd * 100, 110, '#dfe6ee', '#7a838e'); g.lineWidth = 7; g.beginPath(); g.moveTo(x + sd * 10, y + 21); g.lineTo(x + sd * 106, 114); g.stroke(); }
+      },
+      hint: () => M.tool === 'brush' ? (G.seen.brush ? '' : 'Потрите камень: щётка покажет, где руда') : M.tool === 'bar' ? (G.seen.bar ? '' : 'Коснитесь камня, который надо удержать') : G.seen.pull ? '' : 'Тяните камень в сторону. Верхние держатся на нижних'
+    };
+
+    // ----- находки: лежат в породе по одной; блестят, пока не достанешь (M.f: id, c — ячейка, s — щель, on — видно, g — взяли, x — пропала) -----
+    const spare = () => Object.keys(FINDS).filter((k) => FINDS[k].r === M.r && !G.finds.some((x) => x.id === k));
+    const pend = () => !!M.f && !M.f.g && !M.f.x;
+    const fAt = () => M.r === 'slate' ? turnTo(M.f.u * PL.L, PL.y + (M.f.s + 1) * PL.h + 5, M.d.a) : C[M.f.c] ? [C[M.f.c].x, C[M.f.c].y] : [0, 0];
+    const fSeen = () => pend() && (M.r === 'slate' ? M.d.at > M.f.s : M.f.c !== undefined && C[M.f.c] && C[M.f.c].gone);
+    function hide(id) { // куда положить: в щель сланца, в ячейку глыбы; во льду и осыпи она среди камней
+      M.f = { id, g: 0, x: 0 }; const r = seeded(M.seed + 21);
+      if (M.r === 'slate') { M.f.s = 1 + (r() * 2 | 0); M.f.u = +(r() * 1.2 - .6).toFixed(2); } else if (C.length) { const l = C.filter((c) => !c.rim && !c.ore); if (l.length) M.f.c = l[r() * l.length | 0].i; else M.f = null; }
+    }
+    function found() { if (!pend()) return; M.f.g = 1; G.finds.push({ id: M.f.id }); Snd.special(); save(); const id = M.f.id; press = null; fingers.clear(); if (!oreLeft()) end_(.6); showFind(id, true); }
+    function drawFind() {
+      if (!pend() || M.r === 'ice' || M.r === 'scree') return; const [x, y] = fAt(), tw = still.matches ? .5 : Math.max(0, Math.sin(now * 2.1)) ** 4;
+      if (!fSeen()) { if (M.r === 'slate') return; g.globalCompositeOperation = 'lighter'; glow('hot', x, y, 8 + tw * 16, tw * .7); g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(255,255,255,${tw * .9})`; g.fillRect(x - 1, y - 6 * tw, 2, 12 * tw); g.fillRect(x - 6 * tw, y - 1, 12 * tw, 2); return; }
+      g.save(); g.translate(x, y); findArt(g, M.f.id, .34); g.restore(); ring(x, y, 34);
+    }
+    GRANITE.cells = true; const DIG = { slate: SLATE, granite: GRANITE, ice: ICE, scree: SCREE };
     function nugget(path, x, y, a, dim) {
       g.save(); g.translate(x, y); g.rotate(a);
       const o = METALS.iron.ore, s = METALS.iron.shine;
@@ -857,6 +1037,11 @@
       else if (k === 'thin') { g.rotate(.6); g.fillStyle = M.dull ? '#8d8a86' : '#f4fbff'; poly(g, M.dull ? [[-2.4, -12], [2.4, -12], [2.4, 14], [-2.4, 14]] : [[-2.4, -12], [2.4, -12], [1.6, 12], [0, 21], [-1.6, 12]]); g.fill(); g.fillStyle = '#7a3f22'; box(g, -5, -20, 10, 10, 4); g.fill(); }
       else if (k === 'wedge') { g.rotate(.25); poly(g, [[-10, -17], [10, -17], [2, 19], [-2, 19]]); g.fillStyle = steel; g.fill(); g.fillStyle = 'rgba(40,50,62,.45)'; poly(g, [[2, -17], [10, -17], [2, 19], [0, 19]]); g.fill(); }
       else if (k === 'knock') { g.rotate(.5); head(20, 9, -9); g.strokeStyle = '#ffd98a'; g.lineWidth = 2; for (const R of [6, 11]) { g.beginPath(); g.arc(-13, -9, R, 2.2, 4.1); g.stroke(); } }
+      else if (k === 'icepick') { g.rotate(.35); g.strokeStyle = wood; g.lineWidth = 5; g.beginPath(); g.moveTo(0, -12); g.lineTo(0, 20); g.stroke(); g.fillStyle = '#d5eef8'; poly(g, [[-20, -8], [0, -18], [13, -16], [13, -8], [0, -9]]); g.fill(); }
+      else if (k === 'torch') { g.strokeStyle = steel; g.lineWidth = 2.6; g.beginPath(); g.arc(0, -13, 7, 3.3, 6.1); g.stroke(); box(g, -10, -11, 20, 25, 4); g.fillStyle = '#ffcf6e'; g.fill(); g.lineWidth = 3; g.stroke(); g.fillStyle = '#ff8a2e'; g.beginPath(); g.ellipse(0, 4, 4, 7, 0, 0, TAU); g.fill(); g.fillStyle = steel; g.fillRect(-12, 13, 24, 5); }
+      else if (k === 'hand') { g.fillStyle = '#dcae8b'; box(g, -11, -4, 21, 20, 7); g.fill(); for (let i = 0; i < 4; i++) { box(g, -11 + i * 5.4, -17 + Math.abs(i - 1.4) * 2.4, 4.8, 18, 2.4); g.fill(); } g.save(); g.translate(10, 4); g.rotate(-.7); box(g, -3, -7, 14, 5.5, 2.7); g.fill(); g.restore(); }
+      else if (k === 'bar') { g.rotate(.7); g.strokeStyle = steel; g.lineWidth = 5.5; g.beginPath(); g.moveTo(0, 20); g.lineTo(0, -14); g.quadraticCurveTo(0, -21, 8, -19); g.stroke(); }
+      else if (k === 'brush') { g.rotate(.5); g.fillStyle = wood; box(g, -17, -10, 34, 9, 4); g.fill(); g.strokeStyle = '#f0dfb8'; g.lineWidth = 2.2; for (let i = -6; i <= 6; i++) { g.beginPath(); g.moveTo(i * 2.4, -1); g.lineTo(i * 2.8, 12); g.stroke(); } }
       else { g.rotate(.5); head(30, 17, -10); }
     }
     function moss(live) { // мох на граните: подушки сверху и в тени
@@ -869,7 +1054,7 @@
           M = Object.assign({ seed: w.seed, pure: w.pure && typeof w.pure === 'object' ? w.pure : {}, done: !!w.done, got: num(w.got, 0) }, kinds());
           for (const k of ['crust', 'crust0', 'cut', 'solid']) if (w[k] && typeof w[k] === 'object') for (const i in w[k]) if (Number.isFinite(w[k][i])) M[k][i] = w[k][i]; // до версии 4 этого не было: руда открытая и целая
           M.r = ROCKS[w.r] ? w.r : 'lime'; M.o = TEMPER[w.o] ? w.o : ''; if (own() && !own().ok(w.d)) { fresh(); rise = 0; return; } // до версии 9 порода была одна
-          if (own()) M.d = w.d; M.fine = num(w.fine, 0); M.dull = num(w.dull, 0); M.tool = kit().includes(w.tool) ? w.tool : kit()[0]; M.lost = num(w.lost, 0);
+          if (w.f && FINDS[w.f.id] && FINDS[w.f.id].r === M.r) M.f = Object.assign({}, w.f); if (own()) M.d = w.d; M.fine = num(w.fine, 0); M.dull = num(w.dull, 0); M.tool = kit().includes(w.tool) ? w.tool : kit()[0]; M.lost = num(w.lost, 0);
           C = own() && !own().cells ? [] : build(M.seed, M.r, M.o === 'rich');
           w.gone.forEach((i) => { if (C[i]) C[i].gone = true; });
           if (Array.isArray(w.dmg)) w.dmg.forEach((d, i) => { if (C[i]) C[i].dmg = num(d, 0); });
@@ -877,10 +1062,11 @@
           rise = 0;
         }
       },
-      save: () => ({ r: M.r, o: M.o, d: M.d, fine: M.fine, dull: M.dull, seed: M.seed, done: M.done, got: M.got, pure: M.pure, tool: M.tool, crust: M.crust, crust0: M.crust0, cut: M.cut, solid: M.solid, lost: M.lost, gone: C.filter((c) => c.gone).map((c) => c.i), dmg: C.map((c) => +c.dmg.toFixed(2)) }),
+      save: () => ({ f: M.f, r: M.r, o: M.o, d: M.d, fine: M.fine, dull: M.dull, seed: M.seed, done: M.done, got: M.got, pure: M.pure, tool: M.tool, crust: M.crust, crust0: M.crust0, cut: M.cut, solid: M.solid, lost: M.lost, gone: C.filter((c) => c.gone).map((c) => c.i), dmg: C.map((c) => +c.dmg.toFixed(2)) }),
       hint() {
         if (M.done) return G.ore.length >= ORE_NEED ? 'Руда добыта — пора плавить' : 'Глыба пуста. Нужна ещё руда';
         if (warn > 0) return warnText;
+        if (!oresLeft() && pend()) return fSeen() ? 'Находка! Коснитесь её' : 'Руды нет, но что-то ещё блестит'; if (fSeen()) return 'Находка! Коснитесь её';
         if (own()) { const t = own().hint(); if (t || !own().cells) return t; }
         if (M.tool === 'thin' && !G.seen.thin1) return 'Тонким дольше, но руда чище. О породу тупится';
         if (own()) return '';
@@ -889,15 +1075,16 @@
         return '';
       },
       acts() {
+        if (!M.done && !oresLeft() && pend()) return [{ label: 'Оставить', fn: () => { M.f.x = 1; end_(.3); save(); } }];
         if (!M.done || fall > 0) return [];
         const a = [{ label: known().length > 1 ? 'Выбрать глыбу' : 'Новая глыба', fn: () => { if (known().length > 1) offer(); else { fresh(); Snd.crumble(); save(); } } }];
         if (G.ore.length >= ORE_NEED) a.unshift({ label: 'Плавить', fn: () => go('smelt') });
         a[0].main = true; return a;
       },
-      down: strike, up() {}, take(o) { fresh(o); Snd.crumble(); save(); }, idle: () => M.done,
+      down: strike, move(f, x, y) { if (own() && own().move && !M.done) own().move(f, x, y); }, up(f) { if (own() && own().up) own().up(f); }, take(o) { fresh(o); Snd.crumble(); save(); }, idle: () => M.done,
       step(dt) {
         warn -= dt; for (const c of C) if (c.nudge) c.nudge = Math.max(0, c.nudge - dt * 5);
-        rise = Math.max(0, rise - dt * 2);
+        rise = Math.max(0, rise - dt * 2); if (own() && own().step && !M.done) own().step(dt);
         if (swing) { swing.t += dt; if (swing.t > .32) swing = null; }
         if (fall > 0) { fall -= dt; const a = alive(); if (fall <= 0 && (a.length || (own() && own().crash))) { if (own() && own().crash) own().crash(); a.forEach((c) => breakCell(c, true)); Snd.crumble(); shake = 9; puff('dust', CX, CY + 60, 14, 120, 50, 1.4); } }
         fly = fly.filter((f) => {
@@ -952,13 +1139,13 @@
               g.strokeStyle = col; g.lineWidth = w; g.beginPath(); e.p.forEach((p, i) => i ? g.lineTo(p[0] + d, p[1] + d) : g.moveTo(p[0] + d, p[1] + d)); g.stroke();
             }
           }
-          if (gr) { moss(live); GRANITE.marks(); }
+          drawFind(); if (gr) { moss(live); GRANITE.marks(); }
           // снег на макушке
           g.strokeStyle = isNight() ? '#a9bfd4' : '#ffffff'; g.lineCap = 'round'; g.lineWidth = gr ? 4 : 9;
           for (const c of live) if (c.rim) for (const e of c.edges) if (e.t < 0 && e.p[0][1] < -70 && e.p[3][1] < -70 && Math.abs(e.p[0][1] - e.p[3][1]) < Math.abs(e.p[0][0] - e.p[3][0])) { g.beginPath(); e.p.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); }
         }
         g.restore();
-        drift();
+        if (M.r === 'scree') stream(); else if (M.r !== 'ice') drift();
         // корзина
         const wet = Math.min(9, G.ore.length - fly.length);
         g.fillStyle = '#2b1b10'; g.beginPath(); g.ellipse(0, BASK - 6, 62, 13, 0, 0, TAU); g.fill();
@@ -996,13 +1183,20 @@
           g.strokeStyle = '#6e4322'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(34, -26); g.lineTo(104, 74); g.stroke();
           g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(12, -34, 44, -40); g.quadraticCurveTo(74, -42, 92, -22); g.quadraticCurveTo(66, -28, 46, -20); g.quadraticCurveTo(20, -14, 0, 0); g.closePath(); g.fillStyle = grad(g, 0, -40, 40, 0, '#d9e0e8', '#6d7784'); g.fill(); g.restore();
         }
-        snow();
+        if (M.r !== 'ice') snow();
       },
-      loops() { Snd.loop('wind', .07 + (still.matches ? 0 : Math.sin(now * .5) * .035), 420 + Math.sin(now * .3) * 160); },
-      get dbg() { return { M, C, CX, CY, TOOLS, crust, cut, solid, kit: kit(), weak, seamY, turnTo, PL, strain, tol }; }
+      loops() { if (M.r === 'ice') { Snd.loop('wind', .03, 240); Snd.loop('fire', .03); Snd.loop('hiss', ICE.hot ? .1 : 0); return; } if (M.r === 'scree') { Snd.loop('pour', .05 + (still.matches ? 0 : Math.sin(now * .8) * .015), 800); } Snd.loop('wind', .07 + (still.matches ? 0 : Math.sin(now * .5) * .035), 420 + Math.sin(now * .3) * 160); },
+      get dbg() { return { sPos, SCREE, LANE, tip, fAt, fSeen, pend, M, C, CX, CY, TOOLS, crust, cut, solid, kit: kit(), weak, seamY, turnTo, PL, strain, tol }; }
     };
   })();
 
+  function stream() { // вода у подножия осыпи
+    const n = isNight(), L = V.w / 2; g.beginPath(); g.moveTo(-L, 60); g.quadraticCurveTo(-150, 74, -110, 70); g.lineTo(110, 72); g.quadraticCurveTo(160, 70, L, 56); g.lineTo(L, 150); g.lineTo(-L, 150); g.closePath(); g.fillStyle = n ? grad(g, 0, 60, 0, 130, '#39434f', '#222b36') : grad(g, 0, 60, 0, 130, '#a9a59c', '#7f7b74'); g.fill();
+    const r = seeded(77); for (let i = 0; i < V.w / 7; i++) { const s = 2 + r() * 6, k = (.7 + r() * .5) * (n ? .38 : 1); g.fillStyle = rgb([150 * k, 148 * k, 144 * k]); g.beginPath(); g.ellipse(-L + r() * V.w, 74 + r() * 40, s * 1.4, s, 0, 0, TAU); g.fill(); }
+    g.beginPath(); g.moveTo(-L, 112); g.quadraticCurveTo(-90, 100, 0, 110); g.quadraticCurveTo(110, 120, L, 104); g.lineTo(L, 172); g.quadraticCurveTo(0, 206, -L, 172); g.closePath(); g.fillStyle = n ? grad(g, 0, 100, 0, 190, '#2c5570', '#173148') : grad(g, 0, 100, 0, 190, '#8fc0d2', '#4f8aa4'); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineCap = 'round'; for (let i = 0; i < V.w / 26; i++) { const t = still.matches ? 0 : now * (14 + i % 5 * 6), x = -L + (i * 53 + t) % V.w, y = 122 + (i * 37 % 48); g.lineWidth = 1 + i % 3 * .7; g.globalAlpha = .3 + (i % 4) * .15; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 9, y - 2.5, x + 20, y); g.stroke(); } g.globalAlpha = 1;
+    g.fillStyle = n ? '#a9bfd4' : '#fdfefe'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * L, 96); g.quadraticCurveTo(s * (L - 50), 98, s * (L - 74), 118); g.quadraticCurveTo(s * (L - 40), 134, s * L, 138); g.closePath(); g.fill(); }
+  }
   function drift() { // сугроб, в котором стоит глыба
     g.beginPath(); g.moveTo(-V.w / 2, 104); g.quadraticCurveTo(-150, 92, -90, 106); g.quadraticCurveTo(-10, 122, 70, 102); g.quadraticCurveTo(140, 88, V.w / 2, 108); g.lineTo(V.w / 2, 170); g.quadraticCurveTo(0, 210, -V.w / 2, 170); g.closePath();
     g.fillStyle = isNight() ? grad(g, 0, 96, 0, 175, '#7d98b2', '#547089') : grad(g, 0, 96, 0, 175, '#ffffff', '#eef2f5'); g.fill();
@@ -1687,7 +1881,7 @@
     press = null; $('#dRes').showModal(); $('#dRes').scrollTop = 0; if (th.n) Snd.special(); else if (th.crack) Snd.dull(); else Snd.good();
   }
   function openShelf() {
-    const box_ = $('#things'); box_.textContent = '';
+    findShelf(); const box_ = $('#things'); box_.textContent = '';
     if (!G.things.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Пока пусто: первая вещь ещё впереди.'; box_.append(p); }
     for (const th of G.things) {
       if (!THINGS[th.k]) continue; const d = document.createElement('div'), c = document.createElement('canvas'), s = document.createElement('div'), w = document.createElement('div'); d.className = 'thing' + (th.n ? ' named' : ''); drawThing(c, th);
@@ -1819,6 +2013,62 @@
         { t: 'Им же камень не взять.', r: [['o', 'Камень и не надо. Им вокруг. Долго, зато чисто, ни крошки лишней.']] }] },
       ['o', 'Об породу не бей, кончик сядет. Он нежный. Как часовщик.'],
       { do: ['tool', 'thin'] }] },
+    scree: { title: 'Лом и щётка', who: 'u', q: [
+      ['n', 'Умила стоит у двери трактира с ломом в одной руке и щёткой в другой.'],
+      ['u', 'Вот! Ломом я дверь открываю, щёткой с неё снег счищаю. А вчера кум крыльцо поправил, и дверь ходит сама. Сама! Мне теперь даже скучно.'],
+      ['u', 'Бери. Рыбаки говорят, под обрывом камни сошли, прямо в реку. И среди них ржавые.'],
+      { ask: [
+        { t: 'Руда в реке?', r: [['u', 'А где ей быть, если гора съехала? Только её там под грязью не видно. Потрёшь щёткой, она и покажется. Как люди.']] },
+        { t: 'А если на меня посыплется?', r: [['u', 'Так ты снизу не тяни! Сверху бери. А надо снизу, так подопри ломом. Я так полку с горшками держу. Третий год.']] }] },
+      ['u', 'И ноги не промочи! Брана мне этого не простит. Она не скажет, но я пойму.'],
+      { do: ['tool', 'scree'] }] },
+    ice: { title: 'Пещера за водопадом', who: 's', q: [
+      ['n', 'Сойка кивает: иди, мол. Идут долго и молча. За водопадом темно и тихо.'],
+      ['s', 'Вот.'],
+      ['n', 'Она поднимает фонарь. Лёд светится изнутри, и в нём, как мухи в янтаре, рыжие камни.'],
+      { ask: [
+        { t: 'Вы сюда часто ходите?', r: [['s', 'Когда громко.'], ['n', 'Издалека, еле слышно, Тимка поёт.'], ['s', 'Сегодня громко.']] },
+        { t: 'Красиво.', r: [['n', 'Сойка смотрит на него, потом снова на лёд.'], ['s', 'Да.']] }] },
+      ['s', 'Ударишь, трещина побежит. Сама. К камню.'],
+      ['i', 'И что делать?'],
+      ['s', 'Остановить. Рукой. Не рано и не поздно.'],
+      ['s', 'Фонарь оставлю. Им тоже можно. Долго.'],
+      { do: ['tool', 'ice'] }] },
+    // находки: подарить тому, кому она что-то скажет
+    f_shell: { title: 'Каменная ракушка', who: 'b', q: [
+      ['n', 'Брана кладёт ракушку на ладонь больной руки. Ладонь держит.'],
+      ['b', 'Откуда?'], ['i', 'Из известняка, за домом. Там раньше море было.'],
+      ['b', 'Море.'], ['n', 'Она прикладывает ракушку к уху. Каменная, шуметь ей нечем.'],
+      ['b', 'Он всё говорил: уйду к морю. А оно вон где. Под огородом.'], ['b', 'Положу ему на лежанку. Вернётся, посмеётся.']] },
+    f_fern: { title: 'Лист в камне', who: 'z', q: [
+      ['n', 'Ждан долго смотрит на отпечаток. Проводит пальцем по жилке.'],
+      ['z', 'Каждую осень листья жгу. А этот, значит, не сгорел.'], ['i', 'Ему, наверное, тысяча лет.'],
+      ['z', 'Тогда он и дровосека первого помнит.'], ['z', 'Поставлю на окно. Пусть дрова видят, что бывает с теми, кто долго лежит.']] },
+    f_beetle: { title: 'Каменный жук', who: 't', q: [
+      ['t', 'Жук! Каменный! Гордей, гляди, у него усы!'], ['g', 'Вижу.'], ['t', 'Он что, шёл, шёл и окаменел?'], ['s', 'Много говорил.'],
+      ['n', 'Тимка на всякий случай закрывает рот. Хватает его ненадолго.'], ['t', 'Я его в шапке буду носить. На удачу!']] },
+    f_gem: { title: 'Лиловый камень', who: 'u', q: [
+      ['u', 'Это что? Это мне? Ивор! Мне камней не дарили, мне дарили рыбу!'], ['n', 'Она подносит камень к очагу, и по стене ползут лиловые пятна. Кот идёт их ловить.'],
+      ['u', 'Всё, повешу над стойкой. Скажу, что от князя.'], ['i', 'От какого?'], ['u', 'От какого спросят, от такого и скажу. Садись, суп!']] },
+    f_smoke: { title: 'Дымный кристалл', who: 's', q: [
+      ['n', 'Сойка поднимает кристалл к костру. Дым внутри не шевелится.'], ['s', 'Как утро. Когда все спят.'], ['i', 'Это вам.'],
+      ['n', 'Она молчит так долго, что Тимка успевает уйти за хворостом и вернуться.'], ['s', 'Спасибо.'], ['n', 'Кристалл исчезает в том же кармане, где у неё запасная тетива. Самое нужное.']] },
+    f_grain: { title: 'Золотая крупинка', who: 'o', q: [
+      ['n', 'Осип смотрит на крупинку одним глазом, потом другим. Потом кусает.'], ['o', 'Зуб говорит: золото.'],
+      ['o', 'По совести, тут на сорок медяков. По-моему, на тридцать. Но зуб слышал и то и другое.'], { do: ['gold'] },
+      ['o', 'Дочке колечко закажу. Обещал ещё в позапрошлую ярмарку. Она уже не напоминает. Это хуже, чем когда напоминала.']] },
+    f_pearl: { title: 'Речная жемчужина', who: 'b', q: [
+      ['b', 'Речная.'], ['n', 'Она идёт к сундуку и достаёт коробочку. В коробочке одна серёжка с такой же бусиной.'],
+      ['b', 'Вторую потеряла на переправе. Тридцать лет назад. Муж нырял, простыл, не нашёл. Смеялся.'],
+      ['i', 'Может, это она и есть?'], ['b', 'Может. Река у нас медленная.']] },
+    f_boat: { title: 'Лодочка', who: 'b', q: [
+      ['n', 'Брана видит букву на дне и садится.'], ['b', 'Ему шесть было. Сам резал, порезался, не сказал. Я по следам на полу поняла.'],
+      ['b', 'Пустил по ручью, она и уплыла. Плакал до вечера. Я говорю: дурачок, она к морю пошла.'],
+      ['i', 'А она вмёрзла. За водопадом.'], ['b', 'Недалеко ушла.'], ['n', 'Брана ставит лодочку на подоконник, носом к перевалу.'],
+      ['b', 'Лампу подвинь. Ей теперь тоже светить.']] },
+    f_buckle: { title: 'Старая пряжка', who: 'g', q: [
+      ['g', 'Птица. Такие мостовики носили. Те, что первый мост ставили, до нашего.'], ['i', 'Она была во льду.'], ['g', 'Стало быть, не все тогда дошли до берега.'],
+      ['n', 'Гордей снимает шапку. Тимка смотрит на него и тоже снимает.'], ['g', 'Прибью к перилам на новом мосту. Пусть переходит.']] },
     sledge: { title: 'Молот для гранита', who: 'g', q: [
       ['n', 'Гордей вытягивает из-под саней молот на длинной рукояти. Снег под ним проседает.'],
       ['g', 'Этим мы сваи били, когда мост ставили. Мост стоит, молот скучает.'],
@@ -1995,7 +2245,7 @@
   const step_ = () => STEPS[G.step] || STEPS[STEPS.length - 1];
   const fit = (k) => G.things.filter((t) => t.k === k && !t.keep && !t.crack && !t.broke); // прежние вещи (keep) остаются на полке и никому не предлагаются
   const suits = (o, t) => level(t.q) >= o.min && (!TRAIT[o.t] || TRAIT[o.t].ok(t)); // подходит ли вещь заказу
-  const EXTRA = [{ id: 'ham', who: 'b', step: 3 }, { id: 'slate', who: 'z', step: 4 }, { id: 'oil', who: 'o', step: 5 }, { id: 'thin', who: 'o', step: 6 }, { id: 'snow', who: 'z', step: 7 }, { id: 'sledge', who: 's', step: 11 }]; // новинки по одной: следующая — когда опробовали прошлую
+  const EXTRA = [{ id: 'ham', who: 'b', step: 3 }, { id: 'slate', who: 'z', step: 4 }, { id: 'oil', who: 'o', step: 5 }, { id: 'thin', who: 'o', step: 6 }, { id: 'snow', who: 'z', step: 7 }, { id: 'scree', who: 'u', step: 8 }, { id: 'sledge', who: 's', step: 11 }, { id: 'ice', who: 's', step: 11 }]; // новинки по одной: следующая — когда опробовали прошлую
   const extra = () => { const e = EXTRA.find((x) => !G.up[x.id]); return e && G.step >= e.step && G.made > G.unl ? e : null; };
   const gives = (s = step_()) => s.give ? fit(s.give).filter((t) => level(t.q) >= (s.min || 0)) : []; // что уже можно отдать по заданию
   const left_ = (s = step_()) => (s.n || 1) - (s.n ? G.band.length : 0); // сколько ещё нужно
@@ -2013,9 +2263,10 @@
     step(n) { G.step = n; const k = wanted(); if (k) ST.forge.want(k); },
     ingot() { G.ing.push({ m: 'iron', q: .76 }); return 'Брана даёт обычный слиток.'; },
     coal(n) { G.coal += n; return `Уголь: ${n} мешка.`; },
-    tool(k) { G.up[k] = 1; G.unl = G.made; return { notes: 'Записи о сплавах теперь лежат в дневнике.', ham: 'У наковальни теперь два молота. Коснитесь того, который нужен.', slate: 'Теперь на наковальне можно выковать клин: «Другая вещь».', thin: 'Тонкое зубило лежит рядом с киркой.', sledge: 'Тяжёлый молот для камня теперь ваш. На скале во мху можно брать гранит.', oil: 'Рядом с водой теперь стоит масло.', snow: 'Рядом с маслом теперь ящик со снегом. Когда загорится кольцо, поверните вещь касанием.' }[k]; },
+    tool(k) { G.up[k] = 1; G.unl = G.made; return { notes: 'Записи о сплавах теперь лежат в дневнике.', ham: 'У наковальни теперь два молота. Коснитесь того, который нужен.', slate: 'Теперь на наковальне можно выковать клин: «Другая вещь».', thin: 'Тонкое зубило лежит рядом с киркой.', scree: 'Лом и щётка теперь ваши. Под обрывом у реки можно разбирать осыпь.', ice: 'Ледоруб и фонарь теперь ваши. За водопадом можно добывать руду изо льда.', sledge: 'Тяжёлый молот для камня теперь ваш. На скале во мху можно брать гранит.', oil: 'Рядом с водой теперь стоит масло.', snow: 'Рядом с маслом теперь ящик со снегом. Когда загорится кольцо, поверните вещь касанием.' }[k]; },
     payband() { const n = G.band.reduce((a, t) => a + worth(t), 0), back = earn(n); return `Получено за три наконечника: ${coins(n)}.` + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); },
     bounty() { const n = G.fl.won ? 30 + num(G.fl.standing, 1) * 5 : 15, back = earn(n); return `Деревня платит за волков: ${coins(n)}.` + (G.fl.won ? '' : ' Меньше, чем обещали.') + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); },
+    gold() { const back = earn(30); return `Получено: ${coins(30)}.` + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); },
     cruc(n) { G.cruc += n; return 'Тигель: один, целый.'; },
     pay() { const n = worth(G.sold.k === 'cleaver' && level(G.sold.q) < 2 ? { k: 'cleaver', q: 0 } : G.sold), back = earn(n); return `Получено: ${coins(n)}.` + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); }
   };
@@ -2182,13 +2433,44 @@
     if (G.read.length) el.append(mk('p', '', 'Разговоры, можно перечитать:')); G.read.forEach((r, k) => el.append(btn(r.title, () => diary(k)))); leave(el);
   }
 
+  // ---------- находки: рисунок, карточка, полка ----------
+  function findArt(q, id, k) { // около 200 точек в поперечнике при k = 1, середина — в нуле
+    q.save(); q.scale(k, k); q.lineCap = q.lineJoin = 'round';
+    const el = (x, y, a, b, c, t = 0) => { q.fillStyle = c; q.beginPath(); q.ellipse(x, y, a, b, t, 0, TAU); q.fill(); };
+    if (id === 'shell') { el(6, 8, 82, 78, 'rgba(0,0,0,.35)'); el(0, 0, 80, 76, '#c9b48f'); q.strokeStyle = '#7c6545'; q.lineWidth = 7; q.beginPath(); for (let i = 0; i <= 90; i++) { const a = i * .2, R = 74 - i * .78; q.lineTo(Math.cos(a) * R, Math.sin(a) * R * .95); } q.stroke(); q.lineWidth = 3; for (let i = 0; i < 34; i++) { const a = i * .19, R = 74 - a * 4; q.beginPath(); q.moveTo(Math.cos(a) * R, Math.sin(a) * R * .95); q.lineTo(Math.cos(a + .1) * R * .76, Math.sin(a + .1) * R * .72); q.stroke(); } el(-26, -38, 22, 9, 'rgba(255,250,230,.4)', -.6); }
+    else if (id === 'fern' || id === 'beetle') { poly(q, [[-96, -58], [40, -72], [98, -30], [84, 60], [-40, 72], [-90, 34]]); q.fillStyle = grad(q, 0, -70, 0, 70, '#8b98a6', '#55616e'); q.fill(); q.strokeStyle = 'rgba(255,255,255,.4)'; q.lineWidth = 3; q.stroke();
+      if (id === 'fern') { q.strokeStyle = '#2b2a26'; q.lineWidth = 5; q.beginPath(); q.moveTo(-74, 44); q.quadraticCurveTo(0, 8, 76, -40); q.stroke(); for (let i = 0; i < 12; i++) { const t = i / 12, x = lerp(-66, 74, t), y = lerp(40, -38, t) - Math.sin(t * 3.1) * 6, L = 40 * Math.sin((t + .12) * 2.7); for (const s of [-1, 1]) { q.save(); q.translate(x, y); q.rotate(-.5 + s * 1.05); el(L / 2, 0, L / 2, 5.4, '#33302a'); q.restore(); } } }
+      else { q.strokeStyle = '#2b2a26'; q.lineWidth = 5; for (const s of [-1, 1]) for (const k_ of [-1, 0, 1]) { q.beginPath(); q.moveTo(k_ * 18, s * 22); q.lineTo(k_ * 28, s * 40); q.lineTo(k_ * 28 - 12, s * 52); q.stroke(); } el(-6, 0, 46, 28, '#38342d'); el(42, 0, 17, 18, '#38342d'); q.beginPath(); q.moveTo(54, -9); q.quadraticCurveTo(76, -30, 86, -22); q.moveTo(54, 9); q.quadraticCurveTo(76, 28, 86, 20); q.stroke(); q.strokeStyle = '#8b98a6'; q.lineWidth = 3; q.beginPath(); q.moveTo(-50, 0); q.lineTo(28, 0); q.moveTo(28, -24); q.lineTo(28, 24); q.stroke(); } }
+    else if (id === 'gem' || id === 'smoke') { const c = id === 'gem' ? ['#e6c8ff', '#a468dc', '#5b2a94', '#35155f'] : ['#f4ece2', '#a8968a', '#5d4f49', '#322a28'];
+      for (const [x, y, a, s] of [[-44, 24, -.5, .72], [46, 22, .5, .78], [0, 0, 0, 1.1]]) { q.save(); q.translate(x, y); q.rotate(a); q.scale(s, s); poly(q, [[-24, 56], [-26, -34], [-2, -76], [24, -36], [26, 56]]); q.fillStyle = grad(q, -26, 0, 26, 0, c[1], c[2], c[3]); q.fill(); poly(q, [[-26, -34], [-2, -76], [4, -28], [2, 56], [-24, 56]]); q.fillStyle = c[1]; q.globalAlpha = .75; q.fill(); poly(q, [[-26, -34], [-2, -76], [4, -28]]); q.fillStyle = c[0]; q.globalAlpha = .9; q.fill(); q.globalAlpha = 1; q.restore(); } poly(q, [[-88, 78], [-60, 48], [0, 58], [62, 46], [90, 78], [0, 90]]); q.fillStyle = '#8d7672'; q.fill(); }
+    else if (id === 'grain') { poly(q, [[-50, 6], [-34, -34], [4, -46], [44, -26], [54, 14], [22, 44], [-26, 40]]); q.fillStyle = grad(q, -40, -46, 40, 44, '#fff0a8', '#f0b93a', '#a86a10'); q.fill(); el(-16, -18, 16, 9, 'rgba(255,255,240,.8)', -.5); el(20, 12, 11, 8, 'rgba(150,90,10,.5)'); el(-20, 18, 8, 6, 'rgba(150,90,10,.4)'); }
+    else if (id === 'pearl') { el(4, 7, 48, 46, 'rgba(0,0,0,.35)'); const l = q.createRadialGradient(-16, -18, 4, 0, 0, 52); l.addColorStop(0, '#ffffff'); l.addColorStop(.4, '#f6dcd6'); l.addColorStop(.8, '#cfa9a8'); l.addColorStop(1, '#9b8296'); el(0, 0, 47, 45, l); el(-18, -20, 11, 7, 'rgba(255,255,255,.95)', -.6); }
+    else if (id === 'boat') { q.strokeStyle = '#6b4526'; q.lineWidth = 6; q.beginPath(); q.moveTo(-4, 14); q.lineTo(-4, -74); q.stroke(); poly(q, [[2, -70], [54, -14], [2, -8]]); q.fillStyle = '#d9c9a8'; q.fill(); q.beginPath(); q.moveTo(-88, 8); q.quadraticCurveTo(0, 22, 92, 2); q.quadraticCurveTo(58, 62, 0, 60); q.quadraticCurveTo(-62, 60, -88, 8); q.fillStyle = grad(q, 0, 4, 0, 60, '#b98250', '#6e4522'); q.fill(); q.strokeStyle = 'rgba(50,26,8,.55)'; q.lineWidth = 3; q.beginPath(); q.moveTo(-70, 30); q.quadraticCurveTo(0, 42, 72, 24); q.stroke(); q.fillStyle = '#3a200e'; q.font = '700 28px Georgia, serif'; q.textAlign = 'center'; q.fillText('В', -28, 38); }
+    else { q.strokeStyle = '#a87a34'; q.lineWidth = 15; box(q, -66, -52, 132, 104, 26); q.stroke(); q.strokeStyle = '#e8c578'; q.lineWidth = 4; box(q, -70, -56, 132, 104, 26); q.stroke(); q.strokeStyle = '#8d6326'; q.lineWidth = 9; q.beginPath(); q.moveTo(-66, 0); q.lineTo(74, 0); q.stroke(); q.fillStyle = '#d3a34e'; q.beginPath(); q.moveTo(-34, 12); q.quadraticCurveTo(-8, -40, 20, -16); q.lineTo(40, -22); q.lineTo(28, -6); q.quadraticCurveTo(16, 28, -34, 12); q.fill(); el(19, -13, 2.6, 2.6, '#3a240a'); el(-40, 30, 13, 7, 'rgba(70,150,120,.7)'); }
+    q.restore();
+  }
+  function findPic(id) { const c = mk('canvas', 'find'), q = (c.width = 440, c.height = 300, c.getContext('2d')); const l = q.createRadialGradient(220, 150, 10, 220, 150, 190); l.addColorStop(0, 'rgba(255,230,170,.35)'); l.addColorStop(1, 'rgba(255,230,170,0)'); q.fillStyle = l; q.fillRect(0, 0, 440, 300); q.translate(220, 150); findArt(q, id, 1.25); return c; }
+  const toWho = { b: 'Бране', z: 'Ждану', u: 'Умиле', o: 'Осипу', s: 'Сойке', g: 'Гордею', t: 'Тимке' };
+  function showFind(id, fresh_) {
+    const F_ = FINDS[id], x = G.finds.find((k) => k.id === id), el = place(F_.name, '', ''); el.append(findPic(id), mk('p', '', F_.text));
+    if (x && x.to) el.append(mk('p', 'muted', 'Подарено: ' + toWho[x.to] + '.'));
+    else if (G.step >= F_.at) el.append(btn('Подарить ' + toWho[F_.to], () => { $('#dPlace').close(); if ($('#dShelf').open) $('#dShelf').close(); x.to = F_.to; Snd.wood(); say('f_' + id); saveNow(); }, !fresh_));
+    else if (fresh_) el.append(mk('p', 'muted', 'Кому-нибудь в деревне это может что-то сказать.'));
+    el.append(btn(fresh_ ? 'На полку' : 'Назад', () => $('#dPlace').close(), fresh_)); saveNow();
+  }
+  function findShelf() {
+    const box_ = $('#finds'); box_.textContent = ''; if (!G.finds.length) return; box_.append(mk('h2', '', 'Находки')); const l = mk('div', 'finds');
+    for (const x of G.finds) { const b = mk('button', 'find'); b.type = 'button'; b.append(findPic(x.id), mk('div', '', FINDS[x.id].name)); if (x.to) b.append(mk('div', 'muted', 'у ' + { b: 'Браны', z: 'Ждана', u: 'Умилы', o: 'Осипа', s: 'Сойки', g: 'Гордея', t: 'Тимки' }[x.to])); b.onclick = () => { $('#dShelf').close(); showFind(x.id); }; l.append(b); } box_.append(l, mk('p', 'muted', `Найдено ${G.finds.length} из ${Object.keys(FINDS).length}.`));
+  }
+
   // ---------- выбор глыбы: две-три на выбор; пока не выбрали, глыбы те же ----------
   const known = () => Object.keys(ROCKS).filter((k) => !ROCKS[k].need || ROCKS[k].need());
   function offer() {
     const ks = known(); if (ks.length < 2) return; G.offer = G.offer.filter((o) => ks.includes(o.r));
-    if (G.offer.length < 2) { const last = G.fl.rock, l = ks.slice().sort((a, b) => (G.seen['r_' + a] ? 1 : 0) - (G.seen['r_' + b] ? 1 : 0) || (a === last ? 1 : 0) - (b === last ? 1 : 0) || Math.random() - .5).slice(0, 3); while (l.length < 3) l.push(ks[rnd(ks.length) | 0]); const t = ['', 'pure', 'tough', 'rich'].sort(() => Math.random() - .5); G.offer = l.map((r, i) => ({ r, o: G.seen['r_' + r] ? t[i] : '', seed: Math.random() * 1e9 | 0 })); save(); }
+    if (G.offer.length < 2) { const last = G.fl.rock, l = ks.slice().sort((a, b) => (G.seen['r_' + a] ? 1 : 0) - (G.seen['r_' + b] ? 1 : 0) || (a === last ? 1 : 0) - (b === last ? 1 : 0) || Math.random() - .5).slice(0, 3); while (l.length < 3) l.push(ks[rnd(ks.length) | 0]); const t = ['', 'pure', 'tough', 'rich'].sort(() => Math.random() - .5); const lone = l.filter((r) => Object.keys(FINDS).some((k) => FINDS[k].r === r && !G.finds.some((x) => x.id === k))), lucky = lone.length && Math.random() < .45 ? lone[rnd(lone.length) | 0] : ''; let one = 0;
+      G.offer = l.map((r, i) => ({ r, o: G.seen['r_' + r] ? t[i] : '', seed: Math.random() * 1e9 | 0, f: r === lucky && !one++ ? (() => { const s = Object.keys(FINDS).filter((k) => FINDS[k].r === r && !G.finds.some((x) => x.id === k)); return s[rnd(s.length) | 0]; })() : '' })); save(); }
     const el = place('Какую глыбу взять?', '', ''), box_ = mk('div', 'rocks');
-    for (const o of G.offer) { const R = ROCKS[o.r], T = TEMPER[o.o], b = mk('button', 'rock'), c = mk('canvas'), d = mk('div'); b.type = 'button'; rockArt(c, o); d.append(mk('b', '', R.name), mk('div', 'muted', R.where), ...(o.o ? [mk('div', '', '+ ' + T.good), mk('div', 'muted', '− ' + T.bad)] : [mk('div', '', R.how)])); b.append(c, d); b.onclick = () => { Snd.start(); $('#dPlace').close(); G.offer = []; G.seen['r_' + o.r] = 1; G.fl.rock = o.r; ST.mine.take(o); go('mine'); }; box_.append(b); }
+    for (const o of G.offer) { const R = ROCKS[o.r], T = TEMPER[o.o], b = mk('button', 'rock'), c = mk('canvas'), d = mk('div'); b.type = 'button'; rockArt(c, o); d.append(mk('b', '', R.name), mk('div', 'muted', R.where), ...(o.o ? [mk('div', '', '+ ' + T.good), mk('div', 'muted', '− ' + T.bad)] : [mk('div', '', R.how)]), ...(o.f ? [mk('div', 'spark', 'Что-то поблёскивает')] : [])); b.append(c, d); b.onclick = () => { Snd.start(); $('#dPlace').close(); G.offer = []; G.seen['r_' + o.r] = 1; G.fl.rock = o.r; ST.mine.take(o); go('mine'); }; box_.append(b); }
     el.append(box_); leave(el);
   }
   function rockArt(c, o) { // маленький портрет глыбы: форма, слои, мох
@@ -2196,6 +2478,8 @@
     q.fillStyle = grad(q, 0, 0, 0, 220, '#9fb4c4', '#e6edf1'); q.fillRect(0, 0, 220, 220); q.fillStyle = '#f6f9fa'; q.beginPath(); q.ellipse(110, 214, 170, 40, 0, 0, TAU); q.fill();
     const dot = (n) => { for (let i = 0; i < n; i++) { const x = 60 + r() * 100, y = 80 + r() * 90; el(x, y, 11, 8, 'rgba(150,80,40,.9)'); el(x - 3, y - 3, 4, 3, 'rgba(255,206,150,.9)'); if (o.o === 'pure') { q.strokeStyle = '#fff6d8'; q.lineWidth = 2.4; q.beginPath(); q.moveTo(x - 9, y - 9); q.lineTo(x + 3, y + 3); q.moveTo(x + 3, y - 9); q.lineTo(x - 9, y + 3); q.stroke(); } } }, n = o.o === 'rich' ? 5 : 2;
     if (o.r === 'slate') { q.save(); q.translate(110, 120); q.rotate((r() - .5) * .3); for (let i = 0; i < 6; i++) { const y = -76 + i * 25, a = r() * 14, b = r() * 14, k = .8 + r() * .35; poly(q, [[-84 + a, y], [84 - b, y], [80 - a, y + 23], [-80 + b, y + 23]]); q.fillStyle = rgb([92, 104, 122].map((v) => v * k)); q.fill(); q.fillStyle = 'rgba(255,255,255,.35)'; q.fillRect(-80 + a, y, 156 - a - b, 2); } q.restore(); dot(n); return; }
+    if (o.r === 'ice') { q.fillStyle = grad(q, 0, 0, 0, 220, '#0f2033', '#24506e'); q.fillRect(0, 0, 220, 220); poly(q, [[40, 70], [96, 36], [170, 50], [192, 120], [160, 186], [74, 192], [30, 140]]); q.fillStyle = grad(q, 40, 40, 180, 190, '#e2f5fc', '#8cc0da', '#3f7ea3'); q.fill(); dot(n + 1); q.strokeStyle = 'rgba(255,255,255,.9)'; q.lineWidth = 3; q.beginPath(); q.moveTo(170, 60); q.lineTo(150, 84); q.lineTo(156, 104); q.lineTo(132, 122); q.stroke(); poly(q, [[40, 70], [96, 36], [170, 50], [150, 76], [84, 84]]); q.fillStyle = 'rgba(255,255,255,.3)'; q.fill(); return; }
+    if (o.r === 'scree') { q.fillStyle = grad(q, 0, 170, 0, 220, '#8fc0d2', '#4f8aa4'); q.fillRect(0, 176, 220, 44); [4, 3, 2, 1].forEach((m, y) => { for (let i = 0; i < m; i++) { const c = [[142, 140, 136], [120, 126, 134], [156, 146, 130]][r() * 3 | 0], X = 110 + (i - (m - 1) / 2) * 48, Y = 170 - y * 38; el(X + 3, Y + 5, 27, 20, 'rgba(10,16,24,.4)'); q.fillStyle = grad(q, X - 20, Y - 20, X + 16, Y + 20, rgb(c.map((v) => v * 1.3)), rgb(c.map((v) => v * .7))); q.beginPath(); q.ellipse(X, Y, 27, 20, 0, 0, TAU); q.fill(); } }); dot(n); return; }
     const g_ = o.r === 'granite', pts = Array.from({ length: 11 }, (_, i) => { const a = i / 11 * TAU, R = 74 + r() * 20; return [110 + Math.cos(a) * R, 122 + Math.sin(a) * R * .92]; });
     poly(q, pts); q.fillStyle = g_ ? grad(q, 40, 40, 180, 200, '#c4a9a4', '#75605f') : grad(q, 40, 40, 180, 200, '#b4bcc8', '#5f6775'); q.fill(); q.save(); q.clip();
     for (let i = 0; i < (g_ ? 170 : 40); i++) { q.fillStyle = g_ ? ['rgba(40,30,32,.7)', 'rgba(255,240,230,.7)', 'rgba(130,70,66,.6)'][i % 3] : 'rgba(255,255,255,.2)'; q.fillRect(r() * 220, r() * 220, 2 + r() * 3, 2 + r() * 2); }
@@ -2211,7 +2495,7 @@
   function askAnew() {
     if ($('#dSet').open) $('#dSet').close();
     const el = place('Начать с начала?', '', 'Ивор снова постучит к Бране с одним отцовским молотом. Сотрётся всё:');
-    for (const x of ['вещи на полке, особенные тоже', 'руда, слитки, уголь, тигли', 'деньги и долг', 'задания, разговоры и заказы', 'инструменты и покупки']) el.append(mk('p', 'muted', '• ' + x));
+    for (const x of ['вещи на полке, особенные тоже', 'находки', 'руда, слитки, уголь, тигли', 'деньги и долг', 'задания, разговоры и заказы', 'инструменты и покупки']) el.append(mk('p', 'muted', '• ' + x));
     el.append(mk('p', '', 'Вернуть будет нельзя. Звук и свет останутся как были.'), btn('Стереть и начать', anew), btn('Оставить как есть', () => $('#dPlace').close(), true));
   }
   function offerAnew() { // один раз, по первому касанию в деревне, ничего не стирая
@@ -2604,7 +2888,7 @@
   // палец на экране или открыто окно — не обновляться; незаконченное дело сохраняется целиком и продолжится в новой версии
   window.appBusy = window.appBusy || (() => fingers.size > 0 || !!document.querySelector('dialog[open]'));
   window.appScreen = window.appScreen || { save: () => { saveNow(); return { st: G.st }; }, restore: (s) => { if (s && ST[s.st]) go(s.st); } };
-  window.__game = { offer, Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
+  window.__game = { showFind, FINDS, offer, Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
 
   // ---------- обновление в фоне ----------
   // Новую версию скачивает sw.js, пока приложением пользуются: ничего не показываем и не перезагружаем под пальцами.
