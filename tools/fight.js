@@ -78,6 +78,6 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     run('b', 744, 1133, true, { bot: 'bash', shots: 1, breaks: 1, weapon: { k: 'knife', q: .92, h: .85, f: .27, w: .24, n: 'Ледорез' }, spears: [{ q: .5 }, { q: .5 }, { q: .5 }], a: ['А волков обязательно бить?', 'Куда вы дальше?', 'Вы за меня волновались?', 'Вы ведь не знали, что заметёт.'] }),
     run('c', 375, 640, false, { bot: 'think', spears: [{ q: .3 }, { q: .3 }, { q: .3 }], a: ['Я могу пойти с вами.', 'Куда вы дальше?'] }), many()]);
   for (const r of [a, b, c, d]) r.out.forEach(([k, w]) => ok(k, w));
-  const has = (r, t) => r.heard.includes(t); ok(has(a, 'Сапоги другие') && !has(b, 'Сапоги другие') && has(b, 'Хочу видеть, как вы их отгоните') && has(a, 'Гнётся!') && has(b, 'приноровлюсь') && has(a, 'ждала ли я Веслава так же') && !has(b, 'ждала ли я Веслава так же') && has(b, 'Не бросай. Заваришь'), 'помнят ответы, наконечники и обломок');
+  const has = (r, t) => r.heard.includes(t); ok(has(a, 'Сапоги другие') && !has(b, 'Сапоги другие') && has(b, 'Хочу поглядеть, как вы их отгоните') && has(a, 'Гнётся!') && has(b, 'приноровлюсь') && has(a, 'так же ли я ждала Веслава') && !has(b, 'так же ли я ждала Веслава') && has(b, 'Не вздумай выбросить. Заваришь'), 'помнят ответы, наконечники и обломок');
   await browser.close(); server.close(); console.log(fails ? `\nНе прошло: ${fails}` : '\nПройдено'); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(String(e.stack).split('\n').slice(-14).join('\n')); process.exit(1); });

@@ -50,7 +50,7 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     ok(o.water.n && o.oil.n && o.snow.n && o.water.h > .7 && o.oil.f > .7 && !o.water.crack, 'безупречная вещь получает имя: ' + [o.water.n, o.oil.n, o.snow.n].join(', '));
     ok(o.snowbad.b === 1 && !o.snowbad.n && o.snowbad.q < o.snow.q, 'не повернули в снегу — повело');
     ok(o.hot.crack && !o.hot.n && o.hot.q <= .4 && /Переплавить/.test(o.hot.text), 'слишком яркая в воде — трещина, вещь осталась');
-    ok(!o.near.n && /Почти особенный/.test(o.near.text), 'не хватило одного — сказано чего');
+    ok(!o.near.n && /Ещё бы чуть-чуть/.test(o.near.text), 'не хватило одного — сказано чего');
     ok(o.cold.h < o.water.h - .15, 'остывшая не закалилась');
     const stress = await E("(() => { B.take('axe'); B.full(); while (__game.ST.forge.dbg.F.T > .4) B.wait(.05); for (let i = 0; i < 7; i++) { B.tap(10, 0); B.wait(.3); } const a = B.f().F.str; __game.draw(); return a; })()"); await shot(page, 'hair');
     const eased = await E("(B.heat(.95), B.f().F.str)"); ok(stress > .9 && eased < stress, `удары по холодному копят напряжение (${stress.toFixed(2)}), прогрев снимает (${eased.toFixed(2)})`);

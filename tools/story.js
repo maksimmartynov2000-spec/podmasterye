@@ -77,11 +77,18 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     await spot('board'); await shot('board'); await close(); const o = await G('G.orders[0]'); await make(o.k, .95, { h: .8, f: .8, w: { light: .2, heavy: .8 }[o.t] || .5 }); await spot('board'); await page.click('.order .thing');
     log(await G(`G.done === 1 && G.debt === ${Math.max(0, 14 - o.pay)} && G.money === ${Math.max(0, o.pay - 14)} && G.orders.length === 2`), `заказ сдан, ${o.pay} медяков, долг вычтен`); await close();
     // дневник
-    await page.click('#acts .btn'); await shot('diary'); await page.click('#pIn .btn >> nth=0'); log((await page.textContent('#pIn')).includes('Дверь закрывай. Не лето.'), 'разговор можно перечитать'); await close();
+    await page.click('#acts .btn'); await shot('diary'); await page.click('#pIn .btn >> nth=0'); log((await page.textContent('#pIn')).includes('Дверь-то закрывай, не май месяц'), 'разговор можно перечитать'); await close();
     log(!errs.length, 'без ошибок ' + errs.slice(0, 3).join('; '));
     await ctx.close(); return { out, all: heard.join('\n') };
   }
 
+  async function words() {
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 720 }, serviceWorkers: 'block' }), s = JSON.parse(fs.readFileSync(path.join(__dirname, 'saves.json'), 'utf8')).find((x) => x['что'].startsWith('версия 18: прежние слова'))['данные'];
+    await ctx.addInitScript((d) => { for (const k in d) localStorage.setItem('app-' + location.pathname.replace(/[^a-z0-9]+/gi, '-') + ':' + k, JSON.stringify(d[k])); }, s); const p = await ctx.newPage(); await p.goto(url); await p.waitForTimeout(250);
+    const out = await p.evaluate(() => { const { G, Voice, flat } = __game, T = G.talk, said = (id, w, t) => flat(id).some((x) => x[0] === w && x[1] === t) && Voice.has(id, w, t); const now = T.log.every((x) => said('knife', x[0], x[1])) && said('knife', 'b', T.q[0][1]) && said('knife', 'b', T.q[1].then[0][1]);
+      document.querySelector('#tFace').click(); document.querySelector('#tFace').click(); const memo = document.querySelector('#tLog').innerText.includes('Поглядел бы сейчас на тебя отец'); const r = G.read[0].log; return [now && memo, r.slice(0, 9).every((x) => typeof x === 'number'), Array.isArray(r[9])]; });
+    return { p, out };
+  }
   async function legacy() { // у владельца игра уже шла: вещи на полке, сюжет ещё не начинался
     const out = [], ctx = await browser.newContext({ viewport: { width: 393, height: 720 }, serviceWorkers: 'block' });
     const s = JSON.parse(fs.readFileSync(path.join(__dirname, 'saves.json'), 'utf8')).find((x) => /^версия 4/.test(x['что']))['данные'];
@@ -108,7 +115,9 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     play('b', ['Простите. Перевал замело, мне бы переночевать.', 'Теперь мой.', 'Я могу отработать ночлег.', 'Что дальше?', 'Сделаю, как получится. Я только учусь.', 'Пойду расскажу Бране.', 'А если выйдет плохой?', 'Я и ножи пока с трудом делаю.'], .3, true),
     legacy()]);
   for (const r of [a, b, c]) r.out.forEach(([k, w]) => ok(k, w));
-  const mem = { 'Отец твой посмотрел бы': [1, 0], '«Теперь мой». Это ты про молот': [0, 1], 'Обещал хороший. Хороший и есть': [1, 0], 'Не обманул': [0, 1], 'парень честный': [0, 1], 'ты ей сказал, что на свет': [1, 0], 'Про взгляд я предупреждала': [0, 1], 'Ты про колокол спрашивал': [1, 0], 'сказал, что зашёл на свет': [1, 0], 'Ты просился переночевать': [0, 1], 'Он сказал, вы не похвалите': [0, 1], 'Ты хотел второй нож': [1, 0] };
+  { // дневник и незаконченный разговор из версии 18: те же реплики, но нынешними словами
+    const { p: page, out } = await words(); ok(out[0] && out[1] && out[2], 'прежний дневник и разговор — новыми словами, с голосом ' + JSON.stringify(out)); await page.close(); }
+  const mem = { 'Поглядел бы сейчас на тебя отец': [1, 0], 'Ты про молот в первый вечер сказал': [0, 1], 'Обещал ты хороший, и вышел хороший': [1, 0], 'Зато не обманул': [0, 1], 'парень честный': [0, 1], 'ты ей сказал, что на свет': [1, 0], 'Про взгляд я тебя честно предупреждала': [0, 1], 'Ты вот про колокол спрашивал': [1, 0], 'ты сказал, что на свет зашёл': [1, 0], 'Ты ведь просился переночевать': [0, 1], 'сказал, что вы меня не похвалите': [0, 1], 'Ты вроде хотел второй нож': [1, 0] };
   const low = (t) => t.toLowerCase(), miss = Object.entries(mem).filter(([t, [x, y]]) => low(a.all).includes(low(t)) !== !!x || low(b.all).includes(low(t)) !== !!y).map((e) => e[0]);
   ok(!miss.length, 'сказанное вспоминают, и только то, что было сказано' + (miss.length ? ' — не так: ' + miss.join('; ') : ''));
   await browser.close(); server.close(); console.log(fails ? `\nНе прошло: ${fails}` : '\nПройдено'); process.exit(fails ? 1 : 0);
