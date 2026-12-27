@@ -45,12 +45,17 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     const drawn = () => page.evaluate(() => { const c = document.querySelector('.pick canvas'), q = c.getContext('2d'), a = (x, y) => q.getImageData(x, y, 1, 1).data[3]; return a(360, 200) > 200 && a(30, 30) < 10 && a(650, 370) < 10 && a(340, 14) < 10; });
     const G = (f) => page.evaluate(`(({ G }) => ${f})(__game)`);
     const close = () => page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+    log(await G('![G.ore, G.ing, G.things, G.read].some((x) => x.length) && !G.money && !G.coal && !G.cruc && !Object.keys(G.up).length'), 'новая игра: ни металла, ни денег, ни вещей');
     await talk('meet');
+    const tabs = () => page.evaluate(() => [...document.querySelectorAll('#nav > button')].filter((b) => b.offsetParent).map((b) => b.dataset.st).join());
+    log(await tabs() === 'village,forge', 'пока Брана не рассказала, добычи и плавки нет'); await spot('z'); log(await page.isHidden('#dPlace') && await page.isHidden('#talk'), 'к незнакомым рано'); await spot('o'); log(await page.isHidden('#dPlace'), 'лавка тоже закрыта');
+    await page.evaluate(() => { __game.go('forge'); __game.draw(); }); log(!(await page.textContent('#acts')).trim(), 'слиток Браны — только на нож');
+    await page.evaluate(() => { __game.G.ing = []; __game.draw(); }); await page.waitForTimeout(60); log((await page.textContent('#acts')).trim() === 'В деревню', 'металла нет — дорога в деревню, а не за рудой'); await spot('b'); await page.click('text=Взять ещё слиток');
     log(await G('G.step === 1 && G.ing.length === 1') && await page.evaluate(() => __game.ST.forge.dbg.F.k) === 'knife', 'после знакомства — слиток и нож в работе');
     await shot('village');
     await spot('b'); log(await page.evaluate(() => /Ждёт: нож/.test(document.querySelector('#pIn').textContent)), 'без ножа Брана ждёт'); await close();
-    await make('knife', q); await spot('b'); await page.click('.pick .thing'); await talk('knife');
-    log(await G('G.step === 2 && G.coal === 3 && G.cruc === 1 && !G.things.length'), 'нож отдан, получены уголь и тигель');
+    await make('knife', q); await spot('b'); await page.click('.pick .thing'); await talk('knife'); log(await tabs() === 'village,mine,smelt,forge' && await G('!G.ore.length && !G.ing.filter((x) => x.q !== .76).length'), 'после ножа открылись добыча и плавка, руды нет');
+    await G('(G.ing.length = 0, 1)'); log(await G('G.step === 2 && G.coal === 3 && G.cruc === 1 && !G.things.length'), 'нож отдан, получены уголь и тигель');
     await spot('z'); await talk('axe1'); await make('axe', q); await spot('z'); await shot('give'); log(await drawn(), 'в окне «Отдать» нарисована сама вещь'); await page.click('.pick .thing'); await talk('axe2');
     const m1 = await G('G.money'); log(m1 === (q > .62 ? 20 : 10), `топор: ${m1} медяков`);
     await spot('b'); await talk('after'); await spot('u'); await talk('clea1'); await make('cleaver', q); await spot('u'); await page.click('.pick .thing'); await talk('clea2');
@@ -86,7 +91,15 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     await page.evaluate(() => { const { G } = __game; G.step = 8; for (let i = 0; i < 45; i++) G.things.unshift({ k: 'axe', m: 'iron', q: .5, s: '' }); __game.saveNow(); }); await page.reload(); await page.waitForTimeout(200);
     out.push([await page.evaluate(() => { const { G, ST } = __game; const k = G.things.filter((t) => t.keep).length; return k === 1 && G.coal === 2 && G.cruc === 1; }), 'прежняя вещь на полке, помечена как своя; уголь и тигель есть']);
     const p = await page.evaluate(() => { const { V, ST, go } = __game; go('village'); const s = ST.village.dbg.SPOTS.find((k) => k.id === 'o'); return [V.cx + s.x * V.s, V.cy + (s.y - 20) * V.s]; }); await page.mouse.click(...p); await page.waitForTimeout(80);
+    out.push([(await page.textContent('#pIn')).includes('Продолжить как есть') && await page.evaluate(() => __game.G.things.length === 46), 'прежней игре предлагают чистое начало, ничего не стирая']); await page.screenshot({ path: path.join(WORK, 's-offer.png') });
+    await page.click('text=Продолжить как есть'); await page.mouse.click(...p); await page.waitForTimeout(80);
     out.push([await page.evaluate(() => document.querySelectorAll('.pick .thing').length === 45 && !/Нож/.test(document.querySelector('.pick').textContent)), 'прежние вещи Осипу не предлагаются']);
+    // начать с начала: из настроек, с подтверждением
+    await page.evaluate(() => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.querySelector('[data-theme-set=dark]').click(); }); await page.click('#bSet'); await page.click('#bAnew'); await page.screenshot({ path: path.join(WORK, 's-anew.png') });
+    await page.click('text=Оставить как есть'); out.push([await page.evaluate(() => __game.G.things.length === 46), 'передумали — всё на месте']);
+    await page.click('#bSet'); await page.click('#bAnew'); await page.click('text=Стереть и начать'); await page.waitForTimeout(80);
+    const clean = () => page.evaluate(() => { const { G, ST } = __game; return ![G.ore, G.ing, G.things, G.read, G.orders, G.band].some((x) => x.length) && !G.money && !G.coal && !G.cruc && !G.made && !G.step && !Object.keys(G.up).length && ST.forge.idle() && !ST.smelt.dbg.W.on && G.talk.id === 'meet' && document.documentElement.dataset.theme === 'dark'; });
+    out.push([await clean(), 'начали с начала: пусто всё, знакомство с Браной, свет остался как был']); await page.reload(); await page.waitForTimeout(200); out.push([await clean(), 'и после перезапуска так же']);
     await ctx.close(); return { out };
   }
 
