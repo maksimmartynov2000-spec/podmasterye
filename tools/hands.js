@@ -92,3 +92,13 @@ module.exports.prep = () => {
     B.wait(.6); const p = __game.G.alch.prep[k] || { n: 0, q: 0 }, m = p.n - was.n; return { sec: +(B.t - t0).toFixed(1), n: m, q: m > 0 ? +((p.q * p.n - was.q * was.n) / m).toFixed(2) : 0, end: !ST.prep.busy() };
   };
 };
+// опыт: careful — сыпать всё медленнее, остановиться на переломе, капать по примете; rough — сыпать до упора
+module.exports.exp = () => {
+  const { ST, MIX } = __game, B = window.B, d = () => ST.exp.dbg;
+  B.mix = (a, b, mode = 'careful') => {
+    const t0 = B.t; ST.exp.start(a, b); const w = d().W, [X, Y] = d().VI, ok = mode === 'careful'; let n = 0, y = Y; B.down(X, Y);
+    while (w.ph === 'pour' && n++ < 1500) { const r = d().R(), want = ok ? (r > .93 ? 0 : w.kick > .5 ? 0 : r > .7 ? 26 : 50) : mode === 'early' ? (r > .76 ? 0 : 40) : 92; y += Math.max(-9, Math.min(9, Y + want - y)); B.move(X, y); B.wait(.03); if (r > (ok ? .93 : mode === 'early' ? .76 : 9)) { B.up(); B.wait(.3); B.tap(...d().FL); break; } }
+    B.up(); B.wait(.2); if (w.ph === 'test') { const order = ok ? [MIX[w.k].t] : ['candle', 'mug', 'nail']; for (const k of order) { if (w.ph !== 'test') break; const t = d().TX.find((x) => x[0] === k); B.down(60, 20); B.move((60 + t[1]) / 2, 100); B.wait(.05); B.move(t[1], t[2] - 10); B.wait(.05); B.up(); B.wait(.4); } }
+    const r = { sec: +(B.t - t0).toFixed(1), ph: w.ph, q: w.q, right: !!(d().act && d().act.ok), left: w.left }; B.wait(2.4); return r;
+  };
+};

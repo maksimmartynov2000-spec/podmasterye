@@ -3317,5 +3317,101 @@
    "#hint": "Опускайте пучки к жару и поднимайте, если дымят",
    "#cHerb": "1"
   }
+ },
+ {
+  "что": "Версия 23: посреди опыта, второй порошок насыпан наполовину",
+  "данные": {
+   "game": {
+    "v": 1,
+    "st": "exp",
+    "ore": [],
+    "ing": [],
+    "things": [],
+    "made": 0,
+    "seen": {},
+    "step": 23,
+    "fl": {},
+    "talk": null,
+    "read": [],
+    "money": 0,
+    "debt": 0,
+    "coal": 0,
+    "cruc": 0,
+    "up": {},
+    "orders": [],
+    "lastOrder": -1,
+    "done": 0,
+    "sold": null,
+    "hm": 0,
+    "names": {},
+    "unl": 999,
+    "band": [],
+    "fight": null,
+    "fix": null,
+    "uid": 0,
+    "hunts": 0,
+    "cu": 0,
+    "tin": 0,
+    "bell": null,
+    "deeds": 0,
+    "unlD": 0,
+    "bag": {
+     "spruce": 0,
+     "stone": 0,
+     "thick": 0,
+     "thin": 0,
+     "sand": 0,
+     "lime": 0
+    },
+    "use": {
+     "coal": "birch",
+     "pot": "clay"
+    },
+    "hand": 0,
+    "vein": {},
+    "alch": {
+     "got": 0,
+     "nose": 0,
+     "herb": {},
+     "care": 0,
+     "prep": {
+      "leaf": {
+       "n": 1,
+       "q": 0.9
+      },
+      "salt": {
+       "n": 1,
+       "q": 0.9
+      }
+     },
+     "know": {
+      "root+resin": 0.9
+     },
+     "wit": 0
+    },
+    "finds": [],
+    "wedge": null,
+    "offer": [],
+    "open": 0,
+    "asked8": 1
+   },
+   "work": {
+    "exp": {
+     "k": "leaf+salt",
+     "a": "leaf",
+     "b": "salt",
+     "u": 0.3,
+     "turn": 0.8,
+     "kick": 0,
+     "ph": "pour",
+     "q": 0,
+     "left": 0,
+     "tried": []
+    }
+   }
+  },
+  "видно": {
+   "#hint": "Тяните склянку вниз: чем ниже, тем сильнее сыплет"
+  }
  }
 ]
