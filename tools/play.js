@@ -31,15 +31,17 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     B.pour = () => { let n = 0; while (ST.smelt.dbg.W.ph === 'pour' && n++ < 4000) { const w = ST.smelt.dbg.W; if (w.fill < .84) { if (!B.h) { B.down(0, 0); B.h = 1; } } else if (B.h) { B.up(); B.h = 0; } if (w.fill >= .84 && w.fill < .9 && !ST.smelt.dbg.flow) { B.down(0, 0); for (let i = 0; i < 200 && !ST.smelt.dbg.flow; i++) B.wait(.02); B.wait(.1); B.up(); B.wait(.8); } B.wait(.03); } if (B.h) B.up(); B.h = 0; };
     B.heat = (to) => { B.down(0, -190); let n = 0; while (ST.forge.dbg.F.T < to && n++ < 600) B.wait(.02); B.up(); B.wait(.35); return n; };
     B.forge = (max) => {
-      let n = 0, heats = 0;
+      let n = 0, heats = 0, worst = 0;
       while (!(ST.forge.dbg.cover > .92) && n < max) {
         const f = ST.forge.dbg; if (f.F.T < .52) { B.heat(.92); heats++; continue; }
         // бить туда, где лишний металл ближе всего к пустому месту контура
         const need = [], extra = []; for (let i = 0; i < f.t.length; i += 3) { const x = i % f.GW, y = i / f.GW | 0; if (f.mask[i] > .5 && f.t[i] < .45) need.push([x, y]); else if (f.t[i] > (f.mask[i] > .5 ? 1.12 : .4)) extra.push([x, y, f.t[i]]); }
         if (!need.length || !extra.length) break;
         let b = null, bd = 1e9; for (const e of extra) for (let j = 0; j < need.length; j += 4) { const d = Math.hypot(e[0] - need[j][0], e[1] - need[j][1]) - e[2] * 4 + Math.random() * 3; if (d < bd) { bd = d; b = e; } }
+        worst = Math.max(worst, f.over);
         B.tap((b[0] + .5 - f.GW / 2) * f.CELL, (b[1] + .5 - f.GH / 2) * f.CELL); B.wait(.38); n++;
       }
+      B.worst = worst;
       return [n, heats, +ST.forge.dbg.cover.toFixed(3), +ST.forge.dbg.over.toFixed(3)];
     };
   });
@@ -71,13 +73,33 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
       ok(before === after, `открыли заново посреди ковки — заготовка та же (${before} / ${after})`);
     }
     const f = await run('forge', 200), kind = await D('__game.ST.forge.dbg.F.k');
-    ok(f.r[2] >= .9, `ковка (${kind}): ударов ${f.r[0]}, нагревов ${f.r[1]}, контур ${f.r[2]}, лишнее ${f.r[3]}, ${f.sec} с`);
+    ok(f.r[2] >= .9, `ковка (${kind}): ударов ${f.r[0]}, нагревов ${f.r[1]}, контур ${f.r[2]}, лишнее ${f.r[3]} (в худший миг ${await D('+B.worst.toFixed(3)')}), ${f.sec} с`);
     if (i === 1) await shot('p9-forged');
     await run('heat', .84); await D('for (let i = 0; i < 400 && __game.ST.forge.dbg.F.T > .72; i++) B.wait(.02); B.down(0,190); B.wait(.8); __game.draw()'); if (i === 1) await shot('p10-quench');
     await D('B.up(); B.wait(1.5); __game.draw()'); await page.waitForTimeout(80);
     ok(await page.isVisible('#dRes'), 'вещь: ' + (await page.textContent('#res h2')) + ', ' + (await page.textContent('#res p')) + ', ' + await D('__game.G.things[0].q')); await shot('thing-' + kind);
     await D("document.querySelector('#dRes').close(); __game.ST.mine.dbg.M.done && __game.go('mine'), __game.ST.mine.step(1), __game.ST.mine.acts().find((a) => a.label === 'Новая глыба').fn(); B.wait(1)");
   }
+  // ковка наугад: металл должен сам вылезти за контур, а удары по краю — загнать его обратно
+  await D("__game.G.ing.push({ m: 'iron', q: .9 }); __game.go('forge'); B.heat(.92)");
+  const over = await page.evaluate(() => {
+    const f = () => ST_.dbg, ST_ = __game.ST.forge, hit = (k) => { if (f().F.T < .6) B.heat(.92); B.tap((k % f().GW + .5 - f().GW / 2) * f().CELL, ((k / f().GW | 0) + .5 - f().GH / 2) * f().CELL); B.wait(.3); };
+    const pick = (ok) => { const a = []; f().t.forEach((v, k) => { if (ok(v, f().mask[k])) a.push(k); }); return a[Math.random() * a.length | 0]; };
+    for (let i = 0; i < 45; i++) hit(pick((v) => v > .8));
+    const a = f().over; __game.draw();
+    return a;
+  });
+  await shot('p13-over');
+  const back = await page.evaluate(() => { const F = () => __game.ST.forge.dbg; for (let i = 0; i < 25; i++) { const a = []; F().t.forEach((v, k) => { if (v > .45 && F().mask[k] < .3) a.push(k); }); if (!a.length) break; if (F().F.T < .6) B.heat(.92); const k = a[Math.random() * a.length | 0]; B.tap((k % F().GW + .5 - F().GW / 2) * F().CELL, ((k / F().GW | 0) + .5 - F().GH / 2) * F().CELL); B.wait(.3); } __game.draw(); return F().over; });
+  await shot('p14-tuck');
+  ok(over > .08 && back < over * .6, `ковка наугад: за контуром ${over.toFixed(3)}, подбили край — ${back.toFixed(3)}`);
+  await D("__game.G.ing.length = 0; __game.G.ore.length = 0; __game.go('smelt')");
+  // iPhone сообщает отступ под нижнюю полоску уже после запуска: кнопки не должны заехать под панель
+  await D("document.querySelector('#nav').style.paddingBottom = '40px'"); await page.waitForTimeout(150);
+  const gap = await D("document.querySelector('#nav').getBoundingClientRect().top - document.querySelector('#acts .btn').getBoundingClientRect().bottom");
+  const land = await D("__game.V.cy + __game.V.land * __game.V.s - document.querySelector('#nav').getBoundingClientRect().top");
+  ok(gap >= 10 && Math.abs(land) < 1, `панель выросла после запуска — кнопки над ней (${gap.toFixed(0)} px), поле подвинулось`);
+  await shot('p15-acts'); await D("document.querySelector('#nav').style.paddingBottom = ''");
   await page.click('#bShelf'); await page.waitForTimeout(100); await shot('p11-shelf'); await D("document.querySelector('#dShelf').close()");
   await page.click('#bSet'); await page.waitForTimeout(100); await shot('p12-set');
   ok(!errs.length, 'без ошибок ' + errs.slice(0, 3).join('; '));
