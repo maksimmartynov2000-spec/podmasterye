@@ -27,9 +27,10 @@ const putPage = (app, n) => site.set(app, PAGE.replace(RX_META, (_, a) => a + V(
 const putSw = (app, n, more = []) => site.set(app + 'sw.js', SW.replace(RX_BUILD, (_, a) => a + V(n)).replace(RX_FILES, () => 'const FILES = ' + JSON.stringify([...FILES, ...more]) + ';'));
 const put = (app, n, more) => {
   for (const f of FILES) if (f !== './' && fs.existsSync(path.join(ROOT, f))) site.set(app + f, fs.readFileSync(path.join(ROOT, f)));
+  for (const f of fs.existsSync(path.join(ROOT, 'golos')) ? fs.readdirSync(path.join(ROOT, 'golos')) : []) site.set(app + 'golos/' + f, fs.readFileSync(path.join(ROOT, 'golos', f)));
   putPage(app, n); putSw(app, n, more);
 };
-const TYPES = { js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', json: 'application/json', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8' };
+const TYPES = { m4a: 'audio/mp4', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', json: 'application/json', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8' };
 const server = http.createServer(async (req, res) => {
   if (slow && req.url.includes('?v=')) await new Promise((r) => setTimeout(r, slow));
   if (down) { req.socket.destroy(); return; }
@@ -52,7 +53,9 @@ const ok = (cond, what) => { console.log((cond ? '  ✓ ' : '  ✗ ') + what); i
   console.log('Файлы:');
   const repo = execFileSync('git', ['-c', 'core.quotePath=false', 'ls-files', '-co', '--exclude-standard', '-z'], { cwd: ROOT, encoding: 'utf8' })
     .split('\0').filter((f) => f && fs.existsSync(path.join(ROOT, f)) && !NOT_SITE.some((rx) => rx.test(f)));
-  const lost = repo.filter((f) => !FILES.includes(f === 'index.html' ? './' : f));
+  const said = new Set([...PAGE.matchAll(/"(golos\/[\w-]+\.m4a)"/g)].map((m) => m[1])), sound = repo.filter((f) => f.startsWith('golos/')); // голоса живут отдельно от версии, их список — в самой странице
+  ok(sound.length === said.size && sound.every((f) => said.has(f)), `голоса на месте: ${sound.length} из ${said.size}`);
+  const lost = repo.filter((f) => !f.startsWith('golos/') && !FILES.includes(f === 'index.html' ? './' : f));
   const extra = FILES.filter((f) => f !== './' && !repo.includes(f));
   ok(lost.length === 0, 'все файлы сайта есть в списке FILES в sw.js' + (lost.length ? ' — нет: ' + lost.join(', ') : ''));
   ok(extra.length === 0, 'в списке FILES нет лишнего' + (extra.length ? ' — лишние: ' + extra.join(', ') : ''));
@@ -135,7 +138,7 @@ const ok = (cond, what) => { console.log((cond ? '  ✓ ' : '  ✗ ') + what); i
   const build = (page) => page.evaluate(() => window.__upd.build);
   const found = (page) => page.evaluate(() => window.__upd.found);
   const same = (page) => page.evaluate(() => window.__same === true);
-  const caches_ = (page) => page.evaluate(async () => (await caches.keys()).sort());
+  const caches_ = (page) => page.evaluate(async () => (await caches.keys()).filter((k) => !k.endsWith(':golos')).sort());
   const check = (page) => page.evaluate(() => window.__upd.check());
   const till = (page, key, v) => page.waitForFunction(([k, v]) => window.__upd && window.__upd[k] === v, [key, v], { timeout: 6000 }).then(() => true, () => false);
   const vis = async (page, state) => {
