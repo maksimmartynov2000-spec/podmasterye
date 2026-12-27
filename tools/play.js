@@ -28,7 +28,8 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     B.mine = (max, mode = 'careful') => {
       const m = ST.mine; let n = 0; const tool = (k) => { if (m.dbg.M.tool !== k) { B.tap(m.dbg.TOOLS[k].x, m.dbg.TOOLS[k].y); B.wait(.4); } };
       while (!m.dbg.M.done && n < max) {
-        const { C, CX, CY, crust, cut } = m.dbg, o = C.filter((c) => c.ore && !c.gone).sort((a, b) => crust(a) - crust(b))[0]; if (!o) break;
+        if (m.dbg.fSeen()) { const [x, y] = m.dbg.fAt(); B.tap(m.dbg.CX + x, m.dbg.CY + y); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); B.wait(.3); n++; continue; } // находка
+        const { C, CX, CY, crust, cut } = m.dbg, o = C.filter((c) => c.ore && !c.gone).sort((a, b) => crust(a) - crust(b))[0]; if (!o) { const a = m.acts().find((a) => a.label === 'Оставить'); if (a) { a.fn(); B.wait(1); } break; }
         let x = o.x, y = o.y;
         if (mode === 'careful') {
           if (crust(o) > 1.05) tool('pick'); else { tool('chisel'); if (!crust(o)) { const k = o.edges.findIndex((e, i) => cut(o, i) < 1), p = o.edges[k].p; x = (p[0][0] + p[3][0]) / 2; y = (p[0][1] + p[3][1]) / 2; } }

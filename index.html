@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-27·acfc0bfd">
-<meta name="app-version" content="10">
+<meta name="app-build" content="2026-12-27·ffe62395">
+<meta name="app-version" content="11">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#a9bccb" media="(prefers-color-scheme: light)">
@@ -104,6 +104,10 @@
   .rocks { display: grid; gap: 12px; margin-bottom: 14px; }
   .rock { display: flex; gap: 14px; align-items: center; text-align: left; font: inherit; font-size: 17px; line-height: 1.3; color: inherit; background: none; border: 1px solid var(--line); border-radius: 18px; padding: 10px; }
   .rock canvas { width: 104px; height: 104px; flex: none; border-radius: 14px; }
+  h3 { font-size: 18px; margin: 14px 0 6px; }
+  .way { display: block; width: 100%; font: inherit; font-size: 17px; line-height: 1.3; text-align: left; color: inherit; background: none; border: 2px solid var(--line); border-radius: 14px; padding: 10px 14px; margin: 0 0 8px; }
+  .way[aria-pressed="true"] { border-color: var(--accent); }
+  .way:disabled { opacity: .5; }
   .rock b { font-size: 19px; }
   .spark { font-weight: 700; color: var(--accent); }
   .finds { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin: 4px 0 16px; }
@@ -216,6 +220,23 @@
     iron: { name: 'железо', ore: [176, 104, 66], shine: [255, 196, 138], lo: .62, hi: .80, quench: [.60, .80] }
   };
   const forgeable = () => Object.keys(THINGS).filter((k) => k !== 'wedge' || G.up.slate); // клин — после разговора со Жданом
+  // уголь: up — как греет с одного нажатия, cool — как быстро гаснет, fast — как быстро плавит, dirt — сколько сажи идёт в металл
+  const FUEL = {
+    birch: { name: 'Берёзовый', cost: 4, up: 1, cool: 1, fast: 1, dirt: 0, plus: 'горит ровно', minus: 'плавит дольше других' },
+    spruce: { name: 'Еловый', cost: 3, up: 1.35, cool: 1.5, fast: 1.3, dirt: 0, need: 'coal', plus: 'разгорается мигом, плавит быстро', minus: 'мигом и гаснет, жар скачет' },
+    stone: { name: 'Каменный', cost: 6, up: 1.1, cool: .55, fast: 1.45, dirt: .006, need: 'coal', plus: 'жаркий, долго держит', minus: 'коптит: в металле больше грязи' }
+  };
+  // тигли: clay — крепость, up — как быстро греется, cool — как быстро стынет, out — как легко выходит грязь
+  const POTS = {
+    clay: { name: 'Глиняный', cost: 10, clay: 1, up: 1, cool: 1, fast: 1, out: 1, d: 0, c: ['#4a4040', '#3b3234'], plus: 'обычный, без причуд', minus: 'долго на грани не выстоит' },
+    thick: { name: 'Толстый', cost: 18, clay: 1.8, up: .8, cool: .75, fast: .8, out: .85, d: 8, c: ['#5a4336', '#46332a'], need: 'pots', plus: 'терпит жар почти вдвое дольше', minus: 'греется медленно' },
+    thin: { name: 'Тонкий', cost: 7, clay: .62, up: 1.2, cool: 1.25, fast: 1.35, out: 1.4, d: -5, c: ['#8b7566', '#6d5a4f'], need: 'pots', plus: 'плавит быстро, грязь выходит легко', minus: 'лопается рано' }
+  };
+  // добавки: бросают щепотью в расплав; больше двух — вредят
+  const ADDS = {
+    sand: { name: 'Песок', cost: 3, n: 3, plus: 'сгоняет шлак в один ком', minus: 'студит; лишний остаётся в металле' },
+    lime: { name: 'Известь', cost: 5, n: 3, plus: 'вытягивает грязь из металла', minus: 'разъедает тигель' }
+  };
   const ORE_NEED = 4; // кусков руды на один слиток
   // контур в точках: x −165…165, y −90…90; рукоять рисуется отдельно; pow — как легко поддаётся молоту (обычно 1)
   const THINGS = {
@@ -227,6 +248,9 @@
   };
   const GRADES = [[.9, 'мастерская работа'], [.78, 'отличная работа'], [.62, 'добрая работа'], [.45, 'годная работа'], [-1, 'грубая работа']];
   // чистота слитка: слово, потолок для вещи (мастерская работа — только из чистого) и вид металла: 0 — рябой, 1 — серый, 2–3 — светлый с узором
+  const stock = (k) => k === 'birch' ? G.coal : k === 'clay' ? G.cruc : num(G.bag[k], 0);
+  const give_ = (k, n) => { if (k === 'birch') G.coal = Math.max(0, G.coal + n); else if (k === 'clay') G.cruc = Math.max(0, G.cruc + n); else G.bag[k] = Math.max(0, num(G.bag[k], 0) + n); };
+  const inUse = (set, w) => stock(G.use[w]) > 0 && set[G.use[w]] ? G.use[w] : Object.keys(set).find((k) => stock(k) > 0) || Object.keys(set)[0]; // выбранное кончилось — берём, что есть
   const PURITY = [
     { q: .9, name: 'чистейший', from: 'чистейшего', cap: 1, look: 3 },
     { q: .8, name: 'чистый', from: 'чистого', cap: .97, look: 2 },
@@ -302,6 +326,7 @@
     // бой (с версии 7): band — наконечники охотников, fight — незаконченный бой, fix — вещь в починке, uid — номера вещей
     band: list(old.band).slice(0, 3), fight: old.fight && old.fight.hp && Array.isArray(old.fight.wolves) ? old.fight : null, fix: old.fix && THINGS[old.fix.k] ? old.fix : null, uid: num(old.uid, 0), hunts: num(old.hunts, 0),
     // добыча (с версии 9): wedge — свой клин, offer — из каких глыб выбирать
+    bag: Object.assign({ spruce: 0, stone: 0, thick: 0, thin: 0, sand: 0, lime: 0 }, old.bag), use: Object.assign({ coal: 'birch', pot: 'clay' }, old.use), // уголь, тигли и добавки сверх обычных (с версии 11); use — что выбрано для плавки
     finds: list(old.finds).filter((x) => FINDS[x.id]), // находки (с версии 10): id, to — кому подарили
     wedge: old.wedge && old.wedge.k === 'wedge' ? old.wedge : null, offer: list(old.offer).filter((o) => ROCKS[o.r]),
     open: old.v ? num(old.open, old.asked8 === undefined ? 1 : 0) : 0, // игра до версии 8: добыча и плавка открыты сразу
@@ -466,7 +491,7 @@
 
   // ---------- частицы ----------
   const sprite = (r, gr, b) => { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'), l = q.createRadialGradient(32, 32, 0, 32, 32, 32); l.addColorStop(0, rgb([r, gr, b])); l.addColorStop(.4, rgb([r, gr, b], .45)); l.addColorStop(1, rgb([r, gr, b], 0)); q.fillStyle = l; q.fillRect(0, 0, 64, 64); return c; };
-  const GLOW = { warm: sprite(255, 120, 30), hot: sprite(255, 214, 130), fog: sprite(226, 232, 238), dust: sprite(150, 146, 142), gold: sprite(255, 226, 150), rust: sprite(190, 96, 44) };
+  const GLOW = { warm: sprite(255, 120, 30), hot: sprite(255, 214, 130), fog: sprite(226, 232, 238), dust: sprite(150, 146, 142), gold: sprite(255, 226, 150), rust: sprite(190, 96, 44), soot: sprite(44, 38, 40) };
   const glow = (k, x, y, r, a) => { if (a <= .004) return; g.globalAlpha = Math.min(1, a); g.drawImage(GLOW[k], x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
   let parts = [], shake = 0;
   const add = (p) => { if (parts.length < 420) parts.push(Object.assign({ vx: 0, vy: 0, g: 0, r: 2, life: .6, t: 0, a: 0, va: 0 }, p)); };
@@ -1218,16 +1243,17 @@
     const MOLD = { x: 42, y: 118, w: 212, h: 62 }, CAP = 1.25; // металла с запасом: лить до краёв и остановиться
     // dirt — примеси: жар выгоняет их наверх шлаком; slag — шлак на поверхности; wear — износ тигля (1 — лопнул), clay — его крепость
     const SLAG = .06, POUR = { x: 166, y: -44, r: 25 }, EDGE = .5; // EDGE — чище этого обычным жаром не сделать, нужна выдержка на грани
-    let W, bel = 1, move = 0, gust = 0, quiet = 0, ping = 0, flow = 0, jump = 0, edge = 0, tick = 0, ooze = 0;
+    let W, bel = 1, move = 0, gust = 0, quiet = 0, ping = 0, flow = 0, jump = 0, edge = 0, tick = 0, ooze = 0, tell = '', tellT = 0; const say = (t) => { tell = t; tellT = 2.6; };
     const foul = () => W.slag.length * SLAG, pure = () => clamp(1 - W.dirt - foul());
     const surf = () => -62 + 104 - W.melt * .8 * 104; // где поверхность металла, пока тигель в печи
     const canPour = () => W.ph === 'melt' && W.melt >= 1 && !W.broke;
-    const blank = () => ({ ph: 'melt', on: false, m: 'iron', q: 1, T: .22, melt: 0, pumps: 0, dirt: 1, slag: [], wear: 0, clay: rnd(.85, 1.2) * (G.up.clay ? 1.35 : 1), broke: 0, tilt: 0, rem: 1, fill: 0, spill: 0, cool: 0, wind: rnd(4, 9), sz: Array.from({ length: ORE_NEED }, () => rnd(.8, 1.15)) });
+    const blank = () => ({ coal: '', pot: '', sand: 0, lime: 0, soak: 0, ph: 'melt', on: false, m: 'iron', q: 1, T: .22, melt: 0, pumps: 0, dirt: 1, slag: [], wear: 0, clay: rnd(.85, 1.2) * (G.up.clay ? 1.35 : 1), broke: 0, tilt: 0, rem: 1, fill: 0, spill: 0, cool: 0, wind: rnd(4, 9), sz: Array.from({ length: ORE_NEED }, () => rnd(.8, 1.15)) });
     const metal = () => METALS[W.m];
     const zone = () => W.T >= metal().lo && W.T <= metal().hi;
-    const lack = () => G.ore.length < ORE_NEED ? 'ore' : G.cruc < 1 ? 'cruc' : G.coal < 1 ? 'coal' : ''; // чего не хватает для плавки
+    const any = (set) => Object.keys(set).some((k) => stock(k) > 0), fuel = () => FUEL[W.coal] || FUEL[inUse(FUEL, 'coal')], pot = () => POTS[W.pot] || POTS[inUse(POTS, 'pot')];
+    const lack = () => G.ore.length < ORE_NEED ? 'ore' : !any(POTS) ? 'cruc' : !any(FUEL) ? 'coal' : ''; // чего не хватает для плавки
     function begin() { // руда ложится в тигель с первым нажатием на мехи
-      const t = G.ore.splice(0, ORE_NEED); G.coal--; W.on = true; W.m = METALS[t[0].m] ? t[0].m : 'iron';
+      const t = G.ore.splice(0, ORE_NEED); W.coal = inUse(FUEL, 'coal'); W.pot = inUse(POTS, 'pot'); give_(W.coal, -1); W.clay *= pot().clay; W.on = true; W.m = METALS[t[0].m] ? t[0].m : 'iron';
       W.q = t.reduce((s, o) => s + num(o.q, .7), 0) / t.length; counts(); save();
     }
     function finish() {
@@ -1240,13 +1266,27 @@
     function wearOut(v) { // износ тигля: на каждой ступени — новая трещина со звоном
       const a = W.wear * 10 | 0; W.wear = Math.min(1, W.wear + v / W.clay); const b = W.wear * 10 | 0;
       if (b > a) { Snd.crack(W.wear); shake = 1.5 + W.wear * 4; chips(rnd(-60, 60), 30, 3 + W.wear * 5 | 0, [120, 92, 78], .6); }
-      if (W.wear >= 1 && !W.broke) { W.broke = .001; W.rem = .62; G.cruc = Math.max(0, G.cruc - 1); ooze = 1; Snd.burst(); shake = 12; sparks(0, 36, 40, 1.1, 1); chips(0, 30, 22, [96, 72, 62]); puff('fog', 0, 40, 10, 70, 40, 1.4); save(); }
+      if (W.wear >= 1 && !W.broke) { W.broke = .001; W.rem = .62; give_(W.pot || 'clay', -1); ooze = 1; Snd.burst(); shake = 12; sparks(0, 36, 40, 1.1, 1); chips(0, 30, 22, [96, 72, 62]); puff('fog', 0, 40, 10, 70, 40, 1.4); save(); }
     }
+    const JAR = { sand: [160, 36], lime: [160, 100] }, jar = (k) => W.ph === 'melt' && W.on && !W.broke && G.up[k] && (stock(k) > 0 || W[k]);
+    function pinch(k) {
+      if (stock(k) < 1) { Snd.dull(); return; } if (W.melt < .3) { say('Рано: металла ещё мало'); Snd.dull(); return; }
+      give_(k, -1); W[k]++; G.seen[k] = 1; Snd.gravel(0); for (let i = 0; i < 16; i++) add({ k: 'chip', x: rnd(-34, 34), y: -110, vx: rnd(-20, 20), vy: rnd(40, 120), g: 500, r: rnd(1.5, 3), life: .5, c: k === 'sand' ? [224, 190, 120] : [240, 240, 232] });
+      if (k === 'sand') { W.T -= .07; W.dirt = Math.max(0, W.dirt - .04); let n = W.slag.length; if (n) { const x = W.slag.reduce((a, b) => a + b.x, 0) / n; W.slag = W.slag.map((b, i) => ({ ...b, x: clamp(x + (i - (n - 1) / 2) * 7, -58, 58) })); Snd.skim(); } if (W.sand > 2) { W.dirt = Math.min(1, W.dirt + .16); say('Лишний песок остался в металле'); } else if (n > 1) say('Песок собрал шлак в ком'); W.glue = 9; }
+      else { W.soak += .13; puff('fog', 0, surf(), 6, 60, 26, 1); wearOut(W.lime > 2 ? .26 : .1); say(W.lime > 2 ? 'Известь ест тигель!' : 'Зашипело. Грязь пошла наверх'); }
+      save();
+    }
+    const choose = () => { // чем плавить: уголь и тигель; у каждого своё «за» и «против»
+      const el = place('Чем плавить?', '', ''); for (const [set, w, t] of [[FUEL, 'coal', 'Уголь'], [POTS, 'pot', 'Тигель']]) {
+        const l = Object.keys(set).filter((k) => !set[k].need || G.up[set[k].need]); if (l.length < 2) continue; el.append(mk('h3', '', t)); const now_ = inUse(set, w);
+        for (const k of l) { const b = mk('button', 'way'), n = stock(k); b.type = 'button'; b.disabled = n < 1; b.setAttribute('aria-pressed', k === now_); b.append(mk('b', '', `${set[k].name}: ${n}`), mk('div', '', '+ ' + set[k].plus), mk('div', 'muted', '− ' + set[k].minus)); b.onclick = () => { Snd.wood(); G.use[w] = k; save(); choose(); }; el.append(b); } }
+      el.append(btn('К горну', () => { $('#dPlace').close(); hudReset(); }, true));
+    };
     function skim(f, px, py) { // шлак липнет к ложке; вынести из тигля или отпустить палец — сбросится
       const y = surf(), dx = f.x - px, dy = f.y - py, L = dx * dx + dy * dy || 1;
       W.slag = W.slag.filter((b) => {
         const k = clamp(((b.x - px) * dx + (y - py) * dy) / L), X = Math.abs(px + dx * k - b.x), Y = Math.abs(py + dy * k - y);
-        if (X > b.r + 12 || Y > 34 || f.carry.length >= 4) return true;
+        if (X > b.r + 12 || Y > 34 || f.carry.length >= (W.glue > 0 ? 8 : 4)) return true;
         f.carry.push(b); G.seen.skim = 1; Snd.skim(); sparks(b.x, y, 3, .4, .8); return false;
       });
       if (f.carry.length && (Math.abs(f.x) > 94 || f.y < -108)) toss(f);
@@ -1276,13 +1316,15 @@
       g.fillStyle = 'rgba(255,240,210,.22)'; g.beginPath(); g.ellipse(x - r * .25, y - r * .35, r * .4, r * .2, -.4, 0, TAU); g.fill();
     };
     // тигель в разрезе; (lx, ly) — носик, вокруг него тигель и наклоняется
+    const LOOK = () => pot();
     const SH = [[-146, 0], [-122, 82], [-98, 104], [-48, 104], [-24, 82], [0, 0]];
     function crucible(lx, ly, a, level, T) {
       const c = Math.cos(a), s = Math.sin(a), wy = SH.map((p) => p[0] * s + p[1] * c), lo = Math.max(...wy), hi = Math.min(...wy);
       const raw = lo - level * .8 * (lo - hi), y = Math.max(raw, 0);
       g.save(); g.translate(lx, ly); g.rotate(a);
-      g.beginPath(); g.moveTo(-158, -8); g.lineTo(-134, 90); g.quadraticCurveTo(-126, 118, -98, 119); g.lineTo(-48, 119); g.quadraticCurveTo(-20, 118, -12, 90); g.lineTo(9, -7); g.lineTo(0, 0); SH.slice(0, -1).reverse().forEach((p) => g.lineTo(p[0], p[1])); g.closePath();
-      const w = heat(.2 + T * .42); g.fillStyle = grad(g, -158, 0, 9, 0, '#4a4040', rgb([w[0] * .55 + 40, w[1] * .5 + 34, w[2] * .4 + 32]), '#3b3234'); g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.stroke();
+      const P_ = LOOK(), d = P_.d; g.beginPath(); g.moveTo(-158 - d, -8); g.lineTo(-134 - d, 90); g.quadraticCurveTo(-126 - d, 118 + d, -98, 119 + d); g.lineTo(-48, 119 + d); g.quadraticCurveTo(-20 + d, 118 + d, -12 + d, 90); g.lineTo(9 + d * .6, -7); g.lineTo(0, 0); SH.slice(0, -1).reverse().forEach((p) => g.lineTo(p[0], p[1])); g.closePath();
+      const w = heat(.2 + T * .42); g.fillStyle = grad(g, -158, 0, 9, 0, P_.c[0], rgb([w[0] * .55 + 40, w[1] * .5 + 34, w[2] * .4 + 32]), P_.c[1]); g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.stroke();
+      if (d > 0) { g.strokeStyle = '#20181a'; g.lineWidth = 7; for (const [x0, x1, y] of [[-160, 6, 14], [-146, -7, 76]]) { g.beginPath(); g.moveTo(x0 - 3, y); g.lineTo(x0 + 20, y); g.moveTo(x1 - 20, y); g.lineTo(x1 + 3, y); g.stroke(); } }
       poly(g, SH); g.fillStyle = '#1d1210'; g.fill(); g.clip(); g.rotate(-a);
       return { y, raw, done() { g.restore(); } };
     }
@@ -1320,10 +1362,12 @@
       hint() {
         if (W.ph === 'melt') {
           if (!W.on) return { ore: `Нужно ${ORE_NEED} куска руды`, cruc: 'Нужен тигель', coal: 'Нужен уголь', '': 'Качайте мехи: жмите и отпускайте' }[lack()];
+          if (tellT > 0 && !W.broke) return tell;
           if (W.broke) return 'Тигель лопнул! Спасаем, что осталось';
           const full = W.melt >= 1, hot = W.T > metal().hi;
           if (W.wear > .6) return full ? 'Тигель вот-вот лопнет — лейте!' : 'Тигель трещит — дайте остыть';
           if (W.slag.length >= 5 || (W.slag.length > 1 && !G.seen.skim)) return 'Снимайте шлак пальцем';
+          for (const k in JAR) if (jar(k) && !G.seen[k] && W.melt > .5 && stock(k)) return k === 'sand' ? 'Щепоть песка соберёт шлак' : 'Известь вытянет грязь, но разъест тигель';
           if (hot) return !full ? 'Жарковато, тигель этого не любит' : edge < 5 ? 'На грани: металл чище, тигель слабее' : '';
           if (full) return zone() ? (G.seen.edge ? '' : 'Можно лить. Поддадите жару — будет чище') : 'Остывает — лейте или качайте';
           if (zone()) return quiet < 5 ? 'Вот он, нужный цвет. Держите' : '';
@@ -1335,12 +1379,14 @@
       },
       acts() {
         if (W.ph === 'done') return [{ label: 'Ковать', main: true, fn: () => { W = blank(); move = 0; go('forge'); } }, { label: 'Ещё плавка', fn: () => { W = blank(); move = 0; save(); } }];
-        const l = W.on ? '' : lack(); return l ? [{ label: l === 'ore' ? 'За рудой' : 'В деревню', main: true, fn: () => go(l === 'ore' ? 'mine' : 'village') }] : [];
+        const l = W.on ? '' : lack(); if (l) return [{ label: l === 'ore' ? 'За рудой' : 'В деревню', main: true, fn: () => go(l === 'ore' ? 'mine' : 'village') }];
+        return !W.on && (G.up.coal || G.up.pots) ? [{ label: 'Чем плавить', fn: choose }] : [];
       },
       down(x, y, f) {
         if (W.ph === 'melt') {
           if (W.broke) return;
           if (canPour() && Math.hypot(x - POUR.x, y - POUR.y - 8) < 42) { toPour(); return; }
+          for (const k in JAR) if (jar(k) && Math.hypot(x - JAR[k][0], y - JAR[k][1]) < 32) { pinch(k); return; }
           if (W.on && W.melt > .2 && y < 62) { f.role = 'skim'; f.carry = []; skim(f, x, y); return; }
           f.role = 'pump';
           if (!W.on) { if (lack()) { Snd.dull(); return; } begin(); }
@@ -1350,24 +1396,26 @@
       move(f, px, py) { if (f.role === 'skim' && W.ph === 'melt') skim(f, px, py); },
       up(f) { if (f && f.role === 'skim') toss(f); else if (W.ph === 'melt' && bel < .5) Snd.wood(); save(); },
       step(dt) {
-        const held = !!press; let air = 0;
+        const held = !!press; let air = 0; tellT = Math.max(0, tellT - dt);
         if (W.ph === 'melt') {
           let pump = false, spoon = false; fingers.forEach((f) => { if (f.role === 'pump') pump = true; if (f.role === 'skim') spoon = true; });
           const b = bel; bel = pump && W.on && !W.broke ? Math.max(0, bel - dt * 3.2) : Math.min(1, bel + dt * 2.6);
           air = Math.max(0, b - bel);
           if (W.on) {
-            W.T = clamp(W.T + air * (G.up.air ? .145 : .115) - (W.T - .16) * .115 * dt, .1, 1.1);
+            const F_ = fuel(), P_ = pot();
+            W.T = clamp(W.T + air * (G.up.air ? .145 : .115) * F_.up * P_.up - (W.T - .16) * .115 * F_.cool * P_.cool * dt, .1, 1.1);
             W.wind -= dt; if (W.wind < 0) { W.wind = rnd(6, 12); gust = 1; } // сквозняк
             if (gust > 0) { gust -= dt; W.T -= dt * .05; }
             if (air && Math.random() < .7) add({ k: 'flame', x: rnd(-90, 90), y: 60, vx: rnd(-20, 20), vy: rnd(-190, -90), r: rnd(20, 42), life: rnd(.3, .6) });
             const k = W.T > metal().lo - .16 ? W.T >= metal().lo ? 1 : .4 : 0;
-            W.melt = Math.min(1, W.melt + dt * k / 13);
+            W.melt = Math.min(1, W.melt + dt * k / 13 * F_.fast * P_.fast); W.glue = Math.max(0, num(W.glue, 0) - dt);
+            if (F_.dirt && W.melt > .2) W.dirt = Math.min(1, W.dirt + F_.dirt * dt); if (F_.dirt && Math.random() < dt * 5) puff('soot', rnd(-70, 70), -60, 1, 20, 34, 1.4);
             if (spoon) W.T -= dt * .02; // ложка чуть студит металл
             if (zone()) { quiet += dt; ping -= dt; if (ping < 0) { ping = 1.1; Snd.blub(); } }
             const hi = metal().hi, e = W.T - hi;
             // чистота: обычный жар выгоняет примеси до половины, на грани — дальше, но всё медленнее; под коркой шлака дело стоит
-            if (W.melt > .25 && k === 1 && (W.dirt > EDGE || e > 0)) {
-              const d = Math.min(W.dirt, dt * (.028 + Math.max(0, e) * .5) * (.3 + .7 * Math.min(1, W.dirt / .6)) * clamp(1 - foul() / .42));
+            if (W.melt > .25 && k === 1 && (W.dirt > EDGE || e > 0 || W.soak > 0)) {
+              const s_ = Math.min(W.soak, dt * .03); W.soak -= s_; const d = Math.min(W.dirt, s_ + dt * P_.out * ((W.dirt > EDGE || e > 0 ? .028 : 0) + Math.max(0, e) * .5) * (.3 + .7 * Math.min(1, W.dirt / .6)) * clamp(1 - foul() / .42));
               W.dirt -= d; W.ripe = num(W.ripe, 0) + d;
               if (W.ripe >= SLAG && W.slag.length < 8) {
                 W.ripe -= SLAG; let x = 0, best = -1; for (let i = 0; i < 6; i++) { const X = rnd(-54, 54), m = Math.min(99, ...W.slag.map((b) => Math.abs(b.x - X))); if (m > best) { best = m; x = X; } }
@@ -1402,7 +1450,7 @@
           }
         } else if (W.ph === 'cool') { W.cool += dt; if (Math.random() < dt * 10) puff('fog', MOLD.x, MOLD.y - 30, 1, 80, 20); if (W.cool > 2.4) finish(); }
         Snd.loop('air', air ? Math.min(.5, air / dt * .11) : 0, 500 + (1 - bel) * 700);
-        Snd.loop('pour', flow * .3, 900 + W.fill * 1500);
+        Snd.loop('hiss', W.ph === 'melt' && W.soak > 0 ? .14 : 0); Snd.loop('pour', flow * .3, 900 + W.fill * 1500);
       },
       loops() { Snd.loop('fire', .16 + flameT() * .3); },
       draw() {
@@ -1410,10 +1458,12 @@
         const T = flameT(), away = W.ph === 'melt' ? 0 : W.ph === 'pour' ? smooth(0, 1, move) : 1;
         g.save(); g.beginPath(); g.moveTo(-120, 84); g.lineTo(-120, -40); g.arc(0, -40, 120, Math.PI, 0); g.lineTo(120, 84); g.closePath(); g.clip();
         g.globalCompositeOperation = 'lighter'; glow('warm', 0, 40, 190, T * 1.1); glow('hot', 0, 60, 130, T * T * .9); g.globalCompositeOperation = 'source-over';
-        coals(0, 50, 250, 4, T);
+        coals(0, 50, 250, 4, T); const cl = W.coal || inUse(FUEL, 'coal');
+        if (cl === 'spruce' && Math.random() < T * .25 && !still.matches) sparks(rnd(-90, 90), 50, 1, .7, .8);
         g.globalCompositeOperation = 'lighter';
         for (let i = 0; i < 9; i++) { const h = (30 + T * 95) * (1 + flick(i * 3.7) * .35), x = -100 + i * 25 + (gust > 0 ? 18 : 0); glow('warm', x, 46 - h * .35, h * .55, T * .7); }
-        g.globalCompositeOperation = 'source-over';
+        if (cl === 'stone') for (let i = 0; i < 7; i++) { g.fillStyle = `rgba(70,130,255,${.16 * T})`; const h = (34 + T * 60) * (1 + flick(i * 2.3) * .4), x = -96 + i * 32; g.beginPath(); g.moveTo(x - 15, 56); g.quadraticCurveTo(x - 6, 30, x, 56 - h); g.quadraticCurveTo(x + 6, 30, x + 15, 56); g.fill(); }
+        g.globalCompositeOperation = 'source-over'; if (cl === 'stone') for (let i = 0; i < 24; i++) { const x = -124 + i % 12 * 22 + (i > 11 ? 9 : 0), y = 58 + (i > 11 ? 14 : 0) + i % 3 * 3; poly(g, [[x - 10, y + 1], [x - 3, y - 8], [x + 8, y - 5], [x + 10, y + 5], [x - 2, y + 9]]); g.fillStyle = i % 2 ? '#15131a' : '#25212a'; g.fill(); g.strokeStyle = `rgba(110,170,255,${.25 + T * .4})`; g.lineWidth = 1.4; g.stroke(); }
         if (away < .5) {
           const c = crucible(73, -62, 0, W.melt, W.on ? W.T : .1); // до середины плавки куски сидят в расплаве
           if (W.on || G.ore.length >= ORE_NEED) {
@@ -1443,6 +1493,10 @@
             if (on) { g.font = '700 17px -apple-system, system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff0d6'; g.fillText('Лить', x, y + r + 21); } g.globalAlpha = 1;
           }
           sample(-166, -62, 21, (m.lo + m.hi) / 2, true); sample(-166, -6, 12, m.lo - .17);
+          for (const k in JAR) if (jar(k)) { // горшочки с добавками
+            const [x, y] = JAR[k], n = stock(k), on = n > 0 && W.melt >= .3; g.globalAlpha = on ? 1 : .55; g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(x, y + 20, 22, 5, 0, 0, TAU); g.fill(); g.beginPath(); g.moveTo(x - 15, y - 12); g.quadraticCurveTo(x - 27, y + 8, x - 13, y + 20); g.lineTo(x + 13, y + 20); g.quadraticCurveTo(x + 27, y + 8, x + 15, y - 12); g.closePath(); g.fillStyle = grad(g, x - 22, 0, x + 22, 0, '#a8623a', '#7a3f22', '#54290f'); g.fill();
+            g.fillStyle = k === 'sand' ? '#e6c078' : '#f4f3ec'; g.beginPath(); g.ellipse(x, y - 12, 15, n ? 7 : 3, 0, 0, TAU); g.fill(); g.strokeStyle = '#c98654'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y - 12, 16, 5, 0, .1, 3.04); g.stroke(); g.font = '700 16px -apple-system, system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff0d6'; g.fillText(n, x, y + 12); g.font = '700 14px -apple-system, system-ui, sans-serif'; g.lineWidth = 4; g.strokeStyle = 'rgba(20,10,6,.8)'; g.strokeText(ADDS[k].name, x - 2, y + 38); g.fillText(ADDS[k].name, x - 2, y + 38); g.globalAlpha = 1;
+          }
           // мехи
           const top = 212 - 22 - bel * 66;
           g.fillStyle = '#2a1a10'; box(g, -14, 84, 28, top - 84 > 6 ? top - 84 : 6, 5); g.fill(); g.fillStyle = '#4b4642'; box(g, -10, 82, 20, 26, 4); g.fill();
@@ -1487,7 +1541,7 @@
         }
         drawParts();
       },
-      get dbg() { return { W, zone: zone(), pure: pure(), surf: surf(), POUR, SLAG, get flow() { return flow; } }; }
+      get dbg() { return { JAR, W, zone: zone(), pure: pure(), surf: surf(), POUR, SLAG, get flow() { return flow; } }; }
     };
   })();
   function ingot(x, y, k, look = 1) {
@@ -2013,6 +2067,34 @@
         { t: 'Им же камень не взять.', r: [['o', 'Камень и не надо. Им вокруг. Долго, зато чисто, ни крошки лишней.']] }] },
       ['o', 'Об породу не бей, кончик сядет. Он нежный. Как часовщик.'],
       { do: ['tool', 'thin'] }] },
+    sand: { title: 'Песок', who: 'u', q: [
+      ['u', 'Ивор! Ты сковороды чем чистишь?'], ['i', 'Я сковороды не чищу. Я подмастерье.'], ['u', 'Вот и видно. Песком! Бросишь щепоть, он весь жир в комок соберёт. Комок выкинул, и блестит.'],
+      { ask: [
+        { t: 'А если бросить в горн?', r: [['u', 'В горн? Не пробовала. У меня там суп. А ты попробуй, грязь-то везде одинаковая.']] },
+        { t: 'У Браны в горне тоже комья.', r: [['u', 'Вот! А я ей двадцать лет говорю: приходи, научу сковороды мыть. А она мне: некогда. Видно, научу тебя.']] }] },
+      ['u', 'Бери горшочек. Только не сыпь от души. От души хорошо суп солить, и то не всем.'],
+      { do: ['tool', 'sand'] }] },
+    coal: { title: 'Чёрный товар', who: 'o', q: [
+      ['o', 'Уголёк интересует? Не тот, что у вас. Другой.'], ['n', 'Он развязывает два мешка. Из одного пахнет смолой, из другого ничем. На всякий случай Осип отходит от обоих.'],
+      ['o', 'Еловый. Вспыхнет, как моя тёща. И остынет так же. Успел, хорошо. Не успел, качай заново.'], ['o', 'А этот каменный. Из земли копают. Жар держит, хоть спать ложись. Но коптит. Железо от него чёрное, и я от него чёрный.'],
+      { ask: [
+        { t: 'А какой лучше?', r: [['o', 'Хороший вопрос! Если бы один был лучше, я бы второй не возил. Телега-то одна.']] },
+        { t: 'Почему вы его так долго прятали?', r: [['o', 'Не прятал, а берёг. Рубаху. Она у меня светлая. Была.']] }] },
+      ['o', 'По мешку на пробу. Дальше за деньги, уж не обижайтесь.'], { do: ['tool', 'coal'] }] },
+    pots: { title: 'Два тигля', who: 'o', q: [
+      ['n', 'Осип ставит на прилавок два тигля. Один гудит, как бочка. Второй на свету просвечивает.'],
+      ['o', 'Этот толстый. Греть его долго, зато на жару стоит, как мой дед на своём. Этот тонкий. Металл в нём бежит сам. Но чуть что, и нет тигля.'],
+      { ask: [
+        { t: 'Тонкий для смелых, значит?', r: [['o', 'Для быстрых. Смелых я видел, они потом толстый покупают.']] },
+        { t: 'Вы сами в каком плавили?', r: [['o', 'Я? Я в тонком кашу варил. Один раз. Каша получилась, тигель нет.']] }] },
+      ['o', 'Берите оба. Мост стоит, дорога скоро откроется, а тигли в телеге всё равно бьются.'], { do: ['tool', 'pots'] }] },
+    lime: { title: 'Белый порошок', who: 'z', q: [
+      ['n', 'У Ждана на печи в горшке что-то белое. Он снимает его рукавицей, на вытянутых руках.'], ['z', 'Известь. Из твоих же обломков. Обжёг.'],
+      { ask: [
+        { t: 'Зачем она в горне?', r: [['z', 'Грязь тянет. Избу белят, чтобы чисто. И тут чисто.']] },
+        { t: 'Вы и это умеете?', r: [['z', 'Печь длинная. Ночь длинная. Чего только не научишься.']] }] },
+      ['z', 'Одно плохо. Она всё ест. Грязь съест, за тигель примется. Две щепоти, и хватит.'], ['z', 'Руки мой. Я не помыл однажды.'], ['n', 'Он показывает ладонь. Ладонь как ладонь. Ивор на всякий случай кивает.'],
+      { do: ['tool', 'lime'] }] },
     scree: { title: 'Лом и щётка', who: 'u', q: [
       ['n', 'Умила стоит у двери трактира с ломом в одной руке и щёткой в другой.'],
       ['u', 'Вот! Ломом я дверь открываю, щёткой с неё снег счищаю. А вчера кум крыльцо поправил, и дверь ходит сама. Сама! Мне теперь даже скучно.'],
@@ -2245,7 +2327,7 @@
   const step_ = () => STEPS[G.step] || STEPS[STEPS.length - 1];
   const fit = (k) => G.things.filter((t) => t.k === k && !t.keep && !t.crack && !t.broke); // прежние вещи (keep) остаются на полке и никому не предлагаются
   const suits = (o, t) => level(t.q) >= o.min && (!TRAIT[o.t] || TRAIT[o.t].ok(t)); // подходит ли вещь заказу
-  const EXTRA = [{ id: 'ham', who: 'b', step: 3 }, { id: 'slate', who: 'z', step: 4 }, { id: 'oil', who: 'o', step: 5 }, { id: 'thin', who: 'o', step: 6 }, { id: 'snow', who: 'z', step: 7 }, { id: 'scree', who: 'u', step: 8 }, { id: 'sledge', who: 's', step: 11 }, { id: 'ice', who: 's', step: 11 }]; // новинки по одной: следующая — когда опробовали прошлую
+  const EXTRA = [{ id: 'ham', who: 'b', step: 3 }, { id: 'slate', who: 'z', step: 4 }, { id: 'oil', who: 'o', step: 5 }, { id: 'thin', who: 'o', step: 6 }, { id: 'sand', who: 'u', step: 7 }, { id: 'snow', who: 'z', step: 7 }, { id: 'coal', who: 'o', step: 8 }, { id: 'scree', who: 'u', step: 8 }, { id: 'sledge', who: 's', step: 11 }, { id: 'ice', who: 's', step: 11 }, { id: 'pots', who: 'o', step: 11 }, { id: 'lime', who: 'z', step: 11 }]; // новинки по одной: следующая — когда опробовали прошлую
   const extra = () => { const e = EXTRA.find((x) => !G.up[x.id]); return e && G.step >= e.step && G.made > G.unl ? e : null; };
   const gives = (s = step_()) => s.give ? fit(s.give).filter((t) => level(t.q) >= (s.min || 0)) : []; // что уже можно отдать по заданию
   const left_ = (s = step_()) => (s.n || 1) - (s.n ? G.band.length : 0); // сколько ещё нужно
@@ -2263,7 +2345,7 @@
     step(n) { G.step = n; const k = wanted(); if (k) ST.forge.want(k); },
     ingot() { G.ing.push({ m: 'iron', q: .76 }); return 'Брана даёт обычный слиток.'; },
     coal(n) { G.coal += n; return `Уголь: ${n} мешка.`; },
-    tool(k) { G.up[k] = 1; G.unl = G.made; return { notes: 'Записи о сплавах теперь лежат в дневнике.', ham: 'У наковальни теперь два молота. Коснитесь того, который нужен.', slate: 'Теперь на наковальне можно выковать клин: «Другая вещь».', thin: 'Тонкое зубило лежит рядом с киркой.', scree: 'Лом и щётка теперь ваши. Под обрывом у реки можно разбирать осыпь.', ice: 'Ледоруб и фонарь теперь ваши. За водопадом можно добывать руду изо льда.', sledge: 'Тяжёлый молот для камня теперь ваш. На скале во мху можно брать гранит.', oil: 'Рядом с водой теперь стоит масло.', snow: 'Рядом с маслом теперь ящик со снегом. Когда загорится кольцо, поверните вещь касанием.' }[k]; },
+    tool(k) { for (const [b, n] of { coal: [['spruce', 1], ['stone', 1]], pots: [['thick', 1], ['thin', 1]], sand: [['sand', 4]], lime: [['lime', 4]] }[k] || []) give_(b, n); G.up[k] = 1; G.unl = G.made; return { notes: 'Записи о сплавах теперь лежат в дневнике.', ham: 'У наковальни теперь два молота. Коснитесь того, который нужен.', slate: 'Теперь на наковальне можно выковать клин: «Другая вещь».', thin: 'Тонкое зубило лежит рядом с киркой.', sand: 'Песок: четыре щепоти. Горшочек стоит у горна.', coal: 'По мешку елового и каменного. Перед плавкой теперь можно выбрать уголь.', pots: 'Два новых тигля: толстый и тонкий. Выбирают перед плавкой.', lime: 'Известь: четыре щепоти. Горшочек стоит у горна.', scree: 'Лом и щётка теперь ваши. Под обрывом у реки можно разбирать осыпь.', ice: 'Ледоруб и фонарь теперь ваши. За водопадом можно добывать руду изо льда.', sledge: 'Тяжёлый молот для камня теперь ваш. На скале во мху можно брать гранит.', oil: 'Рядом с водой теперь стоит масло.', snow: 'Рядом с маслом теперь ящик со снегом. Когда загорится кольцо, поверните вещь касанием.' }[k]; },
     payband() { const n = G.band.reduce((a, t) => a + worth(t), 0), back = earn(n); return `Получено за три наконечника: ${coins(n)}.` + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); },
     bounty() { const n = G.fl.won ? 30 + num(G.fl.standing, 1) * 5 : 15, back = earn(n); return `Деревня платит за волков: ${coins(n)}.` + (G.fl.won ? '' : ' Меньше, чем обещали.') + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); },
     gold() { const back = earn(30); return `Получено: ${coins(30)}.` + (back ? ` Из них ${coins(back)} ушло Бране за долг.` : ''); },
@@ -2377,8 +2459,8 @@
     if (s.who === who) el.append(mk('p', 'muted', 'Ждёт: ' + THINGS[s.give].name.toLowerCase() + (s.min ? ', мастерская работа. Помогут чистый слиток, ровный край и золотая рамка при закалке' : '') + '.'));
     if (who === 'b' && G.step === 1 && !G.ing.length && ST.forge.idle() && !gives().length) el.append(btn('Взять ещё слиток', () => { G.ing.push({ m: 'iron', q: .76 }); ST.forge.want('knife'); counts(); save(); $('#dPlace').close(); toast('Брана: «Этот береги»'); }, true)); // первый нож не вышел — без металла не останетесь
     if (who === 'b' && G.step > 1) { // застрять нельзя: уголь и тигель в долг, когда не на что купить
-      if (G.coal < 1 && G.money < COAL) el.append(btn('Мешок угля в долг', () => { G.coal++; G.debt += COAL; counts(); save(); toast('Брана записала: ' + coins(COAL)); $('#dPlace').close(); }, true));
-      if (G.cruc < 1 && G.money < CRUC) el.append(btn('Тигель в долг', () => { G.cruc++; G.debt += CRUC; counts(); save(); toast('Брана записала: ' + coins(CRUC)); $('#dPlace').close(); }, true));
+      if (sum_(FUEL) < 1 && G.money < 3) el.append(btn('Мешок угля в долг', () => { G.coal++; G.debt += COAL; counts(); save(); toast('Брана записала: ' + coins(COAL)); $('#dPlace').close(); }, true));
+      if (sum_(POTS) < 1 && G.money < CRUC) el.append(btn('Тигель в долг', () => { G.cruc++; G.debt += CRUC; counts(); save(); toast('Брана записала: ' + coins(CRUC)); $('#dPlace').close(); }, true));
       if (G.debt) el.append(mk('p', 'muted', `Долг: ${coins(G.debt)}. Вернётся сам с первых же денег.`));
     }
     leave(el);
@@ -2394,12 +2476,16 @@
     const l = FIRE.filter((x) => test(x[0])), x = l[(G.fl.idle_s = num(G.fl.idle_s, -1) + 1) % l.length], el = place(WHO[x[1]], x[1], '«' + x[2] + '»');
     if (G.step > 10) { el.append(mk('p', 'muted', 'Вечером охотники снова идут к реке. За помощь платят.'), btn('Пойти с ними', () => arming(false), true)); } leave(el);
   }
+  const sum_ = (set) => Object.keys(set).reduce((a, k) => a + stock(k), 0);
   function shop(text) {
     const el = place('Обоз Осипа', 'o', '«' + (text || chat('o')) + '»');
-    el.append(mk('p', '', `У вас ${coins(G.money)}. Уголь: ${G.coal}. Тигли: ${G.cruc}.`));
+    el.append(mk('p', '', `У вас ${coins(G.money)}. Уголь: ${sum_(FUEL)}. Тигли: ${sum_(POTS)}.`));
     const buy = (n, fn, t) => () => { if (G.money < n) return; G.money -= n; fn(); Snd.coin(); counts(); save(); shop(t); };
-    el.append(btn(`Мешок угля — ${coins(COAL)}`, buy(COAL, () => { G.coal++; }, 'Уголь сухой. Почти весь.'), false, G.money < COAL));
-    el.append(btn(`Тигель — ${coins(CRUC)}`, buy(CRUC, () => { G.cruc++; }, 'Целый. Сам простукал.'), false, G.money < CRUC));
+    const row = (t, set, one, k, say_) => { const n = set[k].n || 1; el.append(btn(`${one} — ${coins(set[k].cost)}`, buy(set[k].cost, () => give_(k, n), say_), false, G.money < set[k].cost)); if (set[k].need || set === ADDS) el.append(mk('p', 'muted note', `${set[k].plus}; ${set[k].minus}. Есть: ${stock(k)}`)); };
+    if (G.up.coal) el.append(mk('h3', '', 'Уголь')); row('', FUEL, G.up.coal ? 'Берёзовый' : 'Мешок угля', 'birch', 'Уголь сухой. Почти весь.'); if (G.up.coal) { row('', FUEL, 'Еловый', 'spruce', 'Трещит, как моя тёща. Но греет.'); row('', FUEL, 'Каменный', 'stone', 'Руки потом вымойте. И лошадь не гладьте.'); }
+    if (G.up.pots) el.append(mk('h3', '', 'Тигли')); row('', POTS, G.up.pots ? 'Глиняный' : 'Тигель', 'clay', 'Целый. Сам простукал.'); if (G.up.pots) { row('', POTS, 'Толстый', 'thick', 'Этот и меня переживёт.'); row('', POTS, 'Тонкий', 'thin', 'Несите двумя руками.'); }
+    if (G.up.sand || G.up.lime) { el.append(mk('h3', '', 'Добавки, по три щепоти')); if (G.up.sand) row('', ADDS, 'Песок', 'sand', 'Да, продаю песок. Не смотрите так.'); if (G.up.lime) row('', ADDS, 'Известь', 'lime', 'В глаза не тереть.'); }
+    el.append(mk('h3', '', 'Для кузницы'));
     for (const k in TOOLS_SHOP) { const t = TOOLS_SHOP[k]; if (G.up[k]) { el.append(mk('p', 'muted', t.name + ': куплено')); continue; } el.append(btn(`${t.name} — ${coins(t.cost)}`, buy(t.cost, () => { G.up[k] = 1; }, 'Хорошая вещь. Самому жалко.'), false, G.money < t.cost), mk('p', 'muted note', t.note)); }
     const l = G.things.filter((t) => !t.keep && !t.broke && THINGS[t.k] && !saved_(t));
     if (l.length) { el.append(mk('h2', '', 'Продать')); pick(el, l, (t) => { const n = worth(t, .6); G.things = G.things.filter((x) => x !== t); const back = earn(n); save(); shop(back ? `${coins(n)}. Часть сразу Бране, за долг.` : `${coins(n)}. Обижаться не надо, у меня лошадь.`); }, (t) => coins(worth(t, .6))); }
@@ -2427,7 +2513,7 @@
   function diary(i) {
     if (i !== undefined) { const r = G.read[i], el = place(r.title, '', ''); const l = mk('div', 'tlog'); r.log.forEach((x) => line(l, x)); el.append(l, btn('К дневнику', () => diary(), true)); return; }
     const el = place('Дневник Ивора', 'i', step_().task + '.');
-    el.append(mk('p', 'muted', (G.step < 2 && !G.money && !G.coal ? 'В карманах пусто. Есть отцовский молот.' : `${coins(G.money)}. Уголь: ${G.coal}. Тигли: ${G.cruc}.`) + (G.debt ? ` Долг Бране: ${G.debt}.` : '') + (G.done ? ` Заказов сдано: ${G.done}.` : '')));
+    el.append(mk('p', 'muted', (G.step < 2 && !G.money && !G.coal ? 'В карманах пусто. Есть отцовский молот.' : `${coins(G.money)}. Уголь: ${sum_(FUEL)}. Тигли: ${sum_(POTS)}.`) + (G.debt ? ` Долг Бране: ${G.debt}.` : '') + (G.done ? ` Заказов сдано: ${G.done}.` : '')));
     if (G.up.slate && !G.wedge) el.append(mk('p', '', 'Сковать клин: Ждан показал обрыв со сланцем.'));
     if (G.up.notes) el.append(btn('Записи о сплавах', () => { const e = place('Записи о сплавах', '', ''); for (const x of ['Медь мягкая, олово ещё мягче. Вместе твёрже обоих.', 'На четыре части меди одна олова. Тогда запоёт.', 'Олова мало, голос глухой. Много, голос чистый, а сам хрупкий, как лёд.', 'Плавится легче меди. Железного жара не давай.', 'Ниже, другой рукой, детской: «Мама, а можно я ударю первый?»']) e.append(mk('p', '', x)); e.append(btn('К дневнику', () => diary(), true)); }));
     if (G.read.length) el.append(mk('p', '', 'Разговоры, можно перечитать:')); G.read.forEach((r, k) => el.append(btn(r.title, () => diary(k)))); leave(el);
@@ -2888,7 +2974,7 @@
   // палец на экране или открыто окно — не обновляться; незаконченное дело сохраняется целиком и продолжится в новой версии
   window.appBusy = window.appBusy || (() => fingers.size > 0 || !!document.querySelector('dialog[open]'));
   window.appScreen = window.appScreen || { save: () => { saveNow(); return { st: G.st }; }, restore: (s) => { if (s && ST[s.st]) go(s.st); } };
-  window.__game = { showFind, FINDS, offer, Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
+  window.__game = { FUEL, POTS, stock, showFind, FINDS, offer, Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
 
   // ---------- обновление в фоне ----------
   // Новую версию скачивает sw.js, пока приложением пользуются: ничего не показываем и не перезагружаем под пальцами.
