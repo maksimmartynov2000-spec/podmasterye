@@ -1564,5 +1564,168 @@
    }
   },
   "видно": {}
+ },
+ {
+  "что": "Версия 12: колокол отливается, олово брошено",
+  "данные": {
+   "game": {
+    "v": 1,
+    "st": "bell",
+    "ore": [],
+    "ing": [],
+    "things": [],
+    "made": 0,
+    "seen": {},
+    "step": 14,
+    "fl": {
+     "rim": "home"
+    },
+    "talk": null,
+    "read": [],
+    "money": 0,
+    "debt": 0,
+    "coal": 1,
+    "cruc": 1,
+    "up": {},
+    "orders": [],
+    "lastOrder": -1,
+    "done": 0,
+    "sold": null,
+    "hm": 0,
+    "names": {},
+    "unl": 999,
+    "band": [],
+    "fight": null,
+    "fix": null,
+    "uid": 0,
+    "hunts": 0,
+    "cu": 0,
+    "tin": 1,
+    "bell": null,
+    "bag": {
+     "spruce": 0,
+     "stone": 0,
+     "thick": 0,
+     "thin": 0,
+     "sand": 0,
+     "lime": 0
+    },
+    "use": {
+     "coal": "birch",
+     "pot": "clay"
+    },
+    "finds": [],
+    "wedge": null,
+    "offer": [],
+    "open": 0,
+    "asked8": 1
+   },
+   "work": {
+    "bell": {
+     "on": true,
+     "ph": "melt",
+     "coal": "birch",
+     "T": 0.6,
+     "melt": 1,
+     "tin": 3,
+     "drops": [],
+     "tried": 1,
+     "burnt": 0,
+     "flow": 0,
+     "fill": 0,
+     "air": 0,
+     "seam": 0,
+     "hot": 1,
+     "shell": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ],
+     "crack": 0,
+     "rang": 0,
+     "move": 0
+    }
+   }
+  },
+  "видно": {}
+ },
+ {
+  "что": "Версия 12: глава окончена, колокол на перевале",
+  "данные": {
+   "game": {
+    "v": 1,
+    "st": "pass",
+    "ore": [],
+    "ing": [],
+    "things": [],
+    "made": 0,
+    "seen": {},
+    "step": 17,
+    "fl": {
+     "rim": "name",
+     "voice": "good",
+     "hung": 1
+    },
+    "talk": null,
+    "read": [],
+    "money": 0,
+    "debt": 0,
+    "coal": 0,
+    "cruc": 0,
+    "up": {},
+    "orders": [],
+    "lastOrder": -1,
+    "done": 0,
+    "sold": null,
+    "hm": 0,
+    "names": {},
+    "unl": 999,
+    "band": [],
+    "fight": null,
+    "fix": null,
+    "uid": 0,
+    "hunts": 0,
+    "cu": 0,
+    "tin": 0,
+    "bell": {
+     "t": 0.9,
+     "air": 0.2,
+     "seam": 0.1,
+     "crack": 0,
+     "q": 0.8,
+     "rim": "name"
+    },
+    "bag": {
+     "spruce": 0,
+     "stone": 0,
+     "thick": 0,
+     "thin": 0,
+     "sand": 0,
+     "lime": 0
+    },
+    "use": {
+     "coal": "birch",
+     "pot": "clay"
+    },
+    "finds": [],
+    "wedge": null,
+    "offer": [],
+    "open": 0,
+    "asked8": 1
+   },
+   "work": {
+    "pass": {
+     "near": 0
+    }
+   }
+  },
+  "видно": {}
  }
 ]
