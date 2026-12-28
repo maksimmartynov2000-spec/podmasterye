@@ -97,6 +97,25 @@ module.exports.drift = () => {
     B.wait(.8); const h = __game.G.alch.herb.berry || { n: 0, q: 0 }; return { sec: +(B.t - t0).toFixed(1), n: h.n, q: h.q, bad: d().W.b.reduce((a, b) => a + b.bad, 0) };
   };
 };
+// скала и повязка (версия 37): careful — по середине, в трещинах едва-едва; rough — рвануть вверх; straight — ровно вверх, не глядя на изгибы; even — ровно, но трещин не замечать
+module.exports.moss = () => {
+  const { ST } = __game, B = window.B, d = () => ST.crag.dbg, P = () => ST.prep.dbg.W, J = () => ST.prep.dbg.JOB.wrap.dbg;
+  B.crag = (mode = 'careful') => {
+    const t0 = B.t; let n = 0; while (!d().done() && n++ < 60) {
+      const o = d().W.r.find((k) => !k.end), x0 = d().X_(o, o.u), y0 = d().Y_(o.u), G_ = d().GRIP; B.wait(.4); B.down(x0, y0 + G_); let t = o.u, i = 0; B.wait(.1);
+      while (!o.end && d().knife && i++ < 4000) { const slow = d().crack(o, t + .03) || d().crack(o, t) || d().crack(o, t - .02), v = mode === 'rough' ? 420 : mode === 'careful' && slow ? 34 : 84; if (mode !== 'careful' || o.T < .3) t = Math.min(1.02, t + v * .02 / d().H); B.move((mode === 'straight' ? x0 : d().X_(o, t)) + (mode === 'careful' ? (Math.random() - .5) * 7 : 0), d().Y_(t) + G_); B.wait(.02); } B.up();
+    }
+    B.wait(1); const h = __game.G.alch.herb.moss || { n: 0, q: 0 }; return { sec: +(B.t - t0).toFixed(1), n: h.n, q: h.q, bits: d().W.r.reduce((a, o) => a + o.l.length, 0) };
+  };
+  // careful — сбрызнуть, где светло, подождать и скатать ровно; dry — скатать сразу; soggy — залить и скатать; fast — дёрнуть скаток
+  B.wrap = (mode = 'careful') => {
+    const G = __game.G, t0 = B.t, was = JSON.parse(JSON.stringify(G.alch.brew.wrap || { n: 0, q: 0 })); ST.prep.start('moss'); B.wait(.2); const w = P(), j = J(), dip = () => { B.down(...j.BOWL); B.wait(.08); B.up(); B.wait(.12); }, cells = () => w.w.map((v, i) => [v + w.s[i], i]).filter(([, i]) => j.live(i));
+    const pour = (want) => { let n = 0, on = 0; while (n++ < 120) { const l = cells().filter(([v, i]) => v < want && w.s[i] < .5).sort((a, b) => a[0] - b[0]); if (!l.length) break; if (w.d < 1 || !on) { if (on) B.move(...j.BOWL); else B.down(...j.BOWL); on = 1; B.wait(.25); } B.move(j.cx(l[0][1]), j.Y + (n % 2 ? 24 : -24)); B.wait(.13); } if (on) B.up(); B.wait(.1); };
+    if (mode === 'soggy') for (let k = 0; k < 12; k++) { dip(); for (let i = 0; i < 8; i++) { B.tap(j.cx(i + (k % 3)), j.Y); B.wait(.06); } } else if (mode !== 'dry') { pour(.86); let n = 0; while (cells().some(([, i]) => j.wet(i)) && n++ < 200) B.wait(.1); }
+    let n = 0; while (!w.end && n++ < 40) { let x = w.x + 8, i = 0; B.down(x, j.Y); while (!w.end && i++ < 2000) { x -= (mode === 'fast' ? 420 : 74) * .02; B.move(x, j.Y); B.wait(.02); if (mode === 'careful' && cells().some(([v, k]) => w.w[k] < .53 && j.cx(k) > w.x - 90)) break; if (x < -240) break; } B.up(); B.wait(.1); if (mode === 'careful' && !w.end) { pour(.8); let m = 0; while (cells().some(([, i]) => j.wet(i)) && m++ < 100) B.wait(.1); } }
+    B.wait(.5); const b = G.alch.brew.wrap || { n: 0, q: 0 }, k = b.n - was.n; return { sec: +(B.t - t0).toFixed(1), n: k, q: k ? +((b.q * b.n - was.q * was.n) / k).toFixed(2) : 0, lo: w.lo, a: w.a.slice() };
+  };
+};
 // подготовка: сушка, ступка, перегонка; careful — как учили, rough — спешить
 module.exports.prep = () => {
   const { ST } = __game, B = window.B, W = () => ST.prep.dbg.W, J = (k) => ST.prep.dbg.JOB[k].dbg, tap = (x, y) => { B.down(x, y); B.wait(.04); B.up(); };
