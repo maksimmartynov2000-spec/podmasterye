@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="app-build" content="2026-12-28·d2942f03">
-<meta name="app-version" content="25">
+<meta name="app-build" content="2026-12-28·47e70a61">
+<meta name="app-version" content="26">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#a9bccb" media="(prefers-color-scheme: light)">
@@ -2867,10 +2867,10 @@
     { who: 'a', talk: 'prep1', need: () => herb('salt').n > 2 && herb('resin').n > 1, get task() { return this.need() ? 'Отнести Савве синюю соль и живицу' : `У ключей: синяя соль ${Math.min(3, herb('salt').n)} из 3, живица ${Math.min(2, herb('resin').n)} из 2`; } },
     { who: 'a', talk: 'prep2', need: () => prepFor(PREP_ALL), pre() { const q = Object.keys(PREP_ALL).reduce((a, k) => a + prep(k).q, 0) / 4; G.fl.prepq = q > .78 ? 'good' : 'poor'; }, get task() { return this.need() ? 'Всё высушено и растёрто. Показать Савве' : 'Приготовить: ' + [['leaf', 'снеголист'], ['bloom', 'сонник'], ['root', 'жар-корень'], ['salt', 'соль']].map(([k, n]) => `${n} ${Math.min(2, prep(k).n)}/2`).join(', '); } },
     { who: 'a', talk: 'prep3', need: () => prepFor({ resin: 2 }), get task() { return this.need() ? 'Склянка с маслом полна. Показать Савве' : `Перегнать живицу в чайнике, масла ${Math.min(2, prep('resin').n)} из 2`; } },
-    { who: 'a', talk: 'exp1', need: () => G.fl.sd === undefined || G.deeds > G.fl.sd, get task() { return this.need() ? 'Склянки вымыты. Савва зовёт к столу' : 'Савва моет склянки. Травы тем временем можно собирать и готовить впрок'; } },
+    { who: 'a', talk: 'exp1', wait: 1, need: () => G.fl.sd === undefined || G.deeds > G.fl.sd, get task() { return this.need() ? 'Склянки вымыты. Савва зовёт к столу' : 'Савва моет склянки. Пока соберите ещё поляну или приготовьте травы, он как раз управится'; } },
     { who: 'a', talk: 'exp2', need: () => knownN() > 2, get task() { return this.need() ? 'Три свойства записаны. Показать Савве тетрадь' : `Опыты: узнать любые три свойства, записано ${knownN()}`; } },
     { who: 'a', talk: 'exp3', need: () => mixed('leaf+bloom'), get task() { return this.need() ? 'Нашлось! Рассказать Савве' : 'Найти опытом тихое свойство, то, что унимает боль'; } },
-    { who: 'a', talk: 'brew1', need: () => G.fl.sd === undefined || G.deeds > G.fl.sd, get task() { return this.need() ? 'Ждан надумал. В бане что-то тяжёлое сгружают' : 'Ждан думает про котёл. Тетрадь опытов пока можно дописать'; } },
+    { who: 'a', talk: 'brew1', wait: 1, need: () => G.fl.sd === undefined || G.deeds > G.fl.sd, get task() { return this.need() ? 'Ждан надумал. В бане что-то тяжёлое сгружают' : 'Ждан думает про котёл. Пока сделайте ещё опыт или соберите поляну, он как раз надумает'; } },
     { who: 'a', talk: 'brew2', need: () => brew('balm').n > 0, pre() { G.fl.balm = brew('balm').q > .75 ? 'fine' : 'plain'; }, get task() { return this.need() ? 'Мазь сварена. Показать Савве' : 'Сварить в котле мазь: снеголист, сонник и масло живицы'; } },
     { who: 'b', talk: 'brew3', need: () => brew('balm').n > 0, get task() { return this.need() ? 'Отнести мазь Бране' : 'Сварить ещё мази, эту ждёт Брана'; } },
     { who: 'a', talk: 'brew4', need: () => num(G.alch.helped, 0) > 2, get task() { return this.need() ? 'Трое ушли довольные. Зайти к Савве' : `Просьбы к травнику на столбе: помочь троим, пока ${num(G.alch.helped, 0)}`; } },
@@ -3006,7 +3006,7 @@
     const s = step_();
     if (s.who === who) {
       if (s.fight) { arming(true); return; }
-      if (s.need && !s.need() && who === 'a') { leave(place(WHO[who], who, '«' + chat(who) + '»')); return; }
+      if (s.need && !s.need() && who === 'a') { const el = place(WHO[who], who, '«' + chat(who) + '»'); if (s.task) el.append(mk('p', 'muted', s.task + '.')); leave(el); return; }
       if (!s.give && (!s.need || s.need())) { if (s.pre) s.pre(); say(s.talk); return; }
       const l = gives(s); if (s.n) return spears(l);
       if (l.length) { const el = place(who === 'b' ? 'Показать нож Бране' : 'Отдать: ' + THINGS[s.give].name.toLowerCase(), who, l.length > 1 ? 'Какую вещь отдать?' : ''); pick(el, l, (t) => { $('#dPlace').close(); handOver(t); say(s.talk); }, (t) => s.give === 'knife' ? (s.min ? 'для Браны' : 'на кухню') : coins(worth(s.give === 'cleaver' && level(t.q) < 2 ? { k: t.k, q: 0 } : t))); leave(el); return; }
@@ -3122,7 +3122,7 @@
     const say = (t) => { msg = t; msgT = 2.6; }, hd = () => clamp(num(G.alch.nose, 0) * .08), late = () => G.step > 18;
     function make() { // полянка: четыре места и, когда о ней сказано, сосна
       const seed = Math.random() * 1e9 | 0, r = seeded(seed), need = ['root', 'leaf', 'bloom'].sort((a, b) => herb(a).n / BASKET[a] - herb(b).n / BASKET[b]), pool = late() ? ['leaf', 'root', 'bloom', 'salt'].sort(() => r() - .5) : [...need, need[0]], p = pool.slice(0, 4).map((k, i) => plant(k, (late() ? SLOT2 : SLOT)[i][0] + (r() - .5) * 14, (late() ? SLOT2 : SLOT)[i][1] + (r() - .5) * 12, r));
-      W = { seed, p, resin: late() ? { left: 6, got: 0 } : null, n: num(W && W.n, 0) + 1, at: G.deeds };
+      W = { seed, p, resin: late() ? { left: 6, got: 0 } : null, n: num(W && W.n, 0) + 1, at: -1 };
     }
     function plant(k, x, y, r) {
       const o = { k, x: Math.round(x), y: Math.round(y), end: 0 }, f = (v, n = 2) => +v.toFixed(n);
@@ -3132,8 +3132,11 @@
       else o.s = [[-30, -.34], [-8, -.08], [15, .12], [36, .4]].map(([a, b]) => ({ x: Math.round(a), a: f(b + (r() - .5) * .14), L: Math.round(40 + r() * 26), n: 0, v: 1, c: 0 }));
       return o;
     }
-    const done = () => W.p.every((p) => p.end) && (!W.resin || W.resin.left < 1), rested = () => W.n < 3 || G.deeds > W.at;
-    function take(k, q, x, y) { gather(k, q); G.seen['g_' + k] = 1; fly.push({ k, x, y, t: 0, x0: x, y0: y }); puff('gold', x, y, 4, 10, 18); Snd.nugget(herbs_()); say(q > .86 ? ['Чисто!', 'Как и надо', 'Савва будет доволен'][rnd(3) | 0] : q > .55 ? 'Сойдёт' : 'Помяли'); if (done()) { hudReset(); W.at = G.deeds; } save(); }
+    const done = () => W.p.every((p) => p.end) && (!W.resin || W.resin.left < 1), raw = () => Object.keys(HERBS).some((k) => herb(k).n && (k !== 'resin' || G.step > 20));
+    // человеку в главе 2 чего-то не хватает для задания — ключи не отдыхают, сколько бы полян он ни собрал заранее
+    const lacks = () => { const s = step_(); return G.step > 17 && !!s.need && !s.need() && (!!s.wait || Object.keys(HERBS).some((k) => (late() || BASKET[k]) && herb(k).n + (late() ? num((G.alch.prep[k] || {}).n, 0) : 0) < (late() ? 3 : BASKET[k]))); };
+    const rested = () => W.n < 3 || G.deeds > W.at || lacks(), fin = () => { if (W.at < 0) { G.deeds++; W.at = G.deeds; } hudReset(); }; // собранная поляна засчитывается, как глыба или слиток; at < 0 — ещё не собрана
+    function take(k, q, x, y) { gather(k, q); G.seen['g_' + k] = 1; fly.push({ k, x, y, t: 0, x0: x, y0: y }); puff('gold', x, y, 4, 10, 18); Snd.nugget(herbs_()); say(q > .86 ? ['Чисто!', 'Как и надо', 'Савва будет доволен'][rnd(3) | 0] : q > .55 ? 'Сойдёт' : 'Помяли'); if (done()) fin(); save(); }
     // ----- серп: взмах через стебель чуть выше колечка -----
     const lean = (p, s) => s.a + Math.sin(now * 1.1 + p.x + s.a * 5) * (.035 + hd() * .07), tipOf = (p, s, u) => { const a = lean(p, s); return [p.x + s.a * 22 + Math.sin(a) * s.L * u, p.y - Math.cos(a) * s.L * u]; };
     const cross = (a, b, c, d) => { const x = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), t = x(c, d, a) / (x(c, d, a) - x(c, d, b)), u = x(a, b, c) / (x(a, b, c) - x(a, b, d)); return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? u : -1; };
@@ -3172,7 +3175,7 @@
       const R = W.resin; if (!R || (R.left < 1 && !drops.length)) return; if (R.left > 0 && (dropT -= dt) < 0 && drops.length < 1 + (hd() > .4 ? 1 : 0)) { const [x, y] = NICK()[rnd(3) | 0]; drops.push({ x: x + rnd(-3, 3), y, r: 1, v: 0, w: 0 }); dropT = rnd(1.4, 2.4) - hd() * .5; }
       drops = drops.filter((d) => {
         if (d.r < 8) { d.r += dt * (3.4 + hd() * 2); return true; } if (!d.v && !jar) return true; d.w += dt; if (d.w < .25) return true; d.v += 260 * dt; d.y += d.v * dt; d.x += Math.sin(d.y * .05) * (10 + hd() * 16) * dt;
-        if (jar && Math.abs(d.x - jar.x) < 22 - hd() * 5 && d.y > jar.y - 24 && d.y < jar.y + 8) { R.left--; R.got++; Snd.drip(); Snd.nugget(R.got); glowT = 1; if (R.got % 2 === 0) take('resin', 1, jar.x, jar.y); else if (done()) hudReset(); save(); return false; }
+        if (jar && Math.abs(d.x - jar.x) < 22 - hd() * 5 && d.y > jar.y - 24 && d.y < jar.y + 8) { R.left--; R.got++; Snd.drip(); Snd.nugget(R.got); glowT = 1; if (R.got % 2 === 0) take('resin', 1, jar.x, jar.y); else if (done()) fin(); save(); return false; }
         if (d.y > -8) { R.left--; Snd.dull(); puff('dust', d.x, d.y, 1, 4, 8, .4); if (msgT <= 0) say('Мимо баночки'); if (done()) hudReset(); save(); return false; } return true; });
     }
     let glowT = 0;
@@ -3201,12 +3204,13 @@
       g.restore();
     }
     return {
-      load(w) { W = null; fly = []; drops = []; pull = jar = null; if (w && Array.isArray(w.p) && w.p.length && w.p.every((p) => p && HERBS[p.k] && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.k === 'root' || Array.isArray(p.s)))) W = { seed: num(w.seed, 1), p: w.p, resin: w.resin && Number.isFinite(w.resin.left) ? w.resin : null, n: num(w.n, 1), at: num(w.at, 0) }; },
-      save: () => W, enter() { if (!W || (done() && rested())) { if (W && G.deeds > W.at) W.n = 0; make(); } },
+      load(w) { W = null; fly = []; drops = []; pull = jar = null; if (w && Array.isArray(w.p) && w.p.length && w.p.every((p) => p && HERBS[p.k] && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.k === 'root' || Array.isArray(p.s)))) W = { seed: num(w.seed, 1), p: w.p, resin: w.resin && Number.isFinite(w.resin.left) ? w.resin : null, n: num(w.n, 1), at: num(w.at, 0) }; if (W && !done()) W.at = -1; },
+      save: () => W, enter() { if (W && done()) fin(); if (!W || (late() && !W.resin) || (done() && rested())) { // поляна из прежнего задания, без живицы, больше не нужна
+         if (W && G.deeds > W.at) W.n = 0; make(); } },
       hint() {
-        if (msgT > 0) return msg; if (done()) return rested() ? 'Здесь всё собрано' : 'Ключи отдыхают. Займитесь чем-нибудь в деревне, а трава подрастёт'; const p = W.p.find((k) => !k.end && !G.seen['g_' + k.k]); return p ? `${HERBS[p.k].name}. ${HERBS[p.k].how}` : W.resin && W.resin.left > 0 && !G.seen.g_resin ? 'Живица. ' + HERBS.resin.how : '';
+        if (msgT > 0) return msg; if (done()) return rested() ? 'Здесь всё собрано. Дальше по ручью есть ещё' : `Ключи отдыхают. ${G.step > 19 && raw() ? 'Приготовьте травы, расколите' : 'Расколите'} глыбу, сварите слиток или скуйте вещь, а трава подрастёт`; const p = W.p.find((k) => !k.end && !G.seen['g_' + k.k]); return p ? `${HERBS[p.k].name}. ${HERBS[p.k].how}` : W.resin && W.resin.left > 0 && !G.seen.g_resin ? 'Живица. ' + HERBS.resin.how : '';
       },
-      acts: () => done() ? [...(rested() ? [{ label: 'Дальше по ручью', main: true, fn: () => { if (G.deeds > W.at) W.n = 0; make(); Snd.brush(); hudReset(); save(); } }] : []), { label: 'К Савве', fn: () => go('lab') }] : [{ label: 'К Савве', fn: () => go('lab') }],
+      acts: () => done() ? [...(rested() ? [{ label: 'Дальше по ручью', main: true, fn: () => { if (G.deeds > W.at) W.n = 0; make(); Snd.brush(); hudReset(); save(); } }] : [...(G.step > 19 && raw() ? [{ label: 'За работу', main: true, fn: workSheet }] : []), { label: 'За рудой', main: !(G.step > 19 && raw()), fn: () => go('mine') }]), { label: 'К Савве', fn: () => go('lab') }] : [{ label: 'К Савве', fn: () => go('lab') }],
       down(x, y, f) {
         trail = [[x, y, now]]; f.t = now; f.v = undefined; if (W.resin && (W.resin.left > 0 || drops.length) && x < PINE() + 64 && y < 6) { f.role = 'jar'; jar = f; Snd.wood(); return; }
         const p = W.p.filter((k) => !k.end).map((k) => [k, Math.hypot((k.x - x) * .9, k.y - 14 - y)]).sort((a, b) => a[1] - b[1])[0]; f.role = 'cut'; if (!p || p[1] > 78) return; const k = p[0];
@@ -3215,7 +3219,7 @@
       },
       move(f, px, py) { if (f.role === 'cut') { slice(f, px, py); trail.push([f.x, f.y, now]); } else if (f.role === 'root') dig(f.p, f, px, py); },
       up(f) { if (jar === f) jar = null; if (pull && pull.f === f) { pull = null; save(); } if (f) f.role = ''; },
-      step(dt) {
+      step(dt) { if (W && W.at < 0 && done()) fin();
         if (!W) return; msgT -= dt; glowT = Math.max(0, glowT - dt * 2); wob += dt; const b = wob % 9; breath = b > 6.4 ? smooth(6.4, 7.1, b) * (1 - smooth(8.2, 9, b)) : 0; if (breath > .1 && Math.random() < dt * 22) puff('fog', rnd(-50, 50), 12, 1, 34, 34, 2);
         for (const p of W.p) if (p.k === 'bloom') for (const s of p.s) if (s.h > 0) s.h = Math.max(0, s.h - dt); pullStep(dt); dripStep(dt); trail = trail.filter((t) => now - t[2] < .16); fly = fly.filter((f) => { f.t += dt * 1.6; const k = Math.min(1, f.t); f.x = lerp(f.x0, BASK[0], k); f.y = lerp(f.y0, BASK[1], k) - Math.sin(k * Math.PI) * 70; return f.t < 1; }); if (Math.random() < dt * 5) puff('fog', rnd(-34, 34), 10, 1, 12, 16, 1.6);
       },
@@ -3247,7 +3251,7 @@
       q.fillStyle = '#4b423c'; box(q, -28, 62, 74, 92, 10); q.fill(); for (let i = 0; i < 14; i++) { const l = .7 + r() * .5; q.fillStyle = rgb([98, 88, 80].map((v) => v * l)); box(q, -26 + (i % 4) * 18, 64 + (i / 4 | 0) * 22, 16, 20, 5); q.fill(); } q.fillStyle = '#120a06'; box(q, -10, 104, 38, 32, 6); q.fill(); // каменка
     }
     return {
-      load() {}, save: () => null, hint: () => G.talk ? '' : step_().who === 'a' && step_().need && !step_().need() ? step_().task : '',
+      load() {}, save: () => null, hint: () => G.talk || !step_().need || step_().need() ? '' : step_().task,
       acts: () => [{ label: G.step > 25 ? 'Ключи' : 'К ключам', main: G.step < 20, fn: () => go('glade') }, ...(G.step > 19 ? [{ label: G.step > 25 ? 'Ступка' : ST.prep.busy() ? 'Доделать' : 'За работу', main: G.step < 23, fn: workSheet }] : []), ...(G.step > 22 ? [{ label: 'Опыты', main: G.step < 26, fn: bookSheet }] : []), ...(G.step > 25 ? [{ label: 'Котёл', main: true, fn: brewSheet }] : [])],
       down(x, y) {
         const j = JAR.find((k) => Math.abs(x - k[1]) < 36 && y > k[2] - 72 && y < k[2] + 34); if (j) { Snd.glass(); card(j[0]); return; }
@@ -3418,9 +3422,14 @@
       get dbg() { return { W, JOB }; }
     };
   })();
+  // чего не хватает для дела и куда за этим идти
+  function fetch_(el, prepared_) {
+    const raw = Object.keys(HERBS).some((k) => herb(k).n && (k !== 'resin' || G.step > 20)), to = (t, fn) => el.append(btn(t, () => { $('#dPlace').close(); fn(); }, true));
+    if (prepared_ && raw) { el.append(mk('p', 'muted', 'Не хватает готового. Сначала высушите, растолките или перегоните.')); to('Приготовить', workSheet); } else { el.append(mk('p', 'muted', 'Не хватает сырья. Оно растёт у ключей.')); to('К ключам', () => go('glade')); }
+  }
   function workSheet() { // что приготовить
-    if (ST.prep.busy()) { go('prep'); return; } const el = place('Что приготовить?', 'a', ''), row = (k, name, note) => { const c = mk('button', 'rock'), a = mk('canvas'), q = (a.width = a.height = 208, a.getContext('2d')), t = mk('div'), n = herb(k).n; c.type = 'button'; q.fillStyle = grad(q, 0, 0, 208, 208, '#3a281b', '#7a5636'); q.fillRect(0, 0, 208, 208); q.translate(104, 104); prepArt(q, k, 2); t.append(mk('b', '', name), mk('div', 'muted', note), mk('div', 'muted', `Сырья: ${n}. Готово: ${prep(k).n}` + (prep(k).n ? ', ' + good_(prep(k).q) : ''))); c.append(a, t); c.disabled = !n; if (!n) c.style.opacity = .5; c.onclick = () => { Snd.start(); $('#dPlace').close(); ST.prep.start(k); }; l.append(c); }, l = mk('div', 'rocks'); el.append(l);
-    row('leaf', 'Сушить снеголист', 'Верёвочки над каменкой'); row('bloom', 'Сушить сонник', 'Он тонкий, и дух у него тоже'); row('root', 'Толочь жар-корень', 'Разбить, потом растереть'); row('salt', 'Растереть синюю соль', 'Не бить, только по кругу'); if (G.step > 20) row('resin', 'Перегнать живицу', 'Чайник, снег и терпение'); leave(el);
+    if (ST.prep.busy()) { go('prep'); return; } const el = place('Что приготовить?', 'a', ''), row = (k, name, note) => { const c = mk('button', 'rock'), a = mk('canvas'), q = (a.width = a.height = 208, a.getContext('2d')), t = mk('div'), n = herb(k).n; c.type = 'button'; q.fillStyle = grad(q, 0, 0, 208, 208, '#3a281b', '#7a5636'); q.fillRect(0, 0, 208, 208); q.translate(104, 104); prepArt(q, k, 2); t.append(mk('b', '', name), mk('div', 'muted', note), mk('div', 'muted', `Сырья: ${n}. Готово: ${prep(k).n}` + (prep(k).n ? ', ' + good_(prep(k).q) : ''))); c.append(a, t); c.disabled = !n; if (!n) c.style.opacity = .5; c.onclick = () => { Snd.start(); $('#dPlace').close(); ST.prep.start(k); }; l.append(c); }, l = mk('div', 'rocks'), none = !Object.keys(HERBS).some((k) => herb(k).n && (k !== 'resin' || G.step > 20)); if (none) fetch_(el); el.append(l);
+    row('leaf', 'Сушить снеголист', 'Верёвочки над каменкой'); row('bloom', 'Сушить сонник', 'Он тонкий, и дух у него тоже'); row('root', 'Толочь жар-корень', 'Разбить, потом растереть'); row('salt', 'Растереть синюю соль', 'Не бить, только по кругу'); if (G.step > 20) row('resin', 'Перегнать живицу', 'Чайник, снег и терпение'); if (!none && Object.keys(HERBS).some((k) => !herb(k).n && (k !== 'resin' || G.step > 20))) fetch_(el); leave(el);
   }
   const good_ = (q) => q > .86 ? 'отменное' : q > .66 ? 'хорошее' : q > .42 ? 'так себе' : 'слабое';
 
@@ -3506,7 +3515,7 @@
   function bookSheet() { // тетрадь: что с чем смешать и что уже известно
     if (ST.exp.busy()) { go('exp'); return; } const el = place('Тетрадь опытов', 'a', ''), row = mk('div', 'five'), note = mk('p', 'muted'), start = btn('Смешать', () => { const [a, b] = pair; pair = []; $('#dPlace').close(); ST.exp.start(a, b); }, true);
     const tell = () => { row.childNodes.forEach((c) => c.setAttribute('aria-pressed', String(pair.includes(c.dataset.k)))); const k = pair.length > 1 ? mixKey(...pair) : ''; note.textContent = !k ? 'Выберите двоих.' : mixed(k) ? `${MIX[k].name}. ${MIX[k].use}.` : 'Этих двоих ещё не знакомили.'; start.disabled = !k; };
-    for (const k of Object.keys(HERBS)) { const c = mk('button', 'way'), a = mk('canvas'), q = (a.width = a.height = 120, a.getContext('2d')); c.type = 'button'; c.dataset.k = k; q.translate(60, 60); prepArt(q, k, 1.35); c.append(a, mk('div', '', HERBS[k].name), mk('div', 'muted', 'есть ' + prep(k).n)); c.disabled = !prep(k).n; c.onclick = () => { Snd.start(); Snd.glass(); pair = pair.includes(k) ? pair.filter((x) => x !== k) : [...pair, k].slice(-2); tell(); }; row.append(c); } pair = pair.filter((k) => prep(k).n); el.append(row, note, start); tell();
+    for (const k of Object.keys(HERBS)) { const c = mk('button', 'way'), a = mk('canvas'), q = (a.width = a.height = 120, a.getContext('2d')); c.type = 'button'; c.dataset.k = k; q.translate(60, 60); prepArt(q, k, 1.35); c.append(a, mk('div', '', HERBS[k].name), mk('div', 'muted', 'есть ' + prep(k).n)); c.disabled = !prep(k).n; c.onclick = () => { Snd.start(); Snd.glass(); pair = pair.includes(k) ? pair.filter((x) => x !== k) : [...pair, k].slice(-2); tell(); }; row.append(c); } pair = pair.filter((k) => prep(k).n); el.append(row, note, start); tell(); if (Object.keys(HERBS).filter((k) => prep(k).n).length < Object.keys(HERBS).length) fetch_(el, true);
     const l = Object.keys(MIX).filter(mixed); el.append(mk('h3', '', l.length ? `Записано: ${l.length} из ${Object.keys(MIX).length}` : 'Пока ни одной записи')); l.forEach((k) => { const [a, b] = k.split('+'), p = mk('p', 'rec'); p.append(mk('b', '', MIX[k].name + '. '), document.createTextNode(`${HERBS[a].name} и ${HERBS[b].name.toLowerCase()}. ${MIX[k].use}.`)); el.append(p); }); leave(el);
   }
 
@@ -3588,7 +3597,7 @@
   function brewSheet() { // что сварить
     if (ST.brew.busy()) { go('brew'); return; } const el = place('Котёл', 'a', ''), l = mk('div', 'rocks'), ks = Object.keys(BREW).filter((k) => mixed(BREW[k].key) || brew(k).n); el.append(l);
     ks.sort((a, b) => canBrew(b) - canBrew(a)).forEach((k) => { const B_ = BREW[k], c = mk('button', 'rock'), a = mk('canvas'), q = (a.width = a.height = 208, a.getContext('2d')), t = mk('div'), can = canBrew(k), nd = brewNeed(k); c.type = 'button'; q.fillStyle = grad(q, 0, 0, 208, 208, '#3a281b', '#7a5636'); q.fillRect(0, 0, 208, 208); q.translate(104, 112); brewArt(q, k, 2); t.append(mk('b', '', B_.name), mk('div', 'muted', B_.note), mk('div', 'muted', 'Нужно: ' + Object.entries(nd).map(([x, n]) => `${HERBS[x].name.toLowerCase()} ${Math.min(n, prep(x).n)}/${n}`).join(', ')), mk('div', 'muted', brew(k).n ? `Сварено: ${brew(k).n}, ${good_(brew(k).q)}` : 'Ещё не варили')); c.append(a, t); c.disabled = !can; if (!can) c.style.opacity = .5; c.onclick = () => { Snd.start(); $('#dPlace').close(); ST.brew.start(k); }; l.append(c); });
-    const hid = Object.keys(BREW).length - ks.length; if (hid) el.append(mk('p', 'muted', `Ещё ${hid} ${hid === 1 ? 'состав откроется' : hid < 5 ? 'состава откроются' : 'составов откроются'}, когда узнаете свойства опытом.`)); leave(el);
+    if (ks.some((k) => !canBrew(k))) fetch_(el, true); const hid = Object.keys(BREW).length - ks.length; if (hid) el.append(mk('p', 'muted', `Ещё ${hid} ${hid === 1 ? 'состав откроется' : hid < 5 ? 'состава откроются' : 'составов откроются'}, когда узнаете свойства опытом.`)); leave(el);
   }
   // просьбы к травнику: две на столбе рядом с кузнечными, без сроков, любую можно снять
   const ASK = [
@@ -4736,7 +4745,7 @@ function cloudBox(el, C, o) {
   // палец на экране или открыто окно — не обновляться; незаконченное дело сохраняется целиком и продолжится в новой версии
   window.appBusy = window.appBusy || (() => fingers.size > 0 || !!(window.__splash && window.__splash.on) || !!document.querySelector('dialog[open]'));
   window.appScreen = window.appScreen || { save: () => { saveNow(); return { st: G.st }; }, restore: (s) => { if (s && ST[s.st]) go(s.st); } };
-  window.__game = { flat, BREW, brew, brewSheet, board, arming, ASK, MIX, mixed, herbs: herbs_, HERBS, herb, BASKET,  get cloud() { return cloud; }, get pend() { return pend; }, pt, blank, fresh, cloudSheet, cloudPack, anew, STEPS, EXTRA, Voice, extra, step_, gives, left_, metalGo, bellWord, theEnd, FUEL, POTS, stock, showFind, FINDS, offer, Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
+  window.__game = { flat, DO, workSheet, bookSheet, BREW, brew, brewSheet, board, arming, ASK, MIX, mixed, herbs: herbs_, HERBS, herb, BASKET,  get cloud() { return cloud; }, get pend() { return pend; }, pt, blank, fresh, cloudSheet, cloudPack, anew, STEPS, EXTRA, Voice, extra, step_, gives, left_, metalGo, bellWord, theEnd, FUEL, POTS, stock, showFind, FINDS, offer, Fight, arm, PACK, arming, say, worth, suits, price, level, wanted, TALKS, G, ST, V, step, draw: () => { hud(); draw(); }, go, saveNow }; // для tools/play.js
 
   // ---------- обновление в фоне ----------
   // Новую версию скачивает sw.js, пока приложением пользуются: ничего не показываем и не перезагружаем под пальцами.
