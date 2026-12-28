@@ -84,17 +84,30 @@ module.exports.herbs = () => {
     B.wait(.8); return { sec: +(B.t - t0).toFixed(1), herb: JSON.parse(JSON.stringify(__game.G.alch.herb)), done: d().done() };
   };
 };
+// опушка (версия 35): careful — снег бережно, ладонь снизу вверх, пяток и в корзину; rough — рвать; greedy — набирать, сколько влезет; above — сверху
+module.exports.drift = () => {
+  const { ST } = __game, B = window.B, d = () => ST.drift.dbg;
+  B.drift = (mode = 'careful') => {
+    const t0 = B.t, ok = mode !== 'rough'; let n = 0; const go_ = (x, y, X, Y, v) => { const m = Math.max(2, Math.ceil(Math.hypot(X - x, Y - y) / (v * .02))); for (let i = 1; i <= m; i++) { B.move(x + (X - x) * i / m, y + (Y - y) * i / m); B.wait(.02); } };
+    while (!d().done() && n++ < 400) {
+      const b = d().W.b.find((k) => !k.end), K = d().K; if (d().snowy(b)) { const i = b.s.findIndex((v) => v > .3), x = b.x + d().CAP[i][0] * K, y = b.y + d().CAP[i][1] * K; B.down(x - 26, y); go_(x - 26, y, x + 26, y, ok ? 330 : 1100); go_(x + 26, y, x - 26, y, ok ? 330 : 1100); B.up(); B.wait(.08); continue; }
+      const l = () => b.k.filter((o) => !o.c).sort((p, q) => q.y - p.y), top = mode === 'greedy' ? 99 : d().FULL; let o = l()[0], x = b.x + o.x * K, y = b.y + o.y * K + 60; if (mode === 'above') { B.down(x, y - 100); go_(x, y - 100, x, y - 20, 300); B.up(); B.wait(.1); continue; }
+      B.down(x, y); B.wait(.25); let k = 0; while (k++ < 12 && (o = l()[0]) && d().hand && d().hand.n < top) { const X = b.x + o.x * K, Y = b.y + o.y * K; go_(x, y, X, Y + 34, ok ? 170 : 700); B.wait(ok ? .18 : 0); go_(X, Y + 34, X, Y + 8, ok ? 110 : 700); B.wait(ok ? .12 : 0); x = X; y = Y + 8; } B.up(); B.wait(.3);
+    }
+    B.wait(.8); const h = __game.G.alch.herb.berry || { n: 0, q: 0 }; return { sec: +(B.t - t0).toFixed(1), n: h.n, q: h.q, bad: d().W.b.reduce((a, b) => a + b.bad, 0) };
+  };
+};
 // подготовка: сушка, ступка, перегонка; careful — как учили, rough — спешить
 module.exports.prep = () => {
   const { ST } = __game, B = window.B, W = () => ST.prep.dbg.W, J = (k) => ST.prep.dbg.JOB[k].dbg, tap = (x, y) => { B.down(x, y); B.wait(.04); B.up(); };
   const to = (x, y0, y1) => { B.down(x, y0); for (let i = 1; i <= 5; i++) { B.move(x, y0 + (y1 - y0) * i / 5); B.wait(.016); } B.up(); };
   B.scrape = () => { const d = J('grind'); B.down(d.C[0] + d.RX * .9, d.C[1]); for (let i = 1; i <= 40; i++) { const a = i / 40 * Math.PI * 2; B.move(d.C[0] + Math.cos(a) * d.RX * .9, d.C[1] + Math.sin(a) * d.RY * .85); B.wait(.03); } B.up(); B.wait(.05); };
   B.job = (k, mode = 'careful', grain = 1) => {
-    const ok = mode === 'careful', t0 = B.t, was = JSON.parse(JSON.stringify(__game.G.alch.prep[k] || { n: 0, q: 0 })); ST.prep.start(k); const w = W(); let n = 0; if (B.mort !== undefined && w.job === 'grind' && (w.m || '') !== B.mort) { const d = J('grind'); tap(d.SHELF[d.spare().indexOf(B.mort)], d.SY - 30); B.wait(.2); } if (w.job !== { leaf: 'dry', bloom: 'dry', root: 'grind', salt: 'grind', resin: 'still' }[k]) return null;
+    const ok = mode === 'careful', t0 = B.t, was = JSON.parse(JSON.stringify(__game.G.alch.prep[k] || { n: 0, q: 0 })); ST.prep.start(k); const w = W(); let n = 0; if (B.mort !== undefined && w.job === 'grind' && (w.m || '') !== B.mort) { const d = J('grind'); tap(d.SHELF[d.spare().indexOf(B.mort)], d.SY - 30); B.wait(.2); } if (w.job !== { leaf: 'dry', bloom: 'dry', root: 'grind', salt: 'grind', resin: 'still', berry: 'grind' }[k]) return null;
     if (w.job === 'dry') while (!w.b.every((b) => b.off) && n++ < 900) { const d = J('dry'); w.b.forEach((b, i) => { if (b.off) return; if (ok ? d.ripe(b) : b.s[b.f] < .3 && d.raw_(b) < .36) { tap(d.X[i], b.y); return; } if (!ok) { if (b.y < d.LOW - 9) to(d.X[i], b.y, d.LOW); return; }
         const T = d.heat(b.y), top = d.lim(b) - .06, want = d.crust(b) ? .12 : Math.min(top, b.k === 'leaf' ? .52 : .82); if (b.s[1 - b.f] - b.s[b.f] > .22) { B.down(d.X[i], b.y); B.move(d.X[i] + 20, b.y); B.move(d.X[i] + 42, b.y); B.wait(.03); B.up(); B.wait(.05); } else if (T > want + .07 && b.y > d.TOP + 2) to(d.X[i], b.y, Math.max(d.TOP, b.y - Math.min(90, 26 + (T - want) * 160))); else if (T < want - .07 && b.y < d.LOW) to(d.X[i], b.y, Math.min(d.LOW, b.y + Math.min(90, 14 + (want - T) * 160))); }); B.wait(.12); }
     if (w.job === 'grind') { const d = J('grind'), aim = w.m === 'lipa' && grain === 2 ? 1.74 : [.5, 1.5, 2.45][grain]; while (!w.end && n++ < 500) { const big = w.l.filter((l) => l.r > d.BIG); if (big.length && (ok || n % 3) && k !== 'salt') { tap(big[0].x, big[0].y); B.wait(ok && w.j > .45 ? 1.2 : .18); continue; } if (!ok && k === 'salt' && n < 6) { tap(0, 34); B.wait(.1); }
-        if (!w.l.length && (ok ? w.gr >= aim : n > 12)) { if (ok && d.wall() > .06) { B.scrape(); } ST.prep.acts()[0].fn(); break; } if (ok && d.wall() > .2) { B.scrape(); continue; } if (ok && w.j > .5) { B.wait(.5); continue; }
+        if (k === 'berry' ? !big.length && (ok ? d.fine() > .95 : n > 12) : !w.l.length && (ok ? w.gr >= aim : n > 12)) { if (ok && d.wall() > .06) { B.scrape(); } ST.prep.acts()[0].fn(); break; } if (ok && d.wall() > .2) { B.scrape(); continue; } if (ok && w.j > .5) { B.wait(.5); continue; }
         const l = w.l[0] || { x: 52, y: 34 }; let x = l.x, y = l.y; B.down(x, y); for (let i = 0; i < 40 && !w.end; i++) { const c = w.l.slice().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0], v = ok ? 8 : 21, s = i * (ok ? w.m === 'lipa' ? .26 : .16 : .5); if (c) { x = c.x + Math.cos(i * 1.9) * v; y = c.y + Math.sin(i * 1.9) * v; } else { x = Math.cos(s) * 52; y = 34 + Math.sin(s) * 32; } B.move(x, y); B.wait(ok ? .03 : .017); if (ok && (w.hot > .7 || (!w.l.length && w.gr >= aim))) break; } B.up(); B.wait(ok && w.hot > .5 ? 1.6 : .1); } }
     if (w.job === 'still') { const d = J('still'); while (!w.end && n++ < 2500) { const want = ok ? (w.T < .6 ? .75 : w.T < .72 ? .55 : .35) : 1; if (Math.abs(w.air - want) > .1) { const y = d.DAMP.a + (d.DAMP.b - d.DAMP.a) * w.air; to(d.DAMP.x, y, d.DAMP.a + (d.DAMP.b - d.DAMP.a) * want); } if (w.cool < (ok ? .55 : .1)) { tap(...d.SNOW); B.wait(.1); }
         const q = d.drops[0], i = q ? q.i : w.i, gold = ok ? d.kind(i) > .5 : w.i > 1; if (gold !== !!w.cup) tap(160, 184); B.wait(.08); } }
