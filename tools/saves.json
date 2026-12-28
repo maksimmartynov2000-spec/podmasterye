@@ -3896,7 +3896,7 @@
    }
   },
   "видно": {
-   "#hint": "Задний бок ещё сырой. Смахните пучок вбок, он повернётся"
+   "#hint": "Сонник сзади сырой. Смахните вбок, он повернётся"
   }
  },
  {
@@ -4154,6 +4154,143 @@
   "видно": {
    "#hint": "Слиток слоистый. Прогрейте до жёлтого",
    "#cIng": "2"
+  }
+ },
+ {
+  "что": "Версия 31: в липовой ступке корень растёрт средне, каменная на полке",
+  "данные": {
+   "game": {
+    "v": 1,
+    "st": "prep",
+    "ore": [],
+    "ing": [],
+    "things": [],
+    "made": 0,
+    "seen": {
+     "m_lipa": 1,
+     "gr2": 1
+    },
+    "step": 29,
+    "fl": {},
+    "talk": null,
+    "read": [],
+    "money": 0,
+    "debt": 0,
+    "coal": 0,
+    "cruc": 0,
+    "up": {
+     "ham": 1,
+     "oil": 1,
+     "snow": 1,
+     "lipa": 1
+    },
+    "orders": [],
+    "lastOrder": -1,
+    "done": 0,
+    "sold": null,
+    "hm": 0,
+    "names": {},
+    "unl": 999,
+    "band": [],
+    "fight": null,
+    "fix": null,
+    "uid": 0,
+    "hunts": 0,
+    "cu": 0,
+    "tin": 0,
+    "bell": null,
+    "deeds": 0,
+    "unlD": 0,
+    "bag": {
+     "spruce": 0,
+     "stone": 0,
+     "thick": 0,
+     "thin": 0,
+     "sand": 0,
+     "lime": 0
+    },
+    "use": {
+     "coal": "birch",
+     "pot": "clay",
+     "mort": "lipa"
+    },
+    "hand": 0,
+    "vein": {},
+    "alch": {
+     "got": 0,
+     "nose": 0,
+     "herb": {
+      "root": {
+       "n": 3,
+       "q": 0.9
+      },
+      "salt": {
+       "n": 4,
+       "q": 0.8
+      }
+     },
+     "care": 0,
+     "prep": {},
+     "know": {
+      "leaf+root": 0.9,
+      "leaf+bloom": 0.9,
+      "leaf+salt": 0.9,
+      "leaf+resin": 0.9,
+      "root+bloom": 0.9,
+      "root+salt": 0.9,
+      "root+resin": 0.9,
+      "bloom+salt": 0.9,
+      "bloom+resin": 0.9,
+      "salt+resin": 0.9
+     },
+     "wit": 0,
+     "brew": {},
+     "hob": 0,
+     "asks": [],
+     "last": -1,
+     "helped": 0
+    },
+    "finds": [],
+    "wedge": null,
+    "offer": [],
+    "open": 0,
+    "asked8": 1
+   },
+   "work": {
+    "prep": {
+     "job": "grind",
+     "k": "root",
+     "n": 3,
+     "q": 0.9,
+     "l": [],
+     "m0": 2691.519535,
+     "gr": 1.5,
+     "st": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "j": 0,
+     "sk": 0,
+     "hot": 0,
+     "tired": 0,
+     "loss": 0,
+     "end": 0,
+     "m": "lipa",
+     "sp": 0,
+     "ez": 0
+    }
+   }
+  },
+  "видно": {
+   "#hint": "Сейчас средне: пугач, протрава"
   }
  }
 ]
