@@ -21,6 +21,9 @@ module.exports = () => {
     return n;
   };
   // торг (версия 41): careful — смотрит на человека и отпускает, когда тот затих и глядит прямо, с человеческим запозданием; число — всегда тянет до одного места, не глядя
+  // лавка (версия 43): вкладка, карточка, кнопка внизу; вещь с именем просят подтвердить. Вернёт, вышло ли
+  B.shop = (tab, id, w = 0) => { const $$ = (s) => [...document.querySelectorAll('dialog[open] ' + s)], t = $$('.tab_')[tab === 'buy' ? 0 : 1]; if (!t) return false; if (t.getAttribute('aria-pressed') !== 'true') t.click(); const c = $$('.ware').find((x) => x.dataset.id === id); if (!c) return false; if (c.getAttribute('aria-pressed') !== 'true') c.click(); const b = $$('.sBtns .btn')[w]; if (!b || b.disabled || b.hidden) return false; b.click(); if ($$('.sTxt.got').some((x) => /Он один такой/.test(x.textContent))) b.click(); return true; };
+  B.wares = () => [...document.querySelectorAll('dialog[open] .ware')].map((x) => x.dataset.id);
   B.haggle = (mode = 'careful') => {
     const H = __game.Haggle, t0 = H.t, dt = 1 / 60, go = (s) => { for (let i = 0; i < s * 60 && H.t === t0; i++) H.step(dt); B.t += s; }; if (!t0) return ''; go(.4); H.down(); let x = 1, still = 0, stop = 0; const speed = .06 + Math.random() * .07, late = .18 + Math.random() * .22;
     for (let i = 0; i < 1200 && H.t === t0 && t0.st === 'pull'; i++) {

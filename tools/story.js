@@ -66,11 +66,11 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     for (const [w, k] of [['b', 'ham'], ['z', 'slate'], ['o', 'oil'], ['o', 'thin'], ['u', 'sand'], ['z', 'snow'], ['o', 'coal'], ['u', 'scree']]) { await G('(G.made++, 1)'); await spot(w); await talk(k); log(await G(`G.up.${k} === 1`) && await page.isHidden('#talk'), 'новинка: ' + k); }
     // особенную вещь не отдать случайно, треснувшую не предлагают
     await make('knife', .97, { n: 'Стриж', h: .8, f: .4, w: .3 }); await make('knife', .3, { crack: 7 }); await spot('o'); await shot('sell');
-    log(await page.evaluate(() => document.querySelectorAll('.pick .thing').length === 2), 'треснувшую Осип берёт'); await page.click('.pick .named'); log(await G('G.things.length === 2'), 'особенную с первого касания не продать'); await close(); await G('(G.things.length = 0, 1)');
+    log(await page.evaluate(() => document.querySelectorAll('.own .own_').length === 2), 'треснувшую Осип берёт'); await page.click('.own .named'); await page.click('.sBtns .main'); log(await G('G.things.length === 2') && /Он один такой/.test(await page.textContent('.sTxt')), 'особенную с первого касания не продать'); await close(); await G('(G.things.length = 0, 1)');
     // лавка: купить, не уйти в минус, продать
-    await spot('o'); await shot('shop'); await page.click('text=/^Берёзовый/'); log(await G(`G.money === ${m2 - 4} && G.coal === 4`), 'уголь куплен');
-    log(await page.isDisabled('text=/^Крепкий тигель/'), 'на что не хватает — не купить'); await close();
-    await make('knife', .8); await spot('o'); await page.click('.pick .thing'); log(await G(`G.money === ${m2 - 4 + 13} && !G.things.length && G.shelf.knife.n === 1`), 'нож продан Осипу: такого давно не было, дал больше'); log(await page.isVisible('text=/давно не было/'), 'и сказал почему'); await close();
+    await spot('o'); await shot('shop'); await page.click('.ware[data-id=birch]'); await page.click('.sBtns .main'); log(await G(`G.money === ${m2 - 4} && G.coal === 4`), 'уголь куплен');
+    await page.click('.ware[data-id=t_clay]'); log(await page.isDisabled('.sBtns .main') && /Не хватает: \d+ медяк/.test(await page.textContent('.sTxt')), 'на что не хватает — не купить, и видно, сколько ещё'); await close();
+    await make('knife', .8); await spot('o'); await page.click('.sBtns .main'); log(await G(`G.money === ${m2 - 4 + 13} && !G.things.length && G.shelf.knife.n === 1`), 'нож продан Осипу: такого давно не было, дал больше'); log(await page.isVisible('text=/давно не было/'), 'и сказал почему'); await close();
     // пустой кошелёк: долг и возврат
     await page.evaluate(() => { const { G } = __game; G.money = G.coal = G.cruc = 0; for (const k in G.bag) G.bag[k] = 0; }); await spot('b'); await page.click('text=Мешок угля в долг'); await spot('b'); await page.click('text=Тигель в долг'); log(await G('G.debt === 14 && G.coal === 1 && G.cruc === 1'), 'без денег — уголь и тигель в долг');
     // заказ
@@ -100,7 +100,7 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     const p = await page.evaluate(() => { const { V, ST, go } = __game; go('village'); const s = ST.village.dbg.SPOTS.find((k) => k.id === 'o'); return [V.cx + s.x * V.s, V.cy + (s.y - 20) * V.s]; }); await page.mouse.click(...p); await page.waitForTimeout(80);
     out.push([(await page.textContent('#pIn')).includes('Продолжить как есть') && await page.evaluate(() => __game.G.things.length === 46), 'прежней игре предлагают чистое начало, ничего не стирая']); await page.screenshot({ path: path.join(WORK, 's-offer.png') });
     await page.click('text=Продолжить как есть'); await page.mouse.click(...p); await page.waitForTimeout(80);
-    out.push([await page.evaluate(() => document.querySelectorAll('.pick .thing').length === 45 && !/Нож/.test(document.querySelector('.pick').textContent)), 'прежние вещи Осипу не предлагаются']);
+    out.push([await page.evaluate(() => document.querySelectorAll('.own .own_').length === 45 && document.querySelector('.ware[data-id=k_knife] .cnt').hidden), 'прежние вещи Осипу не предлагаются']);
     // начать с начала: из настроек, с подтверждением
     await page.evaluate(() => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.querySelector('[data-theme-set=dark]').click(); }); await page.click('#bSet'); await page.click('#bAnew'); await page.screenshot({ path: path.join(WORK, 's-anew.png') });
     await page.click('text=Оставить как есть'); out.push([await page.evaluate(() => __game.G.things.length === 46), 'передумали — всё на месте']);
