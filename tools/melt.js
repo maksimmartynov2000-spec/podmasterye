@@ -27,7 +27,7 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
       }
       return n;
     };
-    B.pour = () => { let n = 0; while (ST.smelt.dbg.W.ph === 'pour' && n++ < 4000) { const w = ST.smelt.dbg.W; if (w.fill < .84) { if (!B.h) { B.down(0, 0); B.h = 1; } } else if (B.h) { B.up(); B.h = 0; } if (w.fill >= .84 && w.fill < .9 && !ST.smelt.dbg.flow) { B.down(0, 0); for (let i = 0; i < 200 && !ST.smelt.dbg.flow; i++) B.wait(.02); B.wait(.1); B.up(); B.wait(.8); } B.wait(.03); } if (B.h) B.up(); B.h = 0; };
+    B.pour = (how = 'even') => { let n = 0; const d = () => ST.smelt.dbg; while (d().W.ph === 'pour' && n++ < 4000) { const w = d().W, hold = w.fill > .93 ? false : how === 'fast' ? true : how === 'thin' ? w.flow < .12 : w.flow < .46; if (hold !== !!B.h) { if (hold) B.down(0, 0); else B.up(); B.h = hold ? 1 : 0; } B.wait(.03); } if (B.h) B.up(); B.h = 0; };
     B.run = (mode, coal, pot, add, n = 5) => { const r = { q: 0, sec: 0, broke: 0, wear: 0, pure: 0 }; B.add = add || {}; for (let i = 0; i < n; i++) { G.ore = Array.from({ length: 4 }, () => ({ m: 'iron', q: .9 })); G.ing = []; G.use = { coal, pot }; go('smelt'); const t = B.t; B.melt(mode); B.wait(.1); r.sec += B.t - t; r.wear += B.wearAt; r.pure += B.pureAt || 0; r.broke += ST.smelt.dbg.W.broke ? 1 : 0; B.wait(1); B.pour(); B.wait(3); r.q += G.ing.length ? G.ing[0].q : -9; ST.smelt.acts()[1].fn(); } for (const k of ['q', 'sec', 'wear', 'pure']) r[k] = +(r[k] / n).toFixed(2); return r; };
   });
   const rules = async () => {
@@ -38,6 +38,15 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     ok(R.thin.sec < R.birch.sec && R.thick.sec > R.birch.sec && R['thin на грани'].pure < R['thick на грани'].pure + .02, 'тонкий быстрый, толстый медленный, но на грани терпит');
     ok(R['известь'].pure > R.birch.pure + .04 && R['известь'].wear > R.birch.wear, 'известь чистит, но ест тигель'); ok(R['много извести'].broke > 0 || R['много извести'].wear > .6, 'лишняя известь губит тигель'); ok(R['много песка'].q < R['песок'].q, 'лишний песок портит металл');
     ok(Object.values(R).every((r) => r.q > 0 && r.sec < 75), 'любая плавка кончается слитком');
+  };
+  // разливка: ровно — цельный слиток, рывком — пузыри, по капле — слои; на наковальне изъян виден, мешает и лечится; прежние слитки цельные
+  const pour = async () => {
+    const page = await open(), r = await page.evaluate(() => { const { G, ST, go } = __game, o = {}, cast = (how, first) => { G.ing = []; G.seen.pour2 = first ? 0 : 1; ST.smelt.load({ on: true, ph: 'pour', m: 'iron', q: .95, T: .8, melt: 1, dirt: .1, rem: 1, fill: 0, spill: 0, wear: 0, clay: 1 }); go('smelt'); const t = B.t; B.pour(how); const s = B.t - t; B.wait(4); return { ...G.ing[0], sec: +s.toFixed(0) }; };
+      for (const how of ['even', 'fast', 'thin']) o[how] = cast(how); o.first = cast('fast', 1); G.up.oil = 1; const F = () => ST.forge.dbg.F, fire = (to) => { B.down(0, -190); let n = 0; while (F().T < to && n++ < 900) B.wait(.02); B.up(); B.wait(.35); };
+      const forge = (g, cure) => { ST.forge.load(null); ST.forge.want('knife'); G.things = []; G.ing = [{ m: 'iron', q: .95, ...g }]; go('forge'); fire(.9); if (cure) for (let i = 0; i < 9; i++) { fire(.98); if (g.s) B.wait(3); if (g.a) for (let k = 0; k < 4; k++) { B.tap(0, 0); B.wait(.3); } } const d = ST.forge.dbg; d.t.set(d.mask); B.tap(0, 0); B.wait(.3); d.t.set(d.mask); if (F().T < .72) fire(.74); let n = 0; while (F().T > .72 && n++ < 3000) B.wait(.02); const risk = d.risk; while (F().T > .665 && n++ < 6000) B.wait(.02); B.down(ST.forge.dbg.baths[0].x, 190); B.wait(.4); B.up(); B.wait(6); const x = G.things[0]; document.querySelectorAll('dialog[open]').forEach((k) => k.close()); return [x.q, +ST.forge.dbg.risk.toFixed(2), x.f, x.n ? 1 : 0, +risk.toFixed(2)]; };
+      o.clean = forge({}); o.air = forge({ a: .8 }); o.airC = forge({ a: .8 }, 1); o.seam = forge({ s: .8 }); o.seamC = forge({ s: .8 }, 1); return o; });
+    console.log('  · разливка: ' + JSON.stringify(r)); ok(!r.even.a && !r.even.s && r.even.sec < 20, 'ровная струя: слиток цельный'); ok(r.fast.a > .4 && r.thin.s > .5, 'рывком — пузыри, по капле — слои'); ok(r.first.a < r.fast.a * .7, 'первая разливка прощает больше');
+    ok(r.air[0] < r.clean[0] - .08 && r.seam[0] < r.clean[0] - .08 && r.seam[2] < r.clean[2] - .08, 'с изъяном вещь хуже и не такая гибкая'); ok(r.airC[0] > r.air[0] + .04 && r.seamC[0] > r.seam[0] + .04 && r.airC[0] < r.clean[0] && r.seamC[0] < r.clean[0], 'проковать — лучше, но не совсем'); ok(r.clean[3] === 1 && !r.airC[3] && !r.seamC[3], 'имя — только вещи из цельного слитка'); await page.context().close();
   };
   const looks = async () => {
     for (const [n, o] of [['a', {}], ['b', { viewport: { width: 744, height: 1000 }, colorScheme: 'dark' }]]) {
@@ -51,5 +60,5 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
       await page.click('text=/^Толстый/'); await page.click('text=/^Известь/'); ok(await page.evaluate('__game.G.bag.thick === 100 && __game.G.bag.lime === 102 && __game.G.money === 477'), n + ': лавка продаёт тигли и добавки');
     }
   };
-  await Promise.all([rules(), looks()]); ok(!errs.length, 'без ошибок ' + errs.slice(0, 2).join("; ")); await browser.close(); server.close(); console.log(fails ? `\nНе прошло: ${fails}` : 'Пройдено'); process.exit(fails ? 1 : 0);
+  await Promise.all([rules(), looks(), pour()]); ok(!errs.length, 'без ошибок ' + errs.slice(0, 2).join("; ")); await browser.close(); server.close(); console.log(fails ? `\nНе прошло: ${fails}` : 'Пройдено'); process.exit(fails ? 1 : 0);
 })();
