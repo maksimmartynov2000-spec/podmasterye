@@ -109,7 +109,7 @@ module.exports.exp = () => {
 module.exports.brew = () => {
   const { ST } = __game, B = window.B, d = () => ST.brew.dbg;
   B.cook = (k, mode = 'careful') => {
-    const t0 = B.t; ST.brew.start(k); const w = d().W, BR = __game.BREW[k], [cx, cy] = d().C, ok = mode === 'careful'; let a = 0, down = false, n = 0;
+    const t0 = B.t; ST.brew.start(k); if (B.kett !== undefined && (d().W.m || '') !== B.kett) { B.tap(d().KX[d().spare().indexOf(B.kett)], d().JY + 8); B.wait(.2); } const w = d().W, BR = __game.BREW[k], [cx, cy] = d().C, ok = mode === 'careful'; let a = 0, down = false, n = 0;
     const put = () => { if (down) { B.up(); down = false; } B.down(d().JX[w.i], d().JY); B.move(d().JX[w.i] / 2, -60); B.wait(.05); B.move(0, cy); B.wait(.05); B.up(); B.wait(.1); };
     while (!w.end && n++ < 2600) {
       if ((ok ? w.T < BR.lo + .03 && w.wood < .55 : mode === 'rough' && w.wood < .75) || (!ok && mode !== 'rough' && w.T < BR.lo)) { if (down) { B.up(); down = false; } B.tap(...d().WOOD); B.wait(.2); }
@@ -118,6 +118,6 @@ module.exports.brew = () => {
       if (mode === 'lazy') { B.wait(.05); continue; }
       a += ok ? .11 : .5; const x = cx + Math.cos(a) * 72, y = cy + Math.sin(a) * 27; if (!down) { B.down(x, y); down = true; } else B.move(x, y); B.wait(ok ? .032 : .03);
     }
-    if (down) B.up(); const r = { sec: +(B.t - t0).toFixed(1), q: w.qq, out: w.out, burn: +w.burn.toFixed(2), spill: +w.spill.toFixed(2), sum: w.sum }; B.wait(1); return r;
+    if (down) B.up(); const r = { sec: +(B.t - t0).toFixed(1), q: w.qq, out: w.out, burn: +w.burn.toFixed(2), spill: +w.spill.toFixed(2), sum: w.sum, sw: +(w.sw || 0).toFixed(2), crk: w.crk || 0 }; B.wait(1); return r;
   };
 };
