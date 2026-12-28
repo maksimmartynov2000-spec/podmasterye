@@ -70,12 +70,12 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     // лавка: купить, не уйти в минус, продать
     await spot('o'); await shot('shop'); await page.click('text=/^Берёзовый/'); log(await G(`G.money === ${m2 - 4} && G.coal === 4`), 'уголь куплен');
     log(await page.isDisabled('text=/^Крепкий тигель/'), 'на что не хватает — не купить'); await close();
-    await make('knife', .8); await spot('o'); await page.click('.pick .thing'); log(await G(`G.money === ${m2 - 4 + Math.round(16 * .6)} && !G.things.length`), 'нож продан Осипу'); await close();
+    await make('knife', .8); await spot('o'); await page.click('.pick .thing'); log(await G(`G.money === ${m2 - 4 + 13} && !G.things.length && G.shelf.knife.n === 1`), 'нож продан Осипу: такого давно не было, дал больше'); log(await page.isVisible('text=/давно не было/'), 'и сказал почему'); await close();
     // пустой кошелёк: долг и возврат
     await page.evaluate(() => { const { G } = __game; G.money = G.coal = G.cruc = 0; for (const k in G.bag) G.bag[k] = 0; }); await spot('b'); await page.click('text=Мешок угля в долг'); await spot('b'); await page.click('text=Тигель в долг'); log(await G('G.debt === 14 && G.coal === 1 && G.cruc === 1'), 'без денег — уголь и тигель в долг');
     // заказ
     await spot('board'); await shot('board'); await close(); const o = await G('G.orders[0]'); await make(o.k, .95, { h: .8, f: .8, w: { light: .2, heavy: .8 }[o.t] || .5 }); await spot('board'); await page.click('.order .thing');
-    log(await G(`G.done === 1 && G.debt === ${Math.max(0, 14 - o.pay)} && G.money === ${Math.max(0, o.pay - 14)} && G.orders.length === 2`), `заказ сдан, ${o.pay} медяков, долг вычтен`); await close();
+    log(await G(`G.done === 1 && G.debt === ${Math.max(0, 14 - o.pay)} && G.money === ${Math.max(0, o.pay - 14)} && G.orders.length === 1 && G.nail.order.length === 1`), `заказ сдан, ${o.pay} медяков, долг вычтен, новую записку принесут не сразу`); await close();
     // дневник
     await page.click('#acts .btn'); await shot('diary'); await page.click('#pIn .btn >> nth=0'); log((await page.textContent('#pIn')).includes('Дверь-то закрывай, не май месяц'), 'разговор можно перечитать'); await close();
     log(!errs.length, 'без ошибок ' + errs.slice(0, 3).join('; '));
