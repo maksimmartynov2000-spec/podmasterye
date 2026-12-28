@@ -29,12 +29,18 @@ module.exports = () => {
       const d = ST.smelt.dbg, w = d.W; if (w.broke) { B.wait(.1); continue; } B.wearAt = w.wear;
       if (w.melt >= 1 && (mode === 'early' || mode === 'lazy' || (mode === 'edge' && (w.wear > .6 || d.pure > .9))) && (mode === 'lazy' || !w.slag.length)) { B.pureAt = d.pure; B.tap(d.POUR.x, d.POUR.y); break; }
       if (mode !== 'lazy' && w.slag.length >= (w.melt >= 1 && mode === 'early' ? 1 : 2)) { B.skim(); continue; }
-      if (w.T < (w.melt >= 1 && mode !== 'early' ? .81 : .69)) { B.down(0, 180); B.wait(.3); B.up(); B.wait(.4); } else B.wait(.08);
+      if (w.T < (w.melt >= 1 && mode !== 'early' ? d.hi + .01 : d.lo + .07)) { B.down(0, 180); B.wait(.3); B.up(); B.wait(.4); } else B.wait(.08);
     }
     return n;
   };
   B.pour = (how = 'even') => { let n = 0; const d = () => ST.smelt.dbg; while (d().W.ph === 'pour' && n++ < 4000) { const w = d().W, hold = w.fill > .93 ? false : how === 'fast' ? true : how === 'thin' ? w.flow < .12 : w.flow < .46; if (hold !== !!B.h) { if (hold) B.down(0, 0); else B.up(); B.h = hold ? 1 : 0; } B.wait(.03); } if (B.h) B.up(); B.h = 0; };
   B.heat = (to) => { B.down(0, -190); let n = 0; while (ST.forge.dbg.F.T < to && n++ < 600) B.wait(.02); B.up(); B.wait(.35); return n; };
+  // бронза: форма горячей, вода, потом холодной; careful — по всей длине, soft — сразу снять, rush — бить в одно место
+  B.bronze = (kind, how = 'careful') => {
+    const d = () => ST.forge.dbg, t0 = B.t, n0 = __game.G.made; ST.forge.load(null); ST.forge.want(kind); __game.go('forge'); B.heat(.8); d().t.set(d().mask); B.tap(0, 0); B.wait(.3); d().t.set(d().mask); B.tap(0, 0); B.wait(.3); const w = d().baths[0]; B.down(w.x, 190); B.wait(.6); B.up(); B.wait(.6); let n = 0;
+    while (__game.G.made === n0 && n++ < 60) { const z = d().F.hz, i = z.indexOf(Math.min(...z)); if (how === 'careful' && z[i] >= .55) { ST.forge.acts()[0].fn(); break; } if (how === 'soft' && n > 1) { ST.forge.acts()[0].fn(); break; } B.tap(how === 'rush' ? 0 : (i - 1) * 62, 0); B.wait(.3); }
+    B.wait(.4); document.querySelectorAll('dialog[open]').forEach((k) => k.close()); const x = __game.G.things[0]; return { q: x.q, h: x.h, f: x.f, crack: x.crack ? 1 : 0, n: x.n || '', m: x.m, k: x.k, hits: n, sec: +(B.t - t0).toFixed(0) };
+  };
   B.forge = (max, goal = .92) => {
     let n = 0, heats = 0, worst = 0;
     while (!(ST.forge.dbg.cover > goal) && n < max) {
