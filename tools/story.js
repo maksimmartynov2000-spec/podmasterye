@@ -86,7 +86,7 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     const ctx = await browser.newContext({ viewport: { width: 393, height: 720 }, serviceWorkers: 'block' }), s = JSON.parse(fs.readFileSync(path.join(__dirname, 'saves.json'), 'utf8')).find((x) => x['что'].startsWith('версия 18: прежние слова'))['данные'];
     await ctx.addInitScript((d) => { for (const k in d) localStorage.setItem('app-' + location.pathname.replace(/[^a-z0-9]+/gi, '-') + ':' + k, JSON.stringify(d[k])); }, s); const p = await ctx.newPage(); await p.goto(url); await p.waitForTimeout(250);
     const out = await p.evaluate(() => { const { G, Voice, flat } = __game, T = G.talk, said = (id, w, t) => flat(id).some((x) => x[0] === w && x[1] === t) && Voice.has(id, w, t); const now = T.log.every((x) => said('knife', x[0], x[1])) && said('knife', 'b', T.q[0][1]) && said('knife', 'b', T.q[1].then[0][1]);
-      document.querySelector('#tFace').click(); document.querySelector('#tFace').click(); const memo = document.querySelector('#tLog').innerText.includes('Поглядел бы сейчас на тебя отец'); const r = G.read[0].log; return [now && memo, r.slice(0, 9).every((x) => typeof x === 'number'), Array.isArray(r[9])]; });
+      for (let i = 0; i < 3; i++) document.querySelector('#tFace').click(); const memo = document.querySelector('#tLog').innerText.includes('Поглядел бы сейчас на тебя отец'); const r = G.read[0].log; return [now && memo, r.slice(0, 9).every((x) => typeof x === 'number'), Array.isArray(r[9])]; });
     return { p, out };
   }
   async function legacy() { // у владельца игра уже шла: вещи на полке, сюжет ещё не начинался
