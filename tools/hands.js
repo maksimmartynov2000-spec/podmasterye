@@ -141,3 +141,24 @@ module.exports.brew = () => {
     if (down) B.up(); const r = { sec: +(B.t - t0).toFixed(1), q: w.qq, out: w.out, burn: +w.burn.toFixed(2), spill: +w.spill.toFixed(2), sum: w.sum, sw: +(w.sw || 0).toFixed(2), crk: w.crk || 0 }; B.wait(1); return r;
   };
 };
+
+// болото: нащупать дно шестом, черпать медленно, полоскать, поднять ('careful'); не полоскать ('muddy'); вслепую и рывком ('rough')
+module.exports.bog = () => {
+  const B = window.B, d = () => __game.ST.mine.dbg;
+  B.bog = (mode = 'careful', max = 400) => {
+    let n = 0; const D = d().M.d, o = d().BOG, tool = (k) => { if (d().M.tool !== k) { B.down(d().TOOLS[k].x, d().TOOLS[k].y); B.up(); B.wait(.25); } }, CX = d().CX, CY = d().CY, S = () => o.sc, live = () => D.o.filter((k) => !k.g);
+    let X = 0, Y = 0; const go = (x, y, v) => { const L = Math.hypot(x - X, y - Y), m = Math.max(1, Math.ceil(L / v / .025)), x0 = X, y0 = Y; for (let i = 1; i <= m && !d().M.done; i++) { B.move(CX + (X = x0 + (x - x0) * i / m), CY + 30 + (Y = y0 + (y - y0) * i / m)); B.wait(.025); } };
+    if (mode !== 'rough') { tool('pole'); X = -148; Y = 70; B.down(CX + X, CY + Y); go(148, 70, 260); B.up(); B.wait(.3); }
+    tool('scoop');
+    while (!d().M.done && n++ < Math.min(max, 70)) {
+      X = S().x; Y = S().y; B.down(CX + X, CY + Y + 30); B.wait(.05); if (Y < -90) go(D.hx, -60, 260);
+      if (mode === 'rough') { for (let i = 0; i < 3 && !d().M.done; i++) { go(-150, 84, 620); B.wait(.12); go(150, 84, 620); B.wait(.12); } go(D.hx, 40, 520); go(D.hx, -160, 520); B.wait(.4); B.up(); B.wait(.2); continue; }
+      const first = live().sort((a, b) => a.x - b.x)[0]; if (first) { // кучка руды: опуститься слева от неё и вести вправо, корягу обойти поверху
+        const l = live().filter((k) => k.x - first.x < 64), a = first.x - 14, b = l[l.length - 1].x + 16, bad = (x) => D.t.some((t) => Math.abs(t - x) < 13); go(a, 30, 300); let up = true;
+        for (let x = a, k = 0; x < b + 30 && k < 60 && o.load().length < o.FULL && !d().M.done; k++, x += 5) { if (x > 152) break; const y = bad(x) ? 44 : 90; if ((y < 60) !== up) { go(x, y, 260); up = y < 60; } else go(x, y, 150); if (!live().some((q) => Math.abs(q.x - x) < 20) && x > b) break; } }
+      go(D.hx, 20, 260); if (mode === 'careful') for (let i = 0; i < 40 && D.u > .06 && !d().M.done; i++) go(D.hx + (i % 2 ? 44 : -44), 0, 210);
+      go(D.hx, 0, 260); go(D.hx, -160, 260); B.wait(.4); B.up(); B.wait(.2);
+    }
+    return n;
+  };
+};
