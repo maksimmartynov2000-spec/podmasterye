@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), html = fs.readFileSync(path.jo
 const LIVES = +process.argv[2] || 120; let fails = 0;
 const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails++; };
 const take = (name) => { const m = html.match(new RegExp(`\\b${name} = (\\{[^{}]*\\}|\\[[^\\[\\]]*\\]|\\d+)`)); if (!m) throw new Error('нет в игре: ' + name); return Function('return ' + m[1])(); };
-const COST = take('COST'), GRADE = take('GRADE_PAY'), COAL = take('COAL'), CRUC = take('CRUC'), TIN = take('TIN'), ORE_NEED = take('ORE_NEED');
+const COST = take('COST'), COAL = take('COAL'), CRUC = take('CRUC'), TIN = take('TIN'), ORE_NEED = take('ORE_NEED');
 
 if (process.argv[3] === 'shake') { // запас прочности
   const { spawn } = require('child_process'), P = 'share less scrap order.wait order.pay ask.wait ask.pay news.last news.every news.hear news.up torg.wait hunt.pay hunt.wait helper.pay helper.ore helper.best second rich edge soap town.inn.0 town.mill.0 town.bridge.0 town.bath.0 town.forge.0 potion.up herb.out ore.pay debt empty.up empty.after guest.every guest.stay guest.pay prep.up hunt.find hunt.calm'.split(' ').flatMap((p) => [p + '=.75', p + '=1.25']), all = P.length, bad = [];
@@ -17,17 +17,15 @@ if (process.argv[3] === 'shake') { // запас прочности
 }
 
 // ---------- правила, которые предлагаются ----------
-const { ECO, Eco } = Function(html.slice(html.indexOf('// eco: начало'), html.indexOf('// eco: конец')) + '\nreturn { ECO, Eco };')();
-const OUT = { 38: ['shelf'] }, PLAN = ['shelf', 'folk', 'guest', 'debt', 'news', 'hunt', 'torg', 'tin', 'town'], has_ = (now) => Object.fromEntries((!now ? PLAN : OUT[now] || []).map((k) => [k, 1]));
+const { ECO, Eco } = Function(html.slice(html.indexOf('// eco: начало'), html.indexOf('// eco: конец')) + '\nreturn { ECO, Eco };')(), GRADE = ECO.grade;
+const OUT = { 38: ['shelf'], 39: ['shelf', 'folk', 'guest', 'debt'] }, PLAN = ['shelf', 'folk', 'guest', 'debt', 'news', 'hunt', 'torg', 'tin', 'town'], has_ = (now) => Object.fromEntries((!now ? PLAN : OUT[now] || []).map((k) => [k, 1]));
 const RULES = Object.assign(ECO, {
-  guest: { every: 10, stay: 6, pay: 1.1 }, // прохожий у прилавка: ищет одну вещь, ждёт stay дел, платит почти как заказчик, если такая появится
-  // заказы и просьбы: сколько мест на столбе и через сколько дел на пустое место приходит новый человек; over — вкус угадан
-  order: { slots: 2, wait: ECO.wait.order, pay: 1.3, taste: 1.25 }, ask: { slots: 2, wait: ECO.wait.ask, pay: 1.3 },
+  // заказы и просьбы: сколько мест на столбе; остальное — в игре
+  order: { slots: 2, wait: ECO.wait.order, ...ECO.order }, ask: { slots: 2, wait: ECO.wait.ask, ...ECO.ask },
   // события деревни: длятся last дел, начинаются раз в every, слух приходит за hear дел; нужное дороже в up раз и расходится вдвое быстрее; lot — сколько штук каждого берут сразу, большим заказом, по цене заказа
   news: { last: 3, every: 24, hear: 8, up: 2, lot: 1 },
   hunt: { wait: 9, pay: 24, lose: 6, deeds: 2, find: 10, calm: 8, ore: 1.2 }, // охота — целый вечер, считается за два дела; find — за рога и шерсть с кустов от резчика; calm — сколько дел потом спокойно в лесу, ore — насколько глыба в дальнем месте богаче
   torg: { wait: 3, from: 20, fair: [1.22, 1.06, .7], greedy: [1.35, .88, .35] }, // торгуются не чаще раза в три дела и не из-за мелочи; и с Осипом, и с тем, кто заказал. fair — слушает человека, greedy — жмёт до обиды: удалось, не удалось, как часто удаётся
-  debt: 40, // больше этого Брана в долг не даёт: два мешка угля за одно дело у её мехов
   tin: { all: 24, up: [0, 2, 5] }, // запас олова у Осипа до весны; каждая треть делает палочку дороже
   helper: { pay: 1.5, ore: .7, best: 1.3 }, // помощник на добыче: плата и руда за одно дело; best — когда выучен
   town: { inn: [140, 2], bath: [160, 2], mill: [180, 3], bridge: [200, 5], forge: [220, 5] }, second: 1.6, rich: .05, edge: 1.2, soap: 1.15, // вложения: деньги и слитки; second — во сколько раз дороже вторая очередь; rich — сколько каждая стройка прибавляет к любой плате; edge — точило, soap — большая баня
@@ -37,7 +35,7 @@ const RULES = Object.assign(ECO, {
 for (const s of (process.env.EKO || '').split(',').filter(Boolean)) { const [p, v] = s.split('='), l = p.split('.'), k = l.pop(); l.reduce((o, x) => o[x], RULES)[k] *= +v; } // EKO=share=.75,order.wait=1.25 — сдвинуть числа и посмотреть, что сломается
 const NAME = { mill: 'мельница', inn: 'трактир', bath: 'баня', bridge: 'мост', forge: 'кузница' };
 // кто заказывает: вещь, какая годится, до какой работы хватает кошелька (0 грубая … 4 мастерская)
-const FOLK = [['knife', 1, 2], ['spear', 1, 2], ['axe', 2, 3], ['knife', 2, 3], ['cleaver', 1, 1], ['spear', 2, 3], ['knife', 3, 4], ['axe', 1, 2], ['knife', 1, 2], ['axe', 3, 4], ['axe', 1, 2], ['knife', 1, 2], ['spear', 2, 3], ['cleaver', 2, 3], ['knife', 2, 3], ['cleaver', 1, 2], ['jingle', 1, 2], ['buckle', 1, 2], ['buckle', 2, 4], ['jingle', 2, 3]];
+const FOLK = Function('return ' + /const ORDERS = (\[[\s\S]*?\n  \]);/.exec(html)[1].replace(/^\[ \/\/.*/, '['))().map((o) => [o[1], o[2], o[5], !!o[4]]); // люди из игры: вещь, какая годится, кошелёк, есть ли вкус
 const POTIONS = { scare: 11, warm: 12, soap: 10, balm: 16, glow: 14, putty: 12, sour: 16, wrap: 16 }, HERB = [2, 3, 3, 4, 3];
 const NEWS = [['axe', 'spear'], ['buckle', 'jingle', 'sour'], ['cleaver', 'knife'], ['spear', 'wrap'], ['warm', 'balm', 'herb'], ['scare', 'soap'], ['axe', 'putty', 'ingot'], ['knife', 'jingle']];
 // первая глава (tools/novice.js): сколько платит история и примерно на каком деле, с какого дела на столбе есть заказы; травы, вестей, просьб и охоты ещё нет
@@ -59,14 +57,14 @@ function live(who, seed, T, now) { // now — нынешние правила и
     t: 0, money: who.money || 0, debt: who.debt || 0, guest: null, nextGuest: 3, ore: who.ore || 0, low: 0, ing: [0, 0, 0], things: [], herb: 0, prep: 0, pot: {}, coal: 0, tin: R.tin.all, dry: 0, shelf: {}, orders: [], asks: [], free: { order: [0, 0], ask: [0, 0] }, news: [], hunt: -99, torg: -99, built: [], put: 0, wage: 0, helper: 0, skill: 0, got: 0, by: {}, log: [], glades: 0, broke: 0, idle: 0, worst: 0, first: {}, calm: -1, did: {}, bags: 0, cash: [0], end: 0, nextNews: 4 };
   const has = (k) => w.built.includes(k), rich = () => 1 + R.rich * w.built.length, hot = (k) => P.news && w.news.some((n) => w.t >= n.at && w.t < n.at + R.news.last && n.up.includes(k)), soon = (k) => P.news && w.news.some((n) => n.at > w.t && n.at - w.t <= R.news.hear * (has('inn') ? 2 : 1) && n.up.includes(k));
   const earn = (n, k) => { w.got += n; w.by[k] = (w.by[k] || 0) + n; if (w.debt) { const b = Math.min(w.debt, n); w.debt -= b; n -= b; } w.money += n; };
-  const spend = (n) => { if (w.bags && n === COAL) { w.bags--; return; } if (w.money >= n) { w.money -= n; return; } w.broke++; if (!P.debt || w.debt + n <= R.debt) { w.debt += n - w.money; w.money = 0; return; } w.bags = 1; tick(); }; // нет денег — уголь в долг, как и сейчас; долг уже велик — за работу у мехов
+  const spend = (n) => { if (w.bags && n === COAL) { w.bags--; return; } if (w.money >= n) { w.money -= n; return; } w.broke++; if (!P.debt || !Eco.broke(w.debt, n)) { w.debt += n - w.money; w.money = 0; return; } w.bags = R.work - 1; tick(); }; // нет денег — уголь в долг, как и сейчас; долг уже велик — за работу у мехов
   const on = (k) => Eco.on(w.shelf, k), wide = () => has('bridge') ? 2 : 1, fill = (k, extra = 0) => Eco.fill(w.shelf, k, w.t, extra, wide())[0]; // много — дешевле, давно не было — дороже
   // цена на ценнике Осипа: сколько даст за вещь прямо сейчас
   const base = (x) => COST[x.k] * GRADE[x.lv] * (x.n ? (has('inn') ? 2.2 : 1.6) : 1) * (has('mill') && BLADE[x.k] ? R.edge : 1);
   const tag = (x, extra = 0) => !P.shelf ? Math.round(base(x) * .6) : Eco.thing(w.shelf, x.k, base(x), w.t, rich() * (hot(x.k) ? R.news.up : 1), extra, wide())[0];
   const haggle = (n) => { if (!P.torg || !who.torg || n < R.torg.from || w.t - w.torg < R.torg.wait) return n; const g = who.torg === 'greedy', win = r() < R.torg[who.torg][2]; w.torg = w.t + (g && !win ? 2 : 0); return Math.round(n * R.torg[who.torg][win ? 0 : 1]); };
   const push = (k) => { Eco.put(w.shelf, k, w.t); }, goods = (k, worth, up = 1) => P.shelf ? Eco.goods(w.shelf, k, worth, up)[0] : 0;
-  const guestPay = (k, lv = 2) => Math.round(COST[k] ? COST[k] * GRADE[Math.min(3, Math.max(1, lv))] * R.guest.pay * rich() * (has('mill') && BLADE[k] ? R.edge : 1) : POTIONS[k] * R.guest.pay * rich() * h.bq);
+  const guestPay = (k, lv = 2) => (COST[k] ? Eco.guest(COST[k], lv, rich() * (has('mill') && BLADE[k] ? R.edge : 1)) : Eco.guestPot(POTIONS[k], h.bq, rich()))[0];
   const sell = (x) => { if (w.guest && w.guest.k === x.k && x.lv > 0) { w.guest = null; w.things.splice(w.things.indexOf(x), 1); const n = haggle(guestPay(x.k, x.lv)); earn(n, 'прилавок'); return n; } const n = haggle(tag(x)); w.things.splice(w.things.indexOf(x), 1); push(x.k); earn(n, 'прилавок'); return n; };
   const ingPay = (p) => goods('ingot', R.ingot.pay[p], hot('ingot') ? R.news.up : 1), potPay = (k) => goods('b_' + k, POTIONS[k] * h.bq, hot(k) ? R.news.up : 1), prepPay = (i) => goods('p_' + i, HERB[i] * h.bq, hot('herb') ? 1.5 : 1);
   const orePay = () => goods('ore', R.ore.pay), herbPay = (i) => P.shelf ? goods('h_' + i, HERB[i] * h.hq, hot('herb') ? R.news.up : 1) : Math.round(HERB[i] * h.hq);
@@ -85,11 +83,11 @@ function live(who, seed, T, now) { // now — нынешние правила и
   }
   function people() {
     const S = who.ch1 && w.t < CH1.board ? 0 : !P.shelf ? 2 : R.order.slots + (has('inn') ? 1 : 0), A = who.ch1 ? 0 : !P.shelf ? 2 : R.ask.slots + (has('bath') ? 1 : 0); let g = 0;
-    while (w.orders.length < S && g++ < 40) { const i = w.free.order.findIndex((t) => w.t >= t); if (i < 0 && P.shelf && w.free.order.length >= S - w.orders.length) break; const f = FOLK[r() * FOLK.length | 0]; if (w.orders.some((o) => o.k === f[0]) || (BRONZE[f[0]] && (who.noBronze || w.tin < 1))) continue; if (i >= 0) w.free.order.splice(i, 1); w.orders.push({ k: f[0], min: f[1], purse: f[2] }); }
+    while (w.orders.length < S && g++ < 40) { const i = w.free.order.findIndex((t) => w.t >= t); if (i < 0 && P.shelf && w.free.order.length >= S - w.orders.length) break; const f = FOLK[r() * FOLK.length | 0]; if (w.orders.some((o) => o.k === f[0]) || (BRONZE[f[0]] && (who.noBronze || w.tin < 1))) continue; if (i >= 0) w.free.order.splice(i, 1); w.orders.push({ k: f[0], min: f[1], purse: f[2], t: f[3] }); }
     g = 0; while (w.asks.length < A && g++ < 40) { const i = w.free.ask.findIndex((t) => w.t >= t); if (i < 0 && P.shelf && w.free.ask.length >= A - w.asks.length) break; const l = who.asks || Object.keys(POTIONS), k = l[r() * l.length | 0]; if (w.asks.includes(k)) continue; if (i >= 0) w.free.ask.splice(i, 1); w.asks.push(k); }
   }
   const gone = (k) => { if (P.shelf) w.free[k].push(w.t + R[k].wait); };
-  const orderPay = (o, lv, taste) => !P.folk ? Math.round(COST[o.k] * GRADE[o.min] * 1.25 * 1.1) : Math.round(COST[o.k] * GRADE[Math.max(o.min, Math.min(lv, o.purse))] * R.order.pay * (taste ? R.order.taste : 1) * rich() * (hot(o.k) ? R.news.up : 1) * (has('mill') && BLADE[o.k] ? R.edge : 1));
+  const orderPay = (o, lv, taste) => !P.folk ? Math.round(COST[o.k] * GRADE[o.min] * 1.25 * (o.t ? 1.25 : 1)) : Eco.order(COST[o.k] * GRADE[o.min] * R.order.pay, o.min, o.purse, lv, taste && !!o.t, rich() * (hot(o.k) ? R.news.up : 1) * (has('mill') && BLADE[o.k] ? R.edge : 1))[0];
   const askPay = (k) => Math.round(POTIONS[k] * (P.folk ? R.ask.pay * h.bq * rich() * (has('bath') ? R.soap : 1) * (hot(k) ? R.news.up : 1) : 1.35 * h.bq));
 
   const lots = () => !P.news ? [] : w.news.filter((n) => w.t >= n.at && w.t < n.at + R.news.last), lotPay = (k, lv = 2) => COST[k] ? Math.round(COST[k] * GRADE[Math.min(3, lv)] * R.order.pay * R.news.up * rich() * (has('mill') && BLADE[k] ? R.edge : 1)) : Math.round(POTIONS[k] * R.ask.pay * h.bq * R.news.up * rich());
@@ -107,7 +105,7 @@ function live(who, seed, T, now) { // now — нынешние правила и
   const price = (k) => !k ? null : R.town[k] || R.town[k.slice(0, -1)].map((x) => Math.round(x * R.second));
   const build = () => { const k = next(); if (!P.town || !k) return false; const [m, n] = price(k); if (w.money < m + (who.reserve === undefined ? 12 : who.reserve) || bars() < n) return false; w.money -= m; w.put += m + n * R.ingot.pay[1]; for (let i = 0; i < n; i++) w.ing[w.ing[0] ? 0 : w.ing[1] ? 1 : 2]--; w.built.push(k); w.first[k] = w.t; return true; };
   // сдать всё, что просят на столбе
-  const serve = () => { for (const o of w.orders.slice()) { const l = w.things.filter((x) => x.k === o.k && x.lv >= o.min && !(x.n && who.hands === 'fine')).sort((a, b) => a.lv - b.lv), x = l.find((y) => y.lv >= o.purse) || l[l.length - 1]; if (!x || (P.shelf && orderPay(o, x.lv, x.taste) < tag(x))) continue; w.things.splice(w.things.indexOf(x), 1); w.orders.splice(w.orders.indexOf(o), 1); gone('order'); earn(haggle(orderPay(o, x.lv, x.taste)), 'заказы'); }
+  const serve = () => { for (const o of w.orders.slice()) { const l = w.things.filter((x) => x.k === o.k && x.lv >= o.min && (P.folk || !o.t || x.taste) && !(x.n && who.hands === 'fine')).sort((a, b) => a.lv - b.lv), x = l.find((y) => y.lv >= o.purse) || l[l.length - 1]; if (!x || (P.shelf && orderPay(o, x.lv, x.taste) < tag(x))) continue; w.things.splice(w.things.indexOf(x), 1); w.orders.splice(w.orders.indexOf(o), 1); gone('order'); earn(haggle(orderPay(o, x.lv, x.taste)), 'заказы'); }
     for (const n of lots()) for (const k in n.left) { let x; while (n.left[k] > 0 && (x = COST[k] ? w.things.filter((y) => y.k === k && y.lv > 0 && !w.orders.some((o) => o.k === k && y.lv >= o.min))[0] : w.pot[k] >= 1)) { n.left[k]--; if (COST[k]) { w.things.splice(w.things.indexOf(x), 1); earn(haggle(lotPay(k, x.lv)), 'события'); } else { w.pot[k]--; earn(lotPay(k), 'события'); } } }
     for (const k of w.asks.slice()) if (w.pot[k] >= 1) { w.pot[k]--; w.asks.splice(w.asks.indexOf(k), 1); gone('ask'); earn(askPay(k), 'просьбы'); } };
   const avg = (k) => h.lv.reduce((a, p, lv) => a + p * COST[k] * GRADE[lv], 0) / COST[k]; // что в среднем выходит из рук
@@ -160,8 +158,8 @@ const PLAYERS = {
   'мастер': { hands: 'fine', torg: 'fair', turn: (g) => wise(g) }
 };
 // мастеровой: берётся за то, что просят, остальное несёт Осипу. Так же ведёт себя бот в настоящей игре (tools/lavka.js), их доход и сверяют
-const HAND = (g) => { const { w } = g; g.serve(); for (const x of w.things.slice()) g.sell(x); for (const k in w.pot) while (w.pot[k] >= 1 && !w.asks.includes(k) && g.potPay(k) >= 4) { const p = g.potPay(k); w.pot[k]--; g.push('b_' + k); g.earn(p, 'прилавок'); }
-  const a = w.asks.find((k) => !(w.pot[k] >= 1)); if (a) return g.toBrew(a); const q = w.orders.find((o) => !w.things.some((x) => x.k === o.k && x.lv >= o.min)); g.toThing(q ? q.k : Object.keys(BLADE).map((k) => [g.tag({ k, lv: 2 }), k]).sort((a, b) => b[0] - a[0])[0][1]); };
+const HAND = (g) => { const { w } = g; g.serve(); if (w.guest && w.pot[w.guest.k] >= 1) { const k = w.guest.k; w.pot[k]--; w.guest = null; g.earn(g.guestPay(k), 'прилавок'); } for (const x of w.things.slice()) g.sell(x); for (const k in w.pot) while (w.pot[k] >= 1 && !w.asks.includes(k) && g.potPay(k) >= 4) { const p = g.potPay(k); w.pot[k]--; g.push('b_' + k); g.earn(p, 'прилавок'); }
+  const a = w.asks.find((k) => !(w.pot[k] >= 1)); if (a) return g.toBrew(a); const q = w.orders[0]; g.toThing(q ? q.k : Object.keys(BLADE).map((k) => [g.tag({ k, lv: 2 }), k]).sort((a, b) => b[0] - a[0])[0][1]); };
 module.exports = { HAND, live, HANDS, RULES, ECO, Eco, OUT, POTIONS, BLADE }; if (require.main !== module) return; // подключили из tools/lavka.js: дальше — отчёт
 
 const mean = (l) => l.reduce((a, x) => a + x, 0) / (l.length || 1), f0 = (x) => Math.round(x), pad = (s, n) => String(s).padEnd(n), lpad = (s, n) => String(s).padStart(n);
