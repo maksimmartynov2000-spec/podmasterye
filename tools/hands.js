@@ -33,7 +33,7 @@ module.exports = () => {
     }
     return n;
   };
-  B.pour = () => { let n = 0; while (ST.smelt.dbg.W.ph === 'pour' && n++ < 4000) { const w = ST.smelt.dbg.W; if (w.fill < .84) { if (!B.h) { B.down(0, 0); B.h = 1; } } else if (B.h) { B.up(); B.h = 0; } if (w.fill >= .84 && w.fill < .9 && !ST.smelt.dbg.flow) { B.down(0, 0); for (let i = 0; i < 200 && !ST.smelt.dbg.flow; i++) B.wait(.02); B.wait(.1); B.up(); B.wait(.8); } B.wait(.03); } if (B.h) B.up(); B.h = 0; };
+  B.pour = (how = 'even') => { let n = 0; const d = () => ST.smelt.dbg; while (d().W.ph === 'pour' && n++ < 4000) { const w = d().W, hold = w.fill > .93 ? false : how === 'fast' ? true : how === 'thin' ? w.flow < .12 : w.flow < .46; if (hold !== !!B.h) { if (hold) B.down(0, 0); else B.up(); B.h = hold ? 1 : 0; } B.wait(.03); } if (B.h) B.up(); B.h = 0; };
   B.heat = (to) => { B.down(0, -190); let n = 0; while (ST.forge.dbg.F.T < to && n++ < 600) B.wait(.02); B.up(); B.wait(.35); return n; };
   B.forge = (max, goal = .92) => {
     let n = 0, heats = 0, worst = 0;
