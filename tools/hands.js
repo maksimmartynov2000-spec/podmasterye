@@ -20,6 +20,16 @@ module.exports = () => {
     }
     return n;
   };
+  // торг (версия 41): careful — смотрит на человека и отпускает, когда тот затих и глядит прямо, с человеческим запозданием; число — всегда тянет до одного места, не глядя
+  B.haggle = (mode = 'careful') => {
+    const H = __game.Haggle, t0 = H.t, dt = 1 / 60, go = (s) => { for (let i = 0; i < s * 60 && H.t === t0; i++) H.step(dt); B.t += s; }; if (!t0) return ''; go(.4); H.down(); let x = 1, still = 0, stop = 0; const speed = .06 + Math.random() * .07, late = .18 + Math.random() * .22;
+    for (let i = 0; i < 1200 && H.t === t0 && t0.st === 'pull'; i++) {
+      if (typeof mode === 'number') { x = Math.min(mode, x + .5 * dt); if (x >= mode) stop = 1; }
+      else { const quiet = !t0.m && t0.s > .45 && Math.abs(t0.gx) < .35; still = quiet ? still + dt : 0; if (still > late) stop = 1; else x += speed * dt; } // видно то же, что на экране: молчит, не двигается, смотрит прямо
+      if (stop) { H.up(); break; } H.pull(x); H.step(dt); B.t += dt;
+    }
+    const w = t0.word; go(2); return w;
+  };
   B.move = (x, y) => ev('pointermove', x, y);
   B.skim = () => { const w = ST.smelt.dbg, y = w.surf; B.down(-85, y); for (let x = -85; x <= 105; x += 12) { B.move(x, y); B.wait(.025); } B.up(); };
   // как плавить: early — разлить сразу, edge — держать на грани до трещин, greedy — пока тигель не лопнет, lazy — сразу и со шлаком
