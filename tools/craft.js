@@ -1,7 +1,7 @@
 // Ковка (версия 6): молоты, закалка в воде, масле и снегу, трещины, свойства, особенные вещи — настоящими касаниями.
 // Запуск: node tools/craft.js   (снимки — в .work/)
 const { chromium } = require('playwright');
-const http = require('http'), fs = require('fs'), path = require('path');
+const hands = require('./hands'), http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), WORK = path.join(ROOT, '.work');
 let fails = 0;
 const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails++; };
@@ -64,14 +64,26 @@ const ok = (c, w) => { console.log((c ? '  ✓ ' : '  ✗ ') + w); if (!c) fails
     await E("B.take('spear'); B.full(); while (B.f().F.T > .78) B.wait(.02); B.down(B.f().baths[0].x, 190); B.wait(.5); __game.saveNow()"); await shot(page, 'dip'); const c = await E('B.f().F.ph'); await page.reload(); await page.waitForTimeout(250);
     ok(c === 'quench' && await page.evaluate("__game.ST.forge.dbg.F.ph === 'work' && __game.ST.forge.dbg.F.k === 'spear'"), 'закрыли посреди закалки — вещь на наковальне');
   }
+  async function bronze(page) { // бронза (версия 33): всё наоборот — крепнет холодной, в воде и в огне мягчает
+    await page.evaluate(hands); const o = await page.evaluate(() => { const { G, ST, go } = __game, o = {}, d = () => ST.forge.dbg, lead = (k) => { G.ing = [{ m: 'bronze', q: .92 }]; ST.forge.load(null); ST.forge.want(k); go('forge'); };
+      G.up.bronze = 1; G.step = 29; for (const k of ['buckle', 'jingle']) for (const how of ['careful', 'soft', 'rush']) { G.ing = [{ m: 'bronze', q: .92 }]; o[k + '_' + how] = B.bronze(k, how); }
+      lead('buckle'); B.heat(.8); d().t.set(d().mask); B.tap(0, 0); B.wait(.3); d().t.set(d().mask); B.tap(0, 0); B.wait(.3); B.down(d().baths[0].x, 190); B.wait(.6); B.up(); B.wait(.6); o.hz = []; for (let i = 0; i < 9 && !(d().F.str > 0); i++) { B.tap(0, 0); B.wait(.3); } o.hz.push(d().F.hz[1], d().F.str); B.heat(.86); o.hz.push(d().F.hz[1], d().F.str);
+      const kinds = () => { const s = new Set(); for (let i = 0; i < 12; i++) { s.add(d().F.k); const a = ST.forge.acts().find((x) => x.label === 'Другая вещь'); if (a) a.fn(); } return [...s]; };
+      lead('buckle'); o.onlyBr = kinds(); G.ing = [{ m: 'iron', q: .9 }]; ST.forge.load(null); o.onlyIr = kinds(); G.ing = [{ m: 'iron', q: .9 }, { m: 'bronze', q: .9 }]; ST.forge.load(null); o.both = kinds(); ST.forge.want('jingle'); B.heat(.5); o.took = [d().F.m, G.ing.map((x) => x.m).join()];
+      const t = { k: 'buckle', m: 'bronze', crack: 5, q: .3, p: .9, s: '' }; ST.forge.load(null); G.ing = []; G.things.unshift(t); G.up.bronze = 1; return o; });
+    console.log('  · бронза: ' + JSON.stringify(o));
+    ok(['buckle', 'jingle'].every((k) => o[k + '_careful'].q > .9 && o[k + '_careful'].n && o[k + '_soft'].q < .7 && o[k + '_soft'].h < .3 && o[k + '_rush'].crack && o[k + '_rush'].q <= .4), 'бронза: простучал всю — звенит, снял сразу — мягкая, бил в одно место — треснула');
+    ok(o.hz[0] > .9 && o.hz[1] > 0 && o.hz[2] === 0 && o.hz[3] < o.hz[1], 'огонь снимает и твёрдость, и лишнее');
+    ok(o.onlyBr.every((k) => ['buckle', 'jingle'].includes(k)) && o.onlyBr.length === 2 && !o.onlyIr.some((k) => ['buckle', 'jingle'].includes(k)) && o.both.length > 5 && o.took[0] === 'bronze' && o.took[1] === 'iron', 'из бронзы куют своё, железо остаётся железом');
+  }
   async function hammers(page, kind) { // честная ковка с начала до конца
     const r = [];
     for (const h of [0, 1]) { r[h] = await page.evaluate(([k, h]) => { B.take(k); B.ham(h); return [B.fine(.6, 160), B.fine(.88, 90)]; }, [kind, h]); console.log(`  · ${kind}, ${h ? 'тяжёлый' : 'лёгкий'}: ` + JSON.stringify(r[h])); await shot(page, `${kind}-${h}`); }
     const fine = await page.evaluate((k) => { B.take(k); B.ham(1); const a = B.fine(.3, 60); B.ham(0); const b = B.fine(.935, 220); if (B.f().F.T < .8) B.heat(.84); const x = B.f().F, y = B.dip('oil', .75), keep = [x.cold, x.burn]; return { a, b, keep, core: [x.T], n: y.n, q: y.q, w: y.w, text: y.text }; }, kind);
     console.log('  · точно, ' + JSON.stringify(fine)); await shot(page, 'fine-' + kind); return [r, fine];
   }
-  const pages = await Promise.all([open(), open(true), open(false, 744, 1133), open()]);
-  const [, a, b, c] = await Promise.all([baths(pages[0]), hammers(pages[1], 'knife'), hammers(pages[2], 'axe'), hammers(pages[3], 'spear')]);
+  const pages = await Promise.all([open(), open(true), open(false, 744, 1133), open(), open()]);
+  const [, a, b, c] = await Promise.all([baths(pages[0]), hammers(pages[1], 'knife'), hammers(pages[2], 'axe'), hammers(pages[3], 'spear'), bronze(pages[4])]);
   ok([a, b, c].reduce((s, [r]) => s + r[0][0].n - r[1][0].n, 0) > 0, 'тяжёлым молотом форма набирается быстрее'); ok([a, b, c].every(([r]) => r[0][0].form >= .6 && r[1][0].form >= .6), 'обоими молотами форма получается');
   ok([a, b, c].some(([, f]) => f.n), 'особенную вещь можно выковать честно, ударами: ' + [a, b, c].map(([, f]) => f.n || '—').join(', '));
   ok(!errs.length, 'без ошибок ' + errs.slice(0, 3).join('; '));
