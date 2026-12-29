@@ -34,6 +34,19 @@ module.exports = () => {
     const w = t0.word; go(2); return w;
   };
   B.move = (x, y) => ev('pointermove', x, y);
+  // вещь, выкованная точно по контуру: для проверок точила, лавки и рисунка
+  B.thing = (k, o) => { const f = ST.forge, w = f.save(); f.load(null); f.want(k); const { mask: t, GW, GH } = f.dbg; let s = ''; for (let y = 0; y < GH; y += 2) for (let x = 0; x < GW; x += 2) { const i = y * GW + x; s += String.fromCharCode(40 + Math.min(80, Math.round((t[i] + t[i + 1] + t[i + GW] + t[i + GW + 1]) * 8))); } f.load(w); return { k, m: 'iron', q: .8, p: .85, h: .6, f: .5, w: .5, s, ...o }; };
+  // точило (версия 44): careful — ловкая рука: видит только искры, поправляет наклон с запозданием и чуть дрожит; human — обычная: дрожит сильнее, замечает позже; even — держит одинаково по всей длине; steep, flat — криво; fast — раз туда и обратно; dry — не поливает; lazy — водит как попало
+  B.whet = (how = 'careful', t) => {
+    const w = __game.ST.whet, d = () => w.dbg, act = (s) => { const a = w.acts().find((x) => x.label === s); if (a) a.fn(); B.wait(.45); }; if (t) { G.up.whet = 1; __game.go('whet'); w.take(t); B.wait(.4); } const th = G.things.find((x) => d().W && x.u === d().W.u), t0 = B.t; let n = 0;
+    const side = (s) => { const E = d().E(), px = E.len * d().Z, dir = -E.dir * (s ? -1 : 1), v0 = { steep: .85, flat: .05, lazy: Math.random() * .8 }[how]; let x = 0, y = 0, go = 1, seen = [], wob = Math.random() * 9, i = 0; B.down(0, 0);
+      const to = (u, v) => { x += (u - d().W.pos) * px * dir; y -= (v - d().W.v) * 125; B.move(x, y); }; if (v0 !== undefined) to(d().W.pos, v0); else to(d().W.pos, .4); const turns = { fast: 1, lazy: 3, steep: 4, flat: 4 }[how] || 14; let k = 0;
+      while (k < turns && i++ < 2400) { const W = d().W; if (!W) return; if (how !== 'dry' && W.wet < .28) { B.up(); B.wait(.15); B.tap(...d().PAIL); B.wait(.7); B.down(x, y); }
+        seen.push(d().err); const hu = how === 'human', late = hu ? 26 : 15, e = seen.length > late ? seen[seen.length - late] : 0; let v = W.v + Math.sin(B.t * 5 + wob) * (hu ? .007 : .0022); if (['careful', 'human', 'dry', 'fast'].includes(how) && Math.abs(e) > (hu ? .11 : .07)) v -= Math.sign(e) * .3 / 60; const u = W.pos + go * (how === 'lazy' ? .9 : how === 'fast' ? .8 : .34) / 60; to(u, Math.max(0, Math.min(1, v))); B.wait(1 / 60);
+        if (d().W && (d().W.pos >= .995 || d().W.pos <= .005) && Math.sign(d().W.pos - .5) === go) { go = -go; k++; if (['careful', 'human', 'even', 'dry'].includes(how) && d().sideOk(s)) break; } }
+      B.up(); B.wait(.1); n += i; };
+    side(0); act('Перевернуть'); if (how !== 'lazy' || Math.random() < .5) side(1); B.shot && B.shot(); act('Готово'); document.querySelectorAll('dialog[open]').forEach((x) => x.close()); return { ed: th.ed, v: __game.keen_(th), s: +(B.t - t0).toFixed(1), bl: th.bl ? 1 : 0 };
+  };
   B.skim = () => { const w = ST.smelt.dbg, y = w.surf; B.down(-85, y); for (let x = -85; x <= 105; x += 12) { B.move(x, y); B.wait(.025); } B.up(); };
   // как плавить: early — разлить сразу, edge — держать на грани до трещин, greedy — пока тигель не лопнет, lazy — сразу и со шлаком
   B.melt = (mode = 'edge') => {
